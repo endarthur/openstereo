@@ -54,11 +54,12 @@ class _VectorStatsMixin:
             cache[confidence] = fisher_stats(self.vectors, confidence) if len(self.vectors) >= 2 else None
         return cache[confidence]
 
-    def density(self, method: str, n_nodes: int, **params) -> _density.DensityResult:
+    def density(self, method: str, n_nodes: int, weights=None, **params) -> _density.DensityResult:
         cache = self.__dict__.setdefault("_density_cache", {})
-        key = (method, n_nodes, tuple(sorted(params.items())))
+        wkey = None if weights is None else hash(np.asarray(weights, float).tobytes())
+        key = (method, n_nodes, wkey, tuple(sorted(params.items())))
         if key not in cache:
-            cache[key] = _density.density(self.vectors, method, n_nodes, **params)
+            cache[key] = _density.density(self.vectors, method, n_nodes, weights=weights, **params)
         return cache[key]
 
 

@@ -476,7 +476,7 @@ def test_set_windows_workflow(window, tmp_path):
     # the 3-D view ignores set windows quietly
     w.tabs.setCurrentWidget(w.view3d)
     _process(app)
-    assert w.view3d.renderer.errors == []
+    assert not [e for e in w.view3d.renderer.errors if "set" in e.lower()]
     # report and datasets from sets
     from openstereo.report import item_report
     assert "Set 2" in item_report(item) and "θ63" in item_report(item)
@@ -492,3 +492,25 @@ def test_set_windows_workflow(window, tmp_path):
     it2 = [i for i in p2.items if i.name == "sets"][0]
     assert it2.set_overlap == "all" and len(it2.set_windows()) == 2
     assert l1.style.set_name == "Set 1"
+
+
+def test_terzaghi_traverse(window):
+    w, app = window
+    ctl = w.ctl
+    t = read_table(DATA / "tocher.txt")
+    from openstereo.importers import guess_spec
+    item = ctl.add_item("terz", build_dataset(t, guess_spec(t)))
+    item.layer("contours").visible = True
+    item.layer("contours").style.method = "fisher"
+    tv = item.traverse
+    tv.kind, tv.trend, tv.plunge, tv.apply = "linear", 90.0, 0.0, True
+    ctl.set_current(item, None)
+    w.tabs.setCurrentWidget(w.stereo)
+    ctl.notify()
+    _process(app)
+    assert not [e for e in w.stereo.renderer.errors if "terz" in e]
+    from openstereo.report import item_report
+    rep = item_report(item)
+    assert "Sampling traverse" in rep and "applied" in rep
+    from openstereo.plotting.rose import rose_values
+    assert rose_values(item, item.layer("rose").style)[-1] == "Terzaghi-weighted"

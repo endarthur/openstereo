@@ -105,13 +105,16 @@ class DensityResult:
         return (v if v[2] <= 0 else -v), len(top)
 
 
-def _kernel_sum(nodes: np.ndarray, data: np.ndarray, kernel) -> np.ndarray:
+def _kernel_sum(nodes: np.ndarray, data: np.ndarray, kernel, weights=None) -> np.ndarray:
     out = np.zeros(nodes.shape[0])
     step = max(1, _CHUNK_ELEMENTS // max(1, nodes.shape[0]))
     for start in range(0, data.shape[0], step):
         c = np.abs(nodes @ data[start:start + step].T)
         np.clip(c, 0.0, 1.0, out=c)
-        out += kernel(c).sum(axis=1)
+        if weights is None:
+            out += kernel(c).sum(axis=1)
+        else:
+            out += kernel(c) @ weights[start:start + step]
     return out
 
 
@@ -125,28 +128,39 @@ def density(
     area_percent: float | None = None,
     angle_deg: float | None = None,
     sigma: float | None = None,
+    weights: np.ndarray | None = None,
 ) -> DensityResult:
     """Evaluate the density of axial unit vectors ``data`` (N, 3).
 
     The parameter required by ``method`` must be given explicitly.
+    ``weights`` (e.g. Terzaghi): each vector counts ``w`` times and the
+    normalisation uses sum(w) instead of N, so 1 MUD still means a uniform
+    distribution. Not defined for the Kamb method (its sigma assumes counts).
     """
     data = normalize(np.asarray(data, float))
     n = data.shape[0]
     if n == 0:
         raise ValueError("no data")
+    if weights is not None:
+        weights = np.asarray(weights, float)
+        if weights.shape != (n,) or np.any(weights <= 0) or not np.all(np.isfinite(weights)):
+            raise ValueError("weights must be positive, one per vector")
+        if method == "kamb":
+            raise ValueError("the Kamb method is not defined for weighted data - use another density method")
+        n = float(weights.sum())
     nodes = fibonacci_hemisphere(n_nodes)
 
     if method == "fisher":
         if k is None or k <= 0:
             raise ValueError("fisher method needs k > 0")
-        counts = _kernel_sum(nodes, data, lambda c: np.exp(k * (c - 1.0)))
+        counts = _kernel_sum(nodes, data, lambda c: np.exp(k * (c - 1.0)), weights)
         expected = (1.0 - np.exp(-k)) / k
         values = counts / (n * expected)
         units, params = "MUD", (k,)
     elif method == "cosine":
         if exponent is None or exponent <= 0:
             raise ValueError("cosine method needs exponent > 0")
-        counts = _kernel_sum(nodes, data, lambda c: c ** exponent)
+        counts = _kernel_sum(nodes, data, lambda c: c ** exponent, weights)
         values = counts / (n / (exponent + 1.0))
         units, params = "MUD", (exponent,)
     elif method in ("cone_area", "cone_angle"):
@@ -161,7 +175,7 @@ def density(
             angle = angle_deg
             params = (angle_deg,)
         cos_a = np.cos(np.radians(angle))
-        counts = _kernel_sum(nodes, data, lambda c: (c >= cos_a).astype(float))
+        counts = _kernel_sum(nodes, data, lambda c: (c >= cos_a).astype(float), weights)
         values = counts / (n * (1.0 - cos_a))
         units = "MUD"
     elif method == "kamb":
@@ -169,7 +183,7 @@ def density(
             raise ValueError("kamb method needs sigma > 0")
         area = sigma ** 2 / (n + sigma ** 2)
         cos_a = 1.0 - area
-        counts = _kernel_sum(nodes, data, lambda c: (c >= cos_a).astype(float))
+        counts = _kernel_sum(nodes, data, lambda c: (c >= cos_a).astype(float), weights)
         std = np.sqrt(n * area * (1.0 - area))
         values = counts / std
         units, params = "sigma", (sigma,)

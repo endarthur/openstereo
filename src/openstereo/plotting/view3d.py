@@ -295,7 +295,7 @@ class Sphere3DRenderer:
         if k == "fault_planes":
             return self._planes(d.planes.vectors, st, f"{name} (fault planes)")
         if k == "contours":
-            res = d.density(st.method, GRID_DETAIL[st.grid], **st.density_kwargs())
+            res = d.density(st.method, GRID_DETAIL[st.grid], weights=item.terzaghi_weights(), **st.density_kwargs())
             return self._density(res.nodes, res.values, st, res.units, f"{name} density")
         if k == "dihedra":
             res = d.dihedra(st.method, GRID_DETAIL[st.grid], **st.analysis_kwargs())

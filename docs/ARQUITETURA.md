@@ -278,6 +278,19 @@ diedro extensional, isto é, 100 − P %).
   θ63 = 81°/√K; no estereograma, relatório, exportação (coluna `set`) e
   "Datasets from sets".
 
+### 7.5 Ponderação de Terzaghi
+
+* Travessia por dataset (planos e falhas), nas propriedades do dataset: linear
+  (trend/plunge: scanline, furo) ou planar (dip direction/dip da superfície
+  mapeada), ângulo mínimo de viés (padrão 15°, como o Dips) e a chave "aplicar".
+* Linear: W = 1/sin a, sin a = |n·t| (Terzaghi 1965; documentação do Dips).
+  Planar: W = 1/sin δ, sin δ = |n × m| (Palmström 2005, wJd) — a documentação
+  do Dips não dá a fórmula planar. W limitado a 1/sin(ângulo mínimo).
+* Aplicada a contornos (estereograma, 3D, relatório; normalização por Σw, então
+  1 MUD continua = uniforme; Kamb recusado, pois seu σ supõe contagens), rosácea
+  e média ponderada dos conjuntos (marcador losango). Exportação ganha a coluna
+  `terzaghi_weight`. Posições dos polos e estatísticas de Fisher não mudam.
+
 ## 8. Próximos passos sugeridos
 
 1. Instaladores Windows (`.exe`/MSIX) e macOS (`.app` assinado) no CI.

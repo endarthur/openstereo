@@ -59,7 +59,8 @@ def item_report(item) -> str:
         cl = item.layer("contours")
         if cl is not None and cl.visible and d.kind != "faults":
             st = cl.style
-            res = d.density(st.method, GRID_DETAIL[st.grid], **st.density_kwargs())
+            res = d.density(st.method, GRID_DETAIL[st.grid], weights=item.terzaghi_weights(),
+                            **st.density_kwargs())
             v, ntop = res.max_direction
             rows.append(_row("Density maximum",
                              f"{res.maximum:.3g} {res.units} at {_att(v)} ({st.method}, {st.grid} grid"
@@ -197,6 +198,15 @@ def item_report(item) -> str:
             for k, (c, tot, pct) in res.summary().items():
                 note = " (random sample of pairs)" if k.startswith("Wedge") and res.pairs_sampled else ""
                 rows.append(_row(f"  · {k}", f"{c} / {tot} ({pct:.1f} %){note}"))
+    tv = item.traverse
+    if tv.kind != "none" and d.kind in ("planes", "faults"):
+        where = (f"trend/plunge {tv.trend:05.1f}/{tv.plunge:04.1f}" if tv.kind == "linear"
+                 else f"surface {tv.dipdir:05.1f}/{tv.dip:04.1f}")
+        tw = item.terzaghi_weights(force=True)
+        capped = int(np.sum(np.isclose(tw, 1.0 / np.sin(np.radians(tv.min_angle)))))
+        rows.append(_row("Sampling traverse", f"{tv.kind}, {where}; Terzaghi W mean {tw.mean():.2f}, max {tw.max():.2f}, "
+                         f"{capped} capped at the minimum bias angle {tv.min_angle:g}° - "
+                         + ("<b>applied</b> to contours, rose and set means" if tv.apply else "not applied")))
     set_layers = [lyr for lyr in item.layers if lyr.kind == "set_window"]
     if set_layers:
         from .core.sets import OVERLAP
@@ -204,7 +214,7 @@ def item_report(item) -> str:
         rows.append(_row("Sets (set windows)", f"overlap: {OVERLAP[item.set_overlap]}"))
         planes = d.kind in ("planes", "faults")
         assigned = np.zeros(len(d), bool)
-        for name, idx, f in item.set_statistics(conf):
+        for name, idx, f, wm in item.set_statistics(conf):
             assigned[idx] = True
             if f is None:
                 rows.append(_row(f"  {html.escape(name)}", f"n = {len(idx)} (need 2 for statistics)"))
@@ -213,6 +223,9 @@ def item_report(item) -> str:
             th = 81.0 / np.sqrt(f.kappa) if np.isfinite(f.kappa) and f.kappa > 0 else 0.0
             rows.append(_row(f"  {html.escape(name)}", f"n = {len(idx)}, mean {'pole ' if planes else ''}{mean}, "
                              f"K = {f.kappa:.1f}, α{100 * conf:g} = {f.alpha:.1f}°, θ63 = {th:.1f}°"))
+            if wm is not None:
+                rows.append(_row(f"  {html.escape(name)} Terzaghi-weighted mean",
+                                 _att(wm) + (f" (plane {_att_plane(wm)})" if planes else "")))
         rows.append(_row("  Not in any set", f"{int((~assigned).sum())} of {len(d)}"))
     if d.kind == "small_circles":
         for i in range(len(d)):

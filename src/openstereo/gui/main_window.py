@@ -316,6 +316,9 @@ class MainWindow(QMainWindow):
         else:
             header, data = ["dipdir", "dip", "trend", "plunge", "sense"], [d.dipdir, d.dip, d.trend, d.plunge,
                                                                           np.array(d.sense)]
+        tw = item.terzaghi_weights() if d.kind in ("planes", "faults") else None
+        if tw is not None:  # as Dips' "Save processed file" with the Terzaghi option on
+            header, data = header + ["terzaghi_weight"], data + [tw]
         sets = item.set_membership()
         if sets:  # set column(s), as the Set column of Dips
             if item.set_overlap == "all":

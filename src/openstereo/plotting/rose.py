@@ -49,9 +49,10 @@ def rose_dips(item) -> tuple[np.ndarray, str] | None:
 
 
 def rose_weights(item, style) -> np.ndarray | None:
-    """Weights for the petals: None (count) or the lengths."""
+    """Weights for the petals: None (count), the lengths, or the Terzaghi
+    weights of planes when the dataset's traverse weighting is on."""
     if style.weight == "count":
-        return None
+        return item.terzaghi_weights() if item.kind in ("planes", "faults") else None
     if style.weight == "length":
         d = item.data
         if d.kind != "azimuths" or not d.has_length:
@@ -71,7 +72,8 @@ def rose_values(item, style):
     # data every measurement appears once in each half of the rose
     pct = 100.0 * vals / total
     cs = circular_stats(az, axial, weights=w)
-    return edges, pct, cs, axial, what, ("length-weighted" if w is not None else "count")
+    mode = "count" if w is None else ("length-weighted" if style.weight == "length" else "Terzaghi-weighted")
+    return edges, pct, cs, axial, what, mode
 
 
 class RoseRenderer:

@@ -129,3 +129,17 @@ def fisher_stats(v: np.ndarray, confidence: float, axial: bool = True) -> Fisher
         cos_a = 1.0 - (n - R) / R * ((1.0 / p) ** (1.0 / (n - 1.0)) - 1.0)
         alpha = float(np.degrees(np.arccos(np.clip(cos_a, -1.0, 1.0))))
     return FisherStats(n, mean, R, R / n, float(kappa), alpha, confidence, 1.0 - R / n)
+
+
+def weighted_mean_axis(v: np.ndarray, w: np.ndarray) -> np.ndarray:
+    """Weighted mean of axial unit vectors: axes oriented to the principal
+    eigenvector of the weighted orientation tensor, then sum(w v) normalised
+    (lower hemisphere)."""
+    v = normalize(np.asarray(v, float))
+    w = np.asarray(w, float)
+    if v.shape[0] != w.shape[0] or np.any(w < 0):
+        raise ValueError("one non-negative weight per vector is needed")
+    T = (v * w[:, None]).T @ v
+    ref = np.linalg.eigh(T)[1][:, -1]
+    v = np.where((v @ ref < 0.0)[:, None], -v, v)
+    return to_lower_hemisphere(normalize((v * w[:, None]).sum(axis=0)))

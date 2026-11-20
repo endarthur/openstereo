@@ -13,6 +13,7 @@ from ..project import apply_color, dataset_color
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QColor
+from shiboken6 import isValid
 from PySide6.QtWidgets import (
     QCheckBox,
     QColorDialog,
@@ -182,7 +183,8 @@ class PropertyPanel(QScrollArea):
         same = (getattr(self, "_shown", None) == (id(ctl.current_item), id(ctl.current_layer))
                 and ctl.current_item is not None)
         scroll = self.verticalScrollBar().value() if same else 0
-        opened = {id(sec.layer) for sec in self.sections if sec.is_expanded()} if same else set()
+        opened = ({id(sec.layer) for sec in self.sections if isValid(sec) and sec.is_expanded()}
+                  if same else set())
         self._shown = (id(ctl.current_item), id(ctl.current_layer))
         box = QWidget()
         lay = QVBoxLayout(box)
@@ -237,6 +239,12 @@ class PropertyPanel(QScrollArea):
             ov.currentIndexChanged.connect(set_overlap)
             form.addRow("Overlapping sets", ov)
         lay.addLayout(form)
+        if item.kind in ("planes", "faults"):
+            tpage = build_form(item.traverse, lambda _n: ctl.notify())
+            tsec = CollapsibleSection("Sampling traverse (Terzaghi weighting)", tpage,
+                                      expanded=item.traverse.kind != "none" and layer is None)
+            tsec.layer = None
+            lay.addWidget(tsec)
 
         for lyr in item.layers:
             page = build_form(lyr.style, lambda name, ly=lyr: self._changed(name, ly))
@@ -281,12 +289,14 @@ class PropertyPanel(QScrollArea):
         finally:
             self._internal = False
         for sec in self.sections:
+            if not isValid(sec):
+                continue
             lyr = sec.layer
             sec.header.setText(lyr.display_label + ("" if lyr.target == "stereonet" else f"  [{lyr.target}]"))
 
     def reveal(self, layer):
         """Open the section of ``layer`` (if shown) and scroll to it."""
-        sec = next((x for x in self.sections if x.layer is layer), None)
+        sec = next((x for x in self.sections if isValid(x) and x.layer is layer), None)
         if sec is None:
             return
         if not sec.is_expanded():

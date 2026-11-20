@@ -203,8 +203,13 @@ class StereonetRenderer:
         elif k == "contours":
             if len(d) < 1:
                 raise ValueError("no data")
-            res = d.density(st.method, GRID_DETAIL[st.grid], **st.density_kwargs())
+            tw = item.terzaghi_weights()
+            res = d.density(st.method, GRID_DETAIL[st.grid], weights=tw, **st.density_kwargs())
             cs = self._contour(res.nodes, res.values, st, view, z)
+            if tw is not None:
+                tv = item.traverse
+                handles.append(Line2D([], [], ls="none", label=f"{name} contours Terzaghi-weighted "
+                                                               f"({tv.kind} traverse, min. angle {tv.min_angle:g}°)"))
             if st.show_max:
                 self._mark_max(res, view, z, fs)
         elif k == "dihedra":
@@ -470,6 +475,16 @@ class StereonetRenderer:
                     else f"mean {t:05.1f}/{p:04.1f}"
                 (h,) = ax.plot([X], [Y], ls="none", marker="s", ms=8, mfc=st.color, mec="black", mew=1.0,
                                zorder=z + 0.6, clip_on=False, label=f"{w.name} {what}, K = {f.kappa:.1f}")
+                handles.append(h)
+            tw = item.terzaghi_weights()
+            if tw is not None:
+                from ..core.stats import weighted_mean_axis
+                wm = weighted_mean_axis(v[idx], tw[idx])
+                Xw, Yw = view.project_axes(wm)
+                tw_, pw_ = vector_to_line(wm)
+                (h,) = ax.plot([Xw], [Yw], ls="none", marker="D", ms=7, mfc="white", mec=st.color, mew=1.8,
+                               zorder=z + 0.6, clip_on=False,
+                               label=f"{w.name} Terzaghi-weighted mean {float(tw_):05.1f}/{float(pw_):04.1f}")
                 handles.append(h)
             if st.mean_plane and planes:
                 X, Y = project_polylines(great_circle_points(f.mean[None]), view, axial=False)

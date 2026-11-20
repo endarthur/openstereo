@@ -277,6 +277,19 @@ class SlopeStyle:
 
 
 @dataclass
+class TraverseSettings:
+    """Sampling traverse of a dataset, for the Terzaghi (1965) weighting."""
+    kind: str = opt("none", "Traverse", "choice", choices={
+        "none": "none", "linear": "linear (scanline, borehole)", "planar": "planar (outcrop / wall mapping)"})
+    trend: float = opt(0.0, "Linear: trend", "float", min=0.0, max=360.0, step=1.0)
+    plunge: float = opt(0.0, "Linear: plunge", "float", min=-90.0, max=90.0, step=1.0)
+    dipdir: float = opt(0.0, "Planar: dip direction", "float", min=0.0, max=360.0, step=1.0)
+    dip: float = opt(90.0, "Planar: dip", "float", min=0.0, max=90.0, step=1.0)
+    min_angle: float = opt(15.0, "Minimum bias angle (°)", "float", min=1.0, max=89.9, step=0.5)
+    apply: bool = opt(False, "Apply Terzaghi weighting (contours, rose, set means)", "bool")
+
+
+@dataclass
 class SetWindowStyle:
     """One set window (Dips-like 'curved set window'); several windows may share a set name."""
     set_name: str = opt("Set 1", "Set name (windows with the same name form one set)", "text")
@@ -399,6 +412,19 @@ class DatasetItem:
     source: dict = field(default_factory=dict)
     uid: int = field(default_factory=lambda: next(_ids))
     set_overlap: str = "last"  # policy for overlapping set windows (core.sets.OVERLAP)
+    traverse: TraverseSettings = field(default_factory=TraverseSettings)
+
+    def terzaghi_weights(self, force: bool = False) -> np.ndarray | None:
+        """Terzaghi weights of the measurements, or None when the weighting is
+        off (``force``: compute them whenever a traverse is defined)."""
+        tv = self.traverse
+        if tv.kind == "none" or not (tv.apply or force):
+            return None
+        if self.kind not in ("planes", "faults"):
+            raise ValueError("Terzaghi weighting is defined for planar features only (planes, faults)")
+        from .core.terzaghi import terzaghi_weights, traverse_vector
+        axis = traverse_vector(tv.kind, tv.trend, tv.plunge, tv.dipdir, tv.dip)
+        return terzaghi_weights(self.selection_vectors(), tv.kind, axis, tv.min_angle)
 
     @property
     def kind(self) -> str:
@@ -418,14 +444,19 @@ class DatasetItem:
         return membership(v, windows, self.set_overlap)
 
     def set_statistics(self, confidence: float) -> list:
-        """[(set name, row indices, FisherStats or None)] - Fisher (1953) statistics of each set."""
-        from .core.stats import fisher_stats
+        """[(set name, row indices, FisherStats or None, Terzaghi-weighted mean or None)]:
+        Fisher (1953) statistics of each set (unweighted) and, when the
+        Terzaghi weighting is on, the weighted mean axis (as Dips' weighted
+        mean vector)."""
+        from .core.stats import fisher_stats, weighted_mean_axis
         v = self.selection_vectors()
+        tw = self.terzaghi_weights()
         out = []
         for name, mask in self.set_membership().items():
             idx = np.flatnonzero(mask)
             f = fisher_stats(v[idx], confidence) if len(idx) >= 2 else None
-            out.append((name, idx, f))
+            wm = weighted_mean_axis(v[idx], tw[idx]) if (tw is not None and len(idx) >= 2) else None
+            out.append((name, idx, f, wm))
         return out
 
     def set_colors(self) -> dict:
@@ -571,6 +602,7 @@ class Project:
                     "visible": it.visible,
                     "source": it.source,
                     "set_overlap": it.set_overlap,
+                    "traverse": asdict(it.traverse),
                     "data": _data_to_dict(it.data),
                     "layers": [lyr.to_dict() for lyr in it.layers],
                 }
@@ -599,7 +631,9 @@ class Project:
         for it in d["items"]:
             data = _data_from_dict(it["data"])
             item = DatasetItem(it["name"], data, [Layer.from_dict(x) for x in it["layers"]],
-                               it["visible"], it.get("source", {}), set_overlap=it.get("set_overlap", "last"))
+                               it["visible"], it.get("source", {}), set_overlap=it.get("set_overlap", "last"),
+                               traverse=TraverseSettings(**{k: v for k, v in it.get("traverse", {}).items()
+                                                            if k in {f.name for f in fields(TraverseSettings)}}))
             p.items.append(item)
         p.path = path
         return p
