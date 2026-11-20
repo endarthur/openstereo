@@ -345,3 +345,31 @@ def test_bootstrap_in_background_and_dilation_tendency(window):
     w.tabs.setCurrentWidget(w.paleo)
     _process(app)
     assert w.paleo.renderer.errors == [] and w.paleo.renderer.pending_bootstrap == []
+
+
+def test_properties_keep_scroll_and_show_hidden_layer(window):
+    w, app = window
+    from PySide6.QtWidgets import QComboBox
+    from openstereo.gui.properties import PropertyPanel
+    ctl = w.ctl
+    t = read_table(DATA / "angelier_1979.txt")
+    from openstereo.importers import guess_spec
+    item = ctl.add_item("props", build_dataset(t, guess_spec(t)))
+    lyr = item.layer("dihedra")
+    assert not lyr.visible
+    ctl.set_current(item, lyr)
+    _process(app)
+    pp = w.findChildren(PropertyPanel)[0]
+    pp.resize(300, 200)
+    _process(app)
+    sb = pp.verticalScrollBar()
+    sb.setValue(sb.maximum() // 2)
+    pos = sb.value()
+    assert pos > 0
+    combo = [c for c in pp.findChildren(QComboBox) if c.findData("delvaux") >= 0][0]
+    combo.setCurrentIndex(combo.findData("delvaux"))
+    _process(app)
+    _process(app)
+    assert lyr.style.method == "delvaux"
+    assert lyr.visible  # editing a hidden layer switches it on
+    assert pp.verticalScrollBar().value() == pos

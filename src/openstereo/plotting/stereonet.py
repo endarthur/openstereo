@@ -327,7 +327,7 @@ class StereonetRenderer:
             # dilation tendency of planes as a function of their pole (Ferrill et al. 1999)
             nodes = fibonacci_hemisphere(GRID_DETAIL["high"])
             td = dilation_tendency(res, nodes)
-            zt = LAYER_ZBASE["contours"] - 50  # under every other layer
+            zt = LAYER_ZBASE["contours"] + 50  # above density / dihedra maps, under curves and points
             pts = np.vstack((nodes, -nodes))
             vals = np.concatenate((td, td))
             dsp = view.to_display(pts)

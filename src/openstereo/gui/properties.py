@@ -176,6 +176,11 @@ class PropertyPanel(QScrollArea):
         if self._internal:
             return
         ctl = self.ctl
+        # keep scroll position and open sections when the same dataset is shown again
+        same = getattr(self, "_shown_item", None) is ctl.current_item and ctl.current_item is not None
+        scroll = self.verticalScrollBar().value() if same else 0
+        opened = {id(sec.layer) for sec in self.sections if sec.is_expanded()} if same else set()
+        self._shown_item = ctl.current_item
         box = QWidget()
         lay = QVBoxLayout(box)
         item, layer = ctl.current_item, ctl.current_layer
@@ -216,17 +221,25 @@ class PropertyPanel(QScrollArea):
         lay.addLayout(form)
 
         for lyr in item.layers:
-            page = build_form(lyr.style, self._changed)
+            page = build_form(lyr.style, lambda name, ly=lyr: self._changed(name, ly))
             title = lyr.display_label + ("" if lyr.target == "stereonet" else f"  [{lyr.target}]")
-            sec = CollapsibleSection(title, page, expanded=lyr is layer)
+            sec = CollapsibleSection(title, page, expanded=(id(lyr) in opened) if same else lyr is layer)
+            sec.layer = lyr
             sec.toggled.connect(lambda on, it=item, ly=lyr: on and self._section_opened(it, ly))
             lay.addWidget(sec)
             self.sections.append(sec)
         lay.addStretch(1)
         self.setWidget(box)
+        if scroll:
+            QTimer.singleShot(0, lambda: self.verticalScrollBar().setValue(scroll))
 
-    def _changed(self, name: str):
-        if name == "method":
+    def _changed(self, name: str, layer):
+        if not layer.visible:
+            # editing a hidden layer: show it, otherwise the change has no visible effect
+            layer.visible = True
+            self.ctl.status.emit(f"Layer '{layer.display_label}' switched on")
+            QTimer.singleShot(0, self.ctl.notify_structure)
+        elif name == "method":
             # the method is part of the layer's name in the tree: rebuild after
             # the combo box has finished emitting its signal
             QTimer.singleShot(0, self.ctl.notify_structure)
