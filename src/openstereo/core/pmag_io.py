@@ -130,7 +130,7 @@ def directions_from_magic(table: MagicTable, tilt_correction: float, *, exclude_
     for nm in order:
         rows = by_name[nm]
 
-        def first(col):
+        def first(col, rows=rows):
             for r in rows:
                 v = _num(r.get(col, ""))
                 if np.isfinite(v):

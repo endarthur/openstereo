@@ -322,8 +322,8 @@ def _directions_rows(item) -> list:
             keep, A, asd = vandamme_cutoff(d.inc, d.dec)
             rows.append(_row("  Vandamme (1994) cut-off", f"A = {A:.1f}° (ASD {asd:.1f}°): {int((~keep).sum())} of "
                              f"{len(d)} VGPs beyond it"))
-        except ValueError:
-            pass
+        except ValueError as exc:
+            rows.append(_row("  Vandamme (1994) cut-off", f"not computed: {exc}"))
     if not vgp and d.has_sites and len(d) >= 3:
         r = d.vgp()
         p = pole_statistics(r.lat, r.lon, conf)

@@ -237,7 +237,12 @@ diedro extensional, isto é, 100 − P %).
   informação real, não defeito.
 * **Dilation tendency** Td = (σ1 − σn)/(σ1 − σ3) (Ferrill et al. 1999), mapa em
   função do polo do plano. Depende só dos eixos e de R, portanto sai direto de
-  qualquer inversão com razão de tensões (não de Turner). A *slip tendency*
+  qualquer inversão com razão de tensões (não de Turner). Os contornos do mapa
+  são configuráveis (`tendency_levels` em `PaleostressStyle`): intervalos iguais
+  de 0 a 1 (padrão, 10 intervalos), níveis "redondos" entre o mínimo e o máximo
+  do mapa, ou lista do usuário (validada em [0, 1]); preenchimento, linhas e
+  rótulos das linhas são independentes (`tendency_levels()` em
+  `plotting/stereonet.py`). A *slip tendency*
   Ts = τ/σn (Morris et al. 1996) precisaria também de σ3/σ1, que a inversão de
   estrias não dá — ficou de fora.
 * O método de inversão de McFarland et al. (2012), por rejeito sem estria, não

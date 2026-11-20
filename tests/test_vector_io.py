@@ -38,7 +38,6 @@ def write_shp(path, features, shape_type=3):
 
 def wkb_linestring(pts, z=False):
     gtype = 1002 if z else 2
-    dim = 3 if z else 2
     arr = np.column_stack((pts, np.zeros(len(pts)))) if z else np.asarray(pts, float)
     return struct.pack("<BII", 1, gtype, len(pts)) + arr.astype("<f8").tobytes()
 
@@ -80,7 +79,6 @@ def test_tm_inverse_and_convergence_against_proj_values():
     # PROJ 9.x (pyproj 3.8): EPSG:31983 (700000, 7400000) -> lon -43.0346..., lat -23.4930...
     c = parse_wkt(UTM23S)
     lat, lon = tm_inverse(700000.0, 7400000.0, c)
-    x1, y1, x2, y2 = 700000, 7400000, 700500, 7401000
     az, ln, unit, note = line_azimuths([[LINES[0]]], c, "feature", true_north=True)
     # PROJ geodesic azimuth of this segment: 25.784022 deg (pyproj Geod GRS80)
     assert abs(az[0] - 25.784022) < 0.005 and unit == "Meter"

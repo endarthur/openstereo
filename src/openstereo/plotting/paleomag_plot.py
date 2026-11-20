@@ -9,6 +9,7 @@ from ..core.geometry import project_direction_polylines, small_circle_points
 from ..core.paleomag import tilt_correct
 from ..core.projection import View
 from ..project import Project
+from .markers import edge_for
 
 __all__ = ["paleomag_targets", "PaleomagRenderer"]
 
@@ -177,7 +178,7 @@ class PaleomagRenderer:
             ax = fig.add_axes([0.08 + j * (w + 0.04), 0.12, w - 0.04, 0.78])
             ax.tick_params(labelsize=fs - 1)
             if kind == "pj_t":
-                ax.plot(sp.Pj, sp.T, ls="none", marker=st.marker, ms=st.size, mfc=st.color, mec="black", mew=0.4)
+                ax.plot(sp.Pj, sp.T, ls="none", marker=st.marker, ms=st.size, mfc=st.color, mec=edge_for(st.marker, st.color, "black"), mew=0.4)
                 if mean_sp is not None:
                     ax.plot(mean_sp.Pj, mean_sp.T, ls="none", marker="*", ms=14, mfc="#d62728", mec="black",
                             label="mean tensor")
@@ -192,7 +193,7 @@ class PaleomagRenderer:
                         color="#555555")
                 ax.set_title("Jelinek (1981)", fontsize=fs)
             else:
-                ax.plot(sp.F, sp.L, ls="none", marker=st.marker, ms=st.size, mfc=st.color, mec="black", mew=0.4)
+                ax.plot(sp.F, sp.L, ls="none", marker=st.marker, ms=st.size, mfc=st.color, mec=edge_for(st.marker, st.color, "black"), mew=0.4)
                 if mean_sp is not None:
                     ax.plot(mean_sp.F, mean_sp.L, ls="none", marker="*", ms=14, mfc="#d62728", mec="black",
                             label="mean tensor")

@@ -4,6 +4,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..project import Project
+from .markers import edge_for
 
 __all__ = ["FabricRenderer", "vollmer_xy"]
 
@@ -38,13 +39,13 @@ class FabricRenderer:
         xmax = ymax = 2.0
         for item, st, e in pts:
             x, y = vollmer_xy(e.P, e.G, e.R)
-            ax1.plot([x], [y], ls="none", marker=st.marker, ms=st.size, color=st.color, mec="black",
+            ax1.plot([x], [y], ls="none", marker=st.marker, ms=st.size, color=st.color, mec=edge_for(st.marker, st.color, "black"),
                      mew=0.5, label=item.name, zorder=5)
             if st.label:
                 ax1.annotate(item.name, (x, y), xytext=(4, 4), textcoords="offset points", fontsize=fs - 1)
             wx, wy = e.woodcock_xy
             if np.isfinite(wx) and np.isfinite(wy):
-                ax2.plot([wx], [wy], ls="none", marker=st.marker, ms=st.size, color=st.color, mec="black",
+                ax2.plot([wx], [wy], ls="none", marker=st.marker, ms=st.size, color=st.color, mec=edge_for(st.marker, st.color, "black"),
                          mew=0.5, zorder=5)
                 if st.label:
                     ax2.annotate(item.name, (wx, wy), xytext=(4, 4), textcoords="offset points", fontsize=fs - 1)

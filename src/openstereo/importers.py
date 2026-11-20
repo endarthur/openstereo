@@ -85,6 +85,14 @@ def guess_spec(table: Table) -> ImportSpec:
         return rhr if m_rhr + 5.0 < m_dd else dd
     if n == 1:
         return ImportSpec("azimuths", [0])
+    if n == 4:
+        # dec / inc / bedding dip direction / bedding dip: a negative second
+        # column is an inclination, never the dip of a plane
+        try:
+            if float(min(table.float_column(1))) < 0.0:
+                return ImportSpec("pmag_di_bed", [0, 1, 2, 3])
+        except ValueError:
+            pass  # non-numeric column: fall through to the generic guess
     if n == 2:
         # a second column above 90 cannot be a dip/plunge -> azimuth/length
         try:

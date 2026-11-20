@@ -13,6 +13,8 @@ from matplotlib import patheffects
 from matplotlib.collections import LineCollection
 from matplotlib.lines import Line2D
 from matplotlib.patches import Circle, Patch
+
+from .markers import UNFILLED_MARKERS, edge_for
 from matplotlib.ticker import MaxNLocator
 from matplotlib.tri import Triangulation
 
@@ -31,7 +33,7 @@ from ..core.projection import View
 from ..core.slope import SlopeParameters, kinematic_analysis
 from ..project import GRID_DETAIL, Project
 
-__all__ = ["StereonetRenderer", "view_from_settings", "contour_levels"]
+__all__ = ["StereonetRenderer", "view_from_settings", "contour_levels", "tendency_levels"]
 
 SIGMA_LABELS = ("σ1", "σ2", "σ3")
 
@@ -50,17 +52,26 @@ def view_from_settings(vs) -> View:
     return View(vs.projection, vs.hemisphere, np.asarray(vs.rotation, float))
 
 
+def _parse_levels(text: str) -> np.ndarray:
+    """Sorted list of distinct contour levels typed by the user (comma or semicolon separated)."""
+    try:
+        lv = np.array(sorted(float(x) for x in text.replace(";", ",").split(",") if x.strip()))
+    except ValueError:
+        raise ValueError(f"invalid custom contour levels: {text!r}") from None
+    if lv.size < 2:
+        raise ValueError("at least two custom contour levels are needed")
+    if not np.all(np.isfinite(lv)):
+        raise ValueError(f"custom contour levels must be finite numbers: {text!r}")
+    if np.any(np.diff(lv) == 0.0):
+        raise ValueError(f"repeated custom contour level: {text!r}")
+    return lv
+
+
 def contour_levels(values: np.ndarray, style) -> np.ndarray:
     vmax = float(np.max(values))
     vmin = float(np.min(values))
     if style.levels == "custom":
-        try:
-            lv = np.array(sorted(float(x) for x in style.custom_levels.replace(";", ",").split(",") if x.strip()))
-        except ValueError:
-            raise ValueError(f"invalid custom contour levels: {style.custom_levels!r}") from None
-        if lv.size < 2:
-            raise ValueError("at least two custom contour levels are needed")
-        return lv
+        return _parse_levels(style.custom_levels)
     lo = 0.0 if style.levels == "zero-max" else vmin
     if vmax <= lo:
         return np.array([lo, lo + 1.0])
@@ -69,6 +80,41 @@ def contour_levels(values: np.ndarray, style) -> np.ndarray:
     if lv[-1] < vmax:
         lv = np.append(lv, vmax)
     return lv
+
+
+def tendency_levels(values: np.ndarray, style) -> np.ndarray:
+    """Contour levels of a dilation-tendency map (Td is bounded to [0, 1]).
+
+    ``style`` is a :class:`~openstereo.project.PaleostressStyle`:
+    ``zero-one`` gives ``tendency_n_levels`` equal intervals over the whole
+    range, ``min-max`` "nice" levels spanning the values of this map, and
+    ``custom`` the user's list, which must lie within [0, 1].
+    """
+    mode = style.tendency_levels
+    if mode == "zero-one":
+        return np.linspace(0.0, 1.0, style.tendency_n_levels + 1)
+    if mode == "custom":
+        lv = _parse_levels(style.tendency_custom_levels)
+        if lv[0] < 0.0 or lv[-1] > 1.0:
+            raise ValueError("dilation tendency levels must lie between 0 and 1, "
+                             f"got {style.tendency_custom_levels!r}")
+        return lv
+    if mode == "min-max":
+        vmin, vmax = float(np.min(values)), float(np.max(values))
+        if vmax - vmin < 1e-9:  # isotropic tensor in the plane: a constant map
+            return np.array([max(vmin - 0.05, 0.0), min(vmax + 0.05, 1.0)])
+        # "nice" round levels enclosing the values of the map, kept inside [0, 1]
+        lv = MaxNLocator(style.tendency_n_levels, min_n_ticks=2).tick_values(vmin, vmax)
+        lv = np.round(lv[(lv >= -1e-12) & (lv <= 1.0 + 1e-12)], 12)
+        lo = lv[lv <= vmin + 1e-12]
+        hi = lv[lv >= vmax - 1e-12]
+        lv = lv[(lv >= (lo[-1] if lo.size else 0.0)) & (lv <= (hi[0] if hi.size else 1.0))]
+        if lv[0] > vmin:
+            lv = np.insert(lv, 0, 0.0)
+        if lv[-1] < vmax:
+            lv = np.append(lv, 1.0)
+        return lv
+    raise ValueError(f"unknown dilation tendency level mode {mode!r}")
 
 
 class StereonetRenderer:
@@ -191,8 +237,8 @@ class StereonetRenderer:
         if k in ("poles", "points", "slickenlines"):
             v = d.vectors if k != "slickenlines" else d.lines.vectors
             X, Y = view.project_axes(v)
-            (h,) = ax.plot(X, Y, ls="none", marker=st.marker, ms=st.size, mfc=st.color, mec=st.edgecolor,
-                           mew=st.edgewidth, alpha=st.alpha, zorder=z, label=f"{name} ({layer.label.lower()})",
+            (h,) = ax.plot(X, Y, ls="none", marker=st.marker, ms=st.size, mfc=st.color,
+                           mec=edge_for(st.marker, st.color, st.edgecolor), mew=st.edgewidth, alpha=st.alpha, zorder=z, label=f"{name} ({layer.label.lower()})",
                            clip_on=False)
             handles.append(h)
         elif k in ("great_circles", "fault_planes"):
@@ -223,7 +269,7 @@ class StereonetRenderer:
             for i, c in enumerate((st.color1, st.color2, st.color3)):
                 X, Y = view.project_axes(e.eigenvectors[i])
                 t, p = e.attitudes[i]
-                (h,) = ax.plot([X], [Y], ls="none", marker=st.marker, ms=st.size, mfc=c, mec="black",
+                (h,) = ax.plot([X], [Y], ls="none", marker=st.marker, ms=st.size, mfc=c, mec=edge_for(st.marker, c, "black"),
                                mew=0.6, zorder=z + 0.5, label=f"{name} V{i + 1} {t:05.1f}/{p:04.1f}",
                                clip_on=False)
                 handles.append(h)
@@ -240,8 +286,8 @@ class StereonetRenderer:
                 raise ValueError("Fisher statistics need at least 2 measurements")
             X, Y = view.project_axes(f.mean)
             t, p = f.mean_attitude
-            (h,) = ax.plot([X], [Y], ls="none", marker=st.marker, ms=st.size, mfc=st.color, mec="black",
-                           mew=0.6, zorder=z + 0.5, clip_on=False,
+            (h,) = ax.plot([X], [Y], ls="none", marker=st.marker, ms=st.size, mfc=st.color,
+                           mec=edge_for(st.marker, st.color, "black"), mew=0.6, zorder=z + 0.5, clip_on=False,
                            label=f"{name} mean {t:05.1f}/{p:04.1f}")
             handles.append(h)
             if st.cone and 0 < f.alpha < 90:
@@ -295,8 +341,15 @@ class StereonetRenderer:
         else:
             colors = np.full(len(d), st.color, dtype=object)
         filled = shown if st.open_upper else np.ones(len(d), bool)
+        line_marker = st.marker in UNFILLED_MARKERS  # "+" and "x" have no face to leave open
         for sel, face in ((filled, None), (~filled, "white")):
             if not sel.any():
+                continue
+            if line_marker:
+                # upward directions of a line marker: same colour, faded (an open "+" would be invisible)
+                ax.scatter(X[sel], Y[sel], s=st.size ** 2, marker=st.marker, c=list(colors[sel]),
+                           linewidths=max(st.edgewidth, 0.9), alpha=1.0 if face is None else 0.45,
+                           zorder=z, clip_on=False)
                 continue
             ax.scatter(X[sel], Y[sel], s=st.size ** 2, marker=st.marker,
                        c=list(colors[sel]) if face is None else face,
@@ -309,15 +362,19 @@ class StereonetRenderer:
                             color="#333333", zorder=z + 0.5)
         what = "VGPs" if d.coords == "vgp" else "directions"
         hemi = "upper" if view.hemisphere == "lower" else "lower"
-        handles = [Line2D([], [], ls="none", marker=st.marker, ms=st.size, mfc=st.color, mec=st.edgecolor,
-                          label=f"{item.name} ({what}, n = {len(d)})")]
+        handles = [Line2D([], [], ls="none", marker=st.marker, ms=st.size, mfc=st.color,
+                          mec=edge_for(st.marker, st.color, st.edgecolor), label=f"{item.name} ({what}, n = {len(d)})")]
         if st.open_upper and (~shown).any():
             sign = "negative latitude" if d.coords == "vgp" else f"{hemi} hemisphere"
-            handles.append(Line2D([], [], ls="none", marker=st.marker, ms=st.size, mfc="white", mec=st.color,
-                                  label=f"   open: {sign}"))
+            if st.marker in UNFILLED_MARKERS:
+                handles.append(Line2D([], [], ls="none", marker=st.marker, ms=st.size, mec=st.color, alpha=0.45,
+                                      label=f"   faded: {sign}"))
+            else:
+                handles.append(Line2D([], [], ls="none", marker=st.marker, ms=st.size, mfc="white", mec=st.color,
+                                      label=f"   open: {sign}"))
         if st.color_by_polarity and len(d) >= 3 and d.coords != "vgp":
             handles.append(Line2D([], [], ls="none", marker=st.marker, ms=st.size, mfc=st.mode2_color,
-                                  mec=st.edgecolor, label="   mode 2 (opposite polarity)"))
+                                  mec=edge_for(st.marker, st.mode2_color, st.edgecolor), label="   mode 2 (opposite polarity)"))
         return handles
 
     def _pm_mean(self, item, layer, view: View, z):
@@ -330,7 +387,7 @@ class StereonetRenderer:
         for lab, idx, f in groups:
             X, Y, shown = view.project_directions(f.mean[None, :])
             ax.plot(X, Y, ls="none", marker=st.marker, ms=st.size, mfc=st.color if shown[0] else "white",
-                    mec=st.color if not shown[0] else "black", mew=0.8 if shown[0] else 1.4,
+                    mec=st.color if not shown[0] else edge_for(st.marker, st.color, "black"), mew=0.8 if shown[0] else 1.4,
                     zorder=z + 0.5, clip_on=False)
             if d.coords == "vgp":
                 txt = (f"{item.name} mean pole{'' if lab == 'all' else ' (' + lab + ')'}: "
@@ -338,8 +395,8 @@ class StereonetRenderer:
             else:
                 txt = (f"{item.name} {lab}: D/I = {f.dec:05.1f}/{f.inc:+05.1f}, α{conf} = {self._alpha_txt(f.alpha)}, "
                        f"k = {f.k:.1f}, N = {f.n}")
-            handles.append(Line2D([], [], ls="none", marker=st.marker, ms=st.size, mfc=st.color, mec="black",
-                                  label=txt))
+            handles.append(Line2D([], [], ls="none", marker=st.marker, ms=st.size, mfc=st.color,
+                                  mec=edge_for(st.marker, st.color, "black"), label=txt))
             if st.cone and 0 < f.alpha < 90:
                 (xs, ys), (xm, ym) = project_direction_polylines(small_circle_points(f.mean, f.alpha), view)
                 ax.plot(xs, ys, color=st.color, lw=st.cone_width, zorder=z, clip_on=False)
@@ -497,9 +554,23 @@ class StereonetRenderer:
             dsp = view.to_display(pts)
             keep = dsp[:, 2] <= 0.08
             X, Y = view.project_display_lower(dsp[keep])
-            cs = ax.tricontourf(Triangulation(X, Y), vals[keep], levels=np.linspace(0.0, 1.0, 11),
-                                cmap=st.tendency_cmap, alpha=st.tendency_alpha, zorder=zt)
-            cs.set_clip_path(self.primitive)
+            levels = tendency_levels(vals[keep], st)
+            tri = Triangulation(X, Y)
+            if st.tendency_filled:
+                v = vals[keep]
+                covers = levels[0] <= v.min() and levels[-1] >= v.max()
+                cs = ax.tricontourf(tri, v, levels=levels, cmap=st.tendency_cmap, alpha=st.tendency_alpha,
+                                    extend="neither" if covers else "both", zorder=zt)
+                cs.set_clip_path(self.primitive)
+            if st.tendency_lines:
+                cl = ax.tricontour(tri, vals[keep], levels=levels, colors=st.tendency_line_color,
+                                   linewidths=st.tendency_line_width, zorder=zt + 0.5)
+                cl.set_clip_path(self.primitive)
+                if st.tendency_line_labels:
+                    for t in ax.clabel(cl, fontsize=fs - 2, fmt="%.2g", inline=True):
+                        t.set_clip_path(self.primitive)
+                if cs is None:
+                    cs = cl
             if st.tendency_poles:
                 n_all = d.kinematics[0]
                 Xp, Yp = view.project_axes(to_lower_hemisphere(n_all))
@@ -507,7 +578,8 @@ class StereonetRenderer:
                                zorder=zt + 1, label=f"{item.name} fault poles")
                 handles.append(h)
             td_f = dilation_tendency(res, d.kinematics[0])
-            handles.append(Line2D([], [], ls="none", label=f"Dilation tendency (colours)\n"
+            shown = "colours" if st.tendency_filled else ("contours" if st.tendency_lines else "not drawn")
+            handles.append(Line2D([], [], ls="none", label=f"Dilation tendency ({shown})\n"
                                                            f"faults: median Td = {np.median(td_f):.2f}"))
         if st.bootstrap:
             try:

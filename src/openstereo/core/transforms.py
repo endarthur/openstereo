@@ -75,7 +75,7 @@ def merge_datasets(datasets: list):
         return FaultSet(cat([d.dipdir for d in datasets]), cat([d.dip for d in datasets]),
                         cat([d.trend for d in datasets]), cat([d.plunge for d in datasets]),
                         sum((list(d.sense) for d in datasets), []))
-    raise ValueError(kind)
+    raise ValueError(f"{kind} datasets cannot be merged")
 
 
 DECLINATION_CONVENTIONS = {

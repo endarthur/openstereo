@@ -416,3 +416,24 @@ def test_header_detection_with_text_columns():
     assert t2.header == ["station", "azimuth", "takeoff", "pol"] and len(t2.rows) == 2
     t3 = parse_table("dipdir dip trend plunge sense\n120 40 100 38 N\n")
     assert t3.header is not None and len(t3.rows) == 1
+
+
+def test_line_markers_take_the_layer_colour():
+    # "+" and "x" are drawn with the edge colour only: it must be the chosen colour
+    import matplotlib
+    matplotlib.use("Agg")
+    from matplotlib.figure import Figure
+    from matplotlib.colors import to_hex
+    from openstereo.plotting.markers import edge_for
+    from openstereo.plotting.stereonet import StereonetRenderer
+    from openstereo.project import Project
+    assert edge_for("+", "#ff0000", "#000000") == "#ff0000"
+    assert edge_for("o", "#ff0000", "#000000") == "#000000"
+    p = Project()
+    item = p.add("p", PlaneSet(np.array([10.0, 200.0]), np.array([30.0, 60.0])))
+    lyr = item.layer("poles")
+    lyr.style.marker, lyr.style.color = "+", "#ff0000"
+    r = StereonetRenderer(Figure())
+    r.draw(p)
+    marks = [ln for ln in r.ax.get_lines() if ln.get_marker() == "+"]
+    assert marks and all(to_hex(ln.get_markeredgecolor()) == "#ff0000" for ln in marks)

@@ -46,6 +46,8 @@ class ProjectController(QObject):
         self._results: list = []
         self._job_keys: set = set()
         self._thread: threading.Thread | None = None
+        self._lock = threading.Lock()  # guards _queue and _worker_running
+        self._worker_running = False
         self._proc: subprocess.Popen | None = None
         self._closing = False
         self._bootstrap_done.connect(self._on_bootstrap_done)
@@ -59,10 +61,16 @@ class ProjectController(QObject):
             return
         self._job_keys.add(jkey)
         self.status.emit(f"Bootstrap of {item.name} ({st.n_boot} replicates) running in the background…")
-        self._queue.append((item.data, key, jkey, item.name, pickle.dumps((args, kwargs))))
-        if self._thread is None or not self._thread.is_alive():
-            self._thread = threading.Thread(target=self._run_jobs, name="bootstrap", daemon=True)
-            self._thread.start()
+        job = (item.data, key, jkey, item.name, pickle.dumps((args, kwargs)))
+        with self._lock:
+            # the flag (not Thread.is_alive) decides: a thread that has just seen an
+            # empty queue and is about to exit would otherwise leave this job stranded
+            self._queue.append(job)
+            if self._worker_running:
+                return
+            self._worker_running = True
+        self._thread = threading.Thread(target=self._run_jobs, name="bootstrap", daemon=True)
+        self._thread.start()
 
     def _run_jobs(self):
         """Thread: runs queued jobs one at a time, each in its own worker process
@@ -72,8 +80,12 @@ class ProjectController(QObject):
                                      "VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS")})
         env["PYTHONPATH"] = os.pathsep.join(p for p in sys.path if p and os.path.isdir(p))
         env["PYTHONNOUSERSITE"] = "1"
-        while self._queue and not self._closing:
-            data, key, jkey, name, payload = self._queue.pop(0)
+        while True:
+            with self._lock:
+                if not self._queue or self._closing:
+                    self._worker_running = False
+                    return
+                data, key, jkey, name, payload = self._queue.pop(0)
             try:
                 proc = subprocess.Popen([sys.executable, "-m", "openstereo.core.bootstrap_worker"],
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -84,12 +96,17 @@ class ProjectController(QObject):
                     res = ValueError(f"worker process failed (exit {proc.returncode}): "
                                      f"{err.decode(errors='replace').strip()[-400:]}")
                 else:
-                    res = pickle.loads(out)
+                    try:
+                        res = pickle.loads(out)
+                    except (pickle.UnpicklingError, EOFError) as exc:
+                        res = ValueError(f"unreadable result from the worker process: {exc}")
             except OSError as exc:  # could not start the worker: reported
                 res = ValueError(f"could not start the worker process: {exc}")
             finally:
                 self._proc = None
             if self._closing:
+                with self._lock:
+                    self._worker_running = False
                 return
             self._results.append((data, key, jkey, name, res))
             self._bootstrap_done.emit("")

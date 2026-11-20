@@ -34,6 +34,7 @@ from ..core.geometry import small_circle_points
 from ..core.orientation import normalize, to_lower_hemisphere
 from ..core.projection import View
 from ..project import GRID_DETAIL, Project
+from .markers import UNFILLED_MARKERS, edge_for
 from .stereonet import SIGMA_LABELS, contour_levels
 
 __all__ = ["Sphere3DRenderer"]
@@ -217,15 +218,16 @@ class Sphere3DRenderer:
         p = self._ends(v)
         out = []
         if self.s.lines_as in ("points", "both"):
-            self.ax.scatter(p[:, 0], p[:, 1], p[:, 2], s=st.size ** 2, c=st.color, edgecolors=st.edgecolor,
+            self.ax.scatter(p[:, 0], p[:, 1], p[:, 2], s=st.size ** 2, c=st.color,
+                            edgecolors=None if st.marker in UNFILLED_MARKERS else st.edgecolor,
                             linewidths=st.edgewidth, alpha=st.alpha, depthshade=False, marker=st.marker,
                             zorder=self.z("points"))
         if self.s.lines_as in ("rods", "both"):
             segs = np.stack((np.zeros_like(p), p), axis=1)
             self.ax.add_collection3d(Line3DCollection(segs, colors=st.color, linewidths=max(0.6, st.size / 4),
                                                       alpha=st.alpha, zorder=self.z("vectors")))
-        out.append(Line2D([], [], ls="none", marker=st.marker, ms=st.size, mfc=st.color, mec=st.edgecolor,
-                          label=label))
+        out.append(Line2D([], [], ls="none", marker=st.marker, ms=st.size, mfc=st.color,
+                          mec=edge_for(st.marker, st.color, st.edgecolor), label=label))
         return out
 
     def _directions(self, v, st, label):

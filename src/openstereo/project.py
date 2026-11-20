@@ -247,6 +247,16 @@ class PaleostressStyle:
     tendency: bool = opt(False, "Dilation tendency map (planes by pole)", "bool")
     tendency_cmap: str = opt("turbo", "Tendency colour map", "choice", choices={c: c for c in CMAPS})
     tendency_alpha: float = opt(0.85, "Tendency opacity", "float", min=0.05, max=1.0, step=0.05)
+    tendency_levels: str = opt("zero-one", "Tendency levels", "choice", choices={
+        "zero-one": "equal steps, 0 to 1", "min-max": "minimum to maximum of the map",
+        "custom": "custom list"})
+    tendency_n_levels: int = opt(10, "Tendency: number of intervals", "int", min=2, max=50)
+    tendency_custom_levels: str = opt("0, 0.2, 0.4, 0.6, 0.8, 1", "Tendency: custom levels (0–1)", "text")
+    tendency_filled: bool = opt(True, "Tendency: filled", "bool")
+    tendency_lines: bool = opt(False, "Tendency: contour lines", "bool")
+    tendency_line_color: str = opt("#202020", "Tendency: line colour", "color")
+    tendency_line_width: float = opt(0.5, "Tendency: line width", "float", min=0.1, max=5.0, step=0.1)
+    tendency_line_labels: bool = opt(False, "Tendency: label contour lines", "bool")
     tendency_poles: bool = opt(True, "Fault poles on the tendency map", "bool")
     colorbar: bool = opt(True, "Colour bar (tendency)", "bool")
 
@@ -330,7 +340,7 @@ class DirectionStyle:
     color: str = opt("#1f4e79", "Colour", "color")
     edgecolor: str = opt("#000000", "Edge colour", "color")
     edgewidth: float = opt(0.6, "Edge width", "float", min=0.0, max=5.0, step=0.1)
-    open_upper: bool = opt(True, "Upward (negative inclination) as open symbols", "bool")
+    open_upper: bool = opt(True, "Upward (negative inclination) as open symbols (faded for + and x)", "bool")
     color_by_polarity: bool = opt(False, "Colour by polarity mode", "bool")
     mode2_color: str = opt("#b2182b", "Mode 2 colour", "color")
     labels: bool = opt(False, "Site / specimen names", "bool")

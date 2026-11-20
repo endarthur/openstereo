@@ -178,7 +178,7 @@ class KentEllipse:
     n: int
 
 
-def kent_ellipse(axes, confidence: float = 0.95) -> KentEllipse:
+def kent_ellipse(axes, confidence: float) -> KentEllipse:
     """Kent (1982) ellipse enclosing ``confidence`` of a cloud of axes
     (e.g. bootstrapped eigenvectors) - PmagPy ``dokent(..., distribution_95=True)``:
     axes are oriented to their principal direction, the Fisher mean m and the
@@ -237,7 +237,7 @@ class AMSBootstrap:
     seed: int
 
 
-def bootstrap_ams(s, *, n_boot: int, seed: int, confidence: float = 0.95) -> AMSBootstrap:
+def bootstrap_ams(s, *, n_boot: int, seed: int, confidence: float) -> AMSBootstrap:
     """Simple bootstrap of the site mean tensor (Constable & Tauxe 1990;
     PmagPy ``s_boot`` with ipar = 0): specimens are drawn with replacement,
     their normalised tensors averaged, and the eigenvectors of each mean

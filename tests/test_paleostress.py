@@ -240,3 +240,67 @@ def test_vavrycuk_identifies_fault_planes():
     n_opt = np.array([np.sin(a), 0.0, np.cos(a)])  # sigma1 = x, sigma3 = z in this frame
     T = np.diag([-1.0, -0.5, 0.0])
     assert abs(fault_instability(T, n_opt[None], mu)[0] - 1.0) < 1e-9
+
+
+# ---------------------------------------------------------------- dilation tendency contours
+def _style(**kw):
+    from openstereo.project import PaleostressStyle
+    st = PaleostressStyle()
+    for k, v in kw.items():
+        setattr(st, k, v)
+    return st
+
+
+def test_tendency_levels_modes():
+    from openstereo.plotting.stereonet import tendency_levels
+    vals = np.array([0.13, 0.5, 0.87])
+    # default: the former fixed map, 10 equal intervals over 0-1
+    assert np.allclose(tendency_levels(vals, _style()), np.linspace(0.0, 1.0, 11))
+    assert np.allclose(tendency_levels(vals, _style(tendency_n_levels=4)), [0, 0.25, 0.5, 0.75, 1])
+    lv = tendency_levels(vals, _style(tendency_levels="min-max", tendency_n_levels=5))
+    assert np.allclose(lv, [0.0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9])  # round levels enclosing 0.13-0.87
+    lv = tendency_levels(np.array([0.31, 0.58]), _style(tendency_levels="min-max", tendency_n_levels=5))
+    assert np.allclose(lv, [0.3, 0.36, 0.42, 0.48, 0.54, 0.6])
+    lv = tendency_levels(vals, _style(tendency_levels="custom", tendency_custom_levels="0.9; 0.1, 0.5"))
+    assert np.allclose(lv, [0.1, 0.5, 0.9])
+    # constant map (sigma1 = sigma3 within the plane): still two increasing levels
+    lv = tendency_levels(np.full(5, 0.4), _style(tendency_levels="min-max"))
+    assert lv.size == 2 and lv[0] < 0.4 < lv[1]
+
+
+@pytest.mark.parametrize("text", ["0.2", "0, 1.5", "-0.1, 0.5", "0.2, 0.2, 0.5", "a, b"])
+def test_tendency_levels_reject_bad_custom(text):
+    from openstereo.plotting.stereonet import tendency_levels
+    with pytest.raises(ValueError):
+        tendency_levels(np.array([0.1, 0.9]), _style(tendency_levels="custom", tendency_custom_levels=text))
+
+
+def test_tendency_contours_drawn(faults):
+    import matplotlib
+    matplotlib.use("Agg")
+    from matplotlib.figure import Figure
+    from openstereo.plotting.stereonet import StereonetRenderer
+    from openstereo.project import Project
+    p = Project()
+    item = p.add("f", faults)
+    lyr = item.layer("paleostress")
+    lyr.visible = True
+    lyr.style.tendency = True
+    lyr.style.tendency_levels = "custom"
+    lyr.style.tendency_custom_levels = "0, 0.25, 0.5, 0.75, 1"
+    lyr.style.tendency_lines = True
+    lyr.style.tendency_line_labels = True
+    r = StereonetRenderer(Figure())
+    r.draw(p)
+    assert r.errors == []
+    cs = [c for c in r.ax.collections if hasattr(c, "levels")]
+    assert any(np.allclose(c.levels, [0, 0.25, 0.5, 0.75, 1]) and c.filled for c in cs)
+    assert any(np.allclose(c.levels, [0, 0.25, 0.5, 0.75, 1]) and not c.filled for c in cs)
+    # lines only: the colour bar follows the lines
+    lyr.style.tendency_filled = False
+    r.draw(p)
+    assert r.errors == [] and r.cax is not None
+    # a bad custom list is reported on the plot, not swallowed
+    lyr.style.tendency_custom_levels = "0, 2"
+    r.draw(p)
+    assert any("between 0 and 1" in e for e in r.errors)

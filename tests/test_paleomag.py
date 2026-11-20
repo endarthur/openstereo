@@ -189,14 +189,14 @@ def test_hext_matches_pmagpy_dohext():
 def test_kent_ellipse_and_bootstrap():
     # same resampling stream as PmagPy s_boot(Ss, nb=500, random_seed=7); PmagPy
     # dokent(flip(V1s), 500, distribution_95=True) gives zeta 12.378633, eta 10.250163
-    b = A.bootstrap_ams(BOOTAMS, n_boot=500, seed=7)
+    b = A.bootstrap_ams(BOOTAMS, n_boot=500, seed=7, confidence=0.95)
     e = b.ellipses[0]
     assert (e.zeta, e.eta) == pytest.approx((12.378633, 10.250163), abs=2e-4)
     assert abs(np.dot(e.zeta_axis, e.mean)) < 1e-12 and abs(np.dot(e.eta_axis, e.zeta_axis)) < 1e-12
     # isotropic cloud about the vertical: zeta = eta = asin(sqrt(sigma g))
     rng = np.random.default_rng(1)
     c = P.fisher_deviates(200.0, 5000, rng)
-    k = A.kent_ellipse(c)
+    k = A.kent_ellipse(c, 0.95)
     assert k.zeta == pytest.approx(k.eta, rel=0.05)
     inside = P.angle_deg(c, -k.mean[None, :] if k.mean @ c.mean(0) < 0 else k.mean[None, :]) <= k.zeta
     assert inside.mean() == pytest.approx(0.95, abs=0.01)
@@ -282,3 +282,14 @@ def test_fisher_groups_and_vgp_dataset():
     assert p.lat > 0 and p.n == 30
     with pytest.raises(ValueError, match="already VGPs"):
         vg.vgp()
+
+
+def test_guess_spec_dec_inc_bedding():
+    # a negative second column is an inclination: 4 columns -> dec/inc/bedding
+    from openstereo.core.io import read_table
+    from openstereo.importers import build_dataset, guess_spec
+    t = read_table(Path(__file__).resolve().parents[1] / "sample_data" / "pmag_dec_inc_bedding.txt")
+    spec = guess_spec(t)
+    assert spec.kind == "pmag_di_bed"
+    d = build_dataset(t, spec)
+    assert d.kind == "directions" and d.has_bedding and len(d) == 80
