@@ -373,3 +373,30 @@ def test_properties_keep_scroll_and_show_hidden_layer(window):
     assert lyr.style.method == "delvaux"
     assert lyr.visible  # editing a hidden layer switches it on
     assert pp.verticalScrollBar().value() == pos
+
+
+def test_clicking_layers_of_same_dataset_opens_their_properties(window):
+    w, app = window
+    from openstereo.gui.properties import PropertyPanel
+    ctl = w.ctl
+    t = read_table(DATA / "angelier_1979.txt")
+    from openstereo.importers import guess_spec
+    a = ctl.add_item("A", build_dataset(t, guess_spec(t)))
+    ctl.add_item("B", build_dataset(t, guess_spec(t)))
+    _process(app)
+    pp = w.findChildren(PropertyPanel)[0]
+
+    def expanded():
+        return [s.layer for s in pp.sections if s.is_expanded()]
+
+    for kind in ("fault_planes", "dihedra", "paleostress", "rose"):
+        lyr = a.layer(kind)
+        ctl.set_current(a, lyr)
+        _process(app)
+        assert lyr in expanded(), kind
+    # collapse it, then "click" the same (already current) layer again
+    sec = [s for s in pp.sections if s.layer is lyr][0]
+    sec.set_expanded(False)
+    w._tree_action("show_properties")
+    _process(app)
+    assert lyr in expanded()

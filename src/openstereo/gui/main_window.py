@@ -224,6 +224,8 @@ class MainWindow(QMainWindow):
             d2 = self._docks[1]
             d2.show()
             d2.raise_()
+            if self.ctl.current_layer is not None:
+                d2.widget().reveal(self.ctl.current_layer)
             return
         if action == "remove":
             if QMessageBox.question(self, "Remove", f"Remove '{item.name}' from the project?") == QMessageBox.StandardButton.Yes:

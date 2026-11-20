@@ -228,7 +228,7 @@ diedro extensional, isto é, 100 − P %).
   e σ3; a aba Paleostress e o relatório dão o ângulo que contém X % das réplicas
   em torno de cada eixo e o intervalo de R. Mede só a incerteza pelo número
   finito de falhas — não o erro do modelo nem erros comuns a todos os dados.
-  Roda numa thread em segundo plano (barra de status). Réplicas degeneradas são
+  Roda num processo separado, de baixa prioridade e com uma thread de BLAS (barra de status). Réplicas degeneradas são
   contadas e informadas, nunca descartadas em silêncio. Custo nos dados de
   Angelier (38 falhas), por 1000 réplicas: Michael, Fry, Shan, Spang, Turner
   < 1 s; Angelier ≈ 15 s; Mostafa ≈ 14 min (iterativo).

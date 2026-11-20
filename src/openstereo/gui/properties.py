@@ -176,11 +176,14 @@ class PropertyPanel(QScrollArea):
         if self._internal:
             return
         ctl = self.ctl
-        # keep scroll position and open sections when the same dataset is shown again
-        same = getattr(self, "_shown_item", None) is ctl.current_item and ctl.current_item is not None
+        # Rebuilt for the same dataset and layer (e.g. after a method change):
+        # keep the scroll position and the open sections. A different layer
+        # (clicked in Layers): open that layer's section and scroll to it.
+        same = (getattr(self, "_shown", None) == (id(ctl.current_item), id(ctl.current_layer))
+                and ctl.current_item is not None)
         scroll = self.verticalScrollBar().value() if same else 0
         opened = {id(sec.layer) for sec in self.sections if sec.is_expanded()} if same else set()
-        self._shown_item = ctl.current_item
+        self._shown = (id(ctl.current_item), id(ctl.current_layer))
         box = QWidget()
         lay = QVBoxLayout(box)
         item, layer = ctl.current_item, ctl.current_layer
@@ -230,8 +233,12 @@ class PropertyPanel(QScrollArea):
             self.sections.append(sec)
         lay.addStretch(1)
         self.setWidget(box)
-        if scroll:
+        if same:
             QTimer.singleShot(0, lambda: self.verticalScrollBar().setValue(scroll))
+        elif layer is not None:
+            target = next((sec for sec in self.sections if sec.layer is layer), None)
+            if target is not None:
+                QTimer.singleShot(0, lambda: self.ensureWidgetVisible(target, 0, 0))
 
     def _changed(self, name: str, layer):
         if not layer.visible:
@@ -246,10 +253,20 @@ class PropertyPanel(QScrollArea):
         else:
             self.ctl.notify()
 
+    def reveal(self, layer):
+        """Open the section of ``layer`` (if shown) and scroll to it."""
+        sec = next((x for x in self.sections if x.layer is layer), None)
+        if sec is None:
+            return
+        if not sec.is_expanded():
+            sec.set_expanded(True)
+        QTimer.singleShot(0, lambda: self.ensureWidgetVisible(sec, 0, 0))
+
     def _section_opened(self, item, layer):
         self._internal = True
         try:
             self.ctl.set_current(item, layer)
+            self._shown = (id(item), id(layer))
         finally:
             self._internal = False
 

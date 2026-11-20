@@ -32,6 +32,8 @@ class LayerTree(QTreeWidget):
         self.itemChanged.connect(self._on_changed)
         self.currentItemChanged.connect(self._on_current)
         self.itemDoubleClicked.connect(lambda *_: self.request_action.emit("properties"))
+        # a click on the layer that is already current must still open its properties
+        self.itemClicked.connect(lambda *_: self.request_action.emit("show_properties"))
         self.ctl.structure_changed.connect(self.rebuild)
         self.ctl.current_changed.connect(self._sync_current)
         self._building = False
