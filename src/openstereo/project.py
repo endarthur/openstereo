@@ -1,0 +1,554 @@
+"""Project model: datasets, their plot layers and view settings.
+
+This module has no GUI dependency. A project is a list of
+:class:`DatasetItem` objects; each item holds an immutable dataset from
+:mod:`openstereo.core.datasets` and an ordered list of :class:`Layer` objects
+(poles, great circles, contours, ...). Every layer carries a *style*
+dataclass. Style fields declare UI metadata (label, widget kind, range), so
+the property editor in the GUI is generated automatically: adding a new
+option means adding one field here.
+
+All default values of analysis parameters live in this file (the
+"configuration"), never inside the numerical functions of ``core``.
+"""
+from __future__ import annotations
+
+import itertools
+import json
+from dataclasses import asdict, dataclass, field, fields
+from pathlib import Path
+
+import numpy as np
+
+from .core.datasets import AzimuthSet, FaultSet, LineSet, PlaneSet, SmallCircleSet
+
+FILE_VERSION = 1
+
+
+def opt(default, label, widget, **meta):
+    """Dataclass field with UI metadata."""
+    return field(default=default, metadata={"label": label, "widget": widget, **meta})
+
+
+MARKERS = {"o": "circle", "s": "square", "^": "triangle up", "v": "triangle down",
+           "D": "diamond", "+": "plus", "x": "cross", "*": "star", ".": "dot", "h": "hexagon"}
+LINESTYLES = {"-": "solid", "--": "dashed", ":": "dotted", "-.": "dash-dot"}
+CMAPS = ["viridis", "magma", "inferno", "plasma", "cividis", "Greys", "Blues", "Reds",
+         "YlOrRd", "turbo", "RdBu_r", "coolwarm", "jet"]
+
+GRID_DETAIL = {"crude": 500, "low": 1000, "medium": 2000, "high": 4000, "very high": 8000}
+
+
+# ------------------------------------------------------------------ styles
+@dataclass
+class PointStyle:
+    marker: str = opt("o", "Marker", "choice", choices=MARKERS)
+    size: float = opt(4.0, "Size", "float", min=0.5, max=30.0, step=0.5)
+    color: str = opt("#1f4e79", "Fill colour", "color")
+    edgecolor: str = opt("#000000", "Edge colour", "color")
+    edgewidth: float = opt(0.3, "Edge width", "float", min=0.0, max=5.0, step=0.1)
+    alpha: float = opt(1.0, "Opacity", "float", min=0.05, max=1.0, step=0.05)
+
+
+@dataclass
+class LineStyle:
+    color: str = opt("#404040", "Colour", "color")
+    width: float = opt(0.7, "Width", "float", min=0.1, max=10.0, step=0.1)
+    linestyle: str = opt("-", "Line style", "choice", choices=LINESTYLES)
+    alpha: float = opt(1.0, "Opacity", "float", min=0.05, max=1.0, step=0.05)
+
+
+@dataclass
+class ContourStyle:
+    method: str = opt("fisher", "Counting method", "choice", choices={
+        "fisher": "Fisher kernel", "cosine": "Cosine sums", "cone_area": "Counting cone (% area)",
+        "cone_angle": "Counting cone (angle)", "kamb": "Kamb (sigma)"})
+    k: float = opt(100.0, "Fisher k", "float", min=1.0, max=1000.0, step=5.0)
+    exponent: float = opt(20.0, "Cosine exponent", "float", min=1.0, max=500.0, step=1.0)
+    area_percent: float = opt(1.0, "Cone area (%)", "float", min=0.1, max=20.0, step=0.1)
+    angle_deg: float = opt(10.0, "Cone angle (deg)", "float", min=1.0, max=45.0, step=0.5)
+    sigma: float = opt(3.0, "Kamb sigma", "float", min=1.0, max=10.0, step=0.5)
+    grid: str = opt("medium", "Grid detail", "choice", choices={k: k for k in GRID_DETAIL})
+    levels: str = opt("zero-max", "Levels", "choice", choices={
+        "zero-max": "zero to maximum", "min-max": "minimum to maximum", "custom": "custom list"})
+    n_levels: int = opt(8, "Number of levels", "int", min=2, max=30)
+    custom_levels: str = opt("1, 2, 4, 8, 16", "Custom levels", "text")
+    filled: bool = opt(True, "Filled", "bool")
+    cmap: str = opt("Blues", "Colour map", "choice", choices={c: c for c in CMAPS})
+    lines: bool = opt(True, "Contour lines", "bool")
+    line_color: str = opt("#202020", "Line colour", "color")
+    line_width: float = opt(0.5, "Line width", "float", min=0.1, max=5.0, step=0.1)
+    colorbar: bool = opt(True, "Colour bar", "bool")
+    show_max: bool = opt(False, "Mark maximum", "bool")
+
+    def density_kwargs(self) -> dict:
+        return {
+            "fisher": {"k": self.k},
+            "cosine": {"exponent": self.exponent},
+            "cone_area": {"area_percent": self.area_percent},
+            "cone_angle": {"angle_deg": self.angle_deg},
+            "kamb": {"sigma": self.sigma},
+        }[self.method]
+
+
+@dataclass
+class DihedraStyle:
+    method: str = opt("angelier_mechler", "Method", "choice", choices={
+        "angelier_mechler": "Angelier & Mechler (1977) counting",
+        "delvaux": "Delvaux & Sperner (2003) improved (Win-Tensor)",
+        "lisle": "Lisle (1988) right trihedra"})
+    reject: str = opt("none", "Reject incompatible faults (Delvaux)", "choice", choices={
+        "none": "no", "2": "CD > mean + 2 s.d.", "1": "CD > mean + 1 s.d."})
+    field_threshold: float = opt(100.0, "σ1/σ3 field threshold % (Lisle)", "float", min=51.0, max=100.0, step=1.0)
+    show_axes: bool = opt(True, "Show σ1/σ2/σ3 (Delvaux, Lisle)", "bool")
+    show_fields: bool = opt(True, "Show σ1/σ3 fields (Lisle)", "bool")
+    grid: str = opt("medium", "Grid detail", "choice", choices={k: k for k in GRID_DETAIL})
+    levels: str = opt("custom", "Levels", "choice", choices={
+        "zero-max": "zero to maximum", "min-max": "minimum to maximum", "custom": "custom list"})
+    n_levels: int = opt(5, "Number of levels", "int", min=2, max=30)
+    custom_levels: str = opt("0, 20, 40, 60, 80, 100", "Custom levels (%)", "text")
+    filled: bool = opt(True, "Filled", "bool")
+    cmap: str = opt("Greys", "Colour map", "choice", choices={c: c for c in CMAPS})
+    lines: bool = opt(True, "Contour lines", "bool")
+    line_color: str = opt("#202020", "Line colour", "color")
+    line_width: float = opt(0.5, "Line width", "float", min=0.1, max=5.0, step=0.1)
+    colorbar: bool = opt(True, "Colour bar", "bool")
+    show_max: bool = opt(True, "Mark maximum", "bool")
+
+    def analysis_kwargs(self) -> dict:
+        if self.method == "delvaux":
+            return {"reject_k": None if self.reject == "none" else float(self.reject)}
+        if self.method == "lisle":
+            return {"field_threshold": self.field_threshold}
+        return {}
+
+
+@dataclass
+class EigenStyle:
+    marker: str = opt("s", "Marker", "choice", choices=MARKERS)
+    size: float = opt(8.0, "Size", "float", min=1.0, max=30.0, step=0.5)
+    color1: str = opt("#d62728", "Colour V1", "color")
+    color2: str = opt("#2ca02c", "Colour V2", "color")
+    color3: str = opt("#1f77b4", "Colour V3", "color")
+    girdle: bool = opt(False, "Best-fit girdle (plane normal to V3)", "bool")
+    girdle_color: str = opt("#1f77b4", "Girdle colour", "color")
+    labels: bool = opt(True, "Labels", "bool")
+
+
+@dataclass
+class FisherStyle:
+    confidence: float = opt(0.95, "Confidence level", "float", min=0.5, max=0.999, step=0.01)
+    marker: str = opt("*", "Marker", "choice", choices=MARKERS)
+    size: float = opt(12.0, "Size", "float", min=1.0, max=30.0, step=0.5)
+    color: str = opt("#d62728", "Colour", "color")
+    cone: bool = opt(True, "Confidence cone", "bool")
+    cone_color: str = opt("#d62728", "Cone colour", "color")
+    cone_width: float = opt(1.0, "Cone width", "float", min=0.1, max=5.0, step=0.1)
+
+
+@dataclass
+class RoseStyle:
+    quantity: str = opt("auto", "Azimuth of", "choice", choices={
+        "auto": "automatic", "strike": "strike (planes)", "dipdir": "dip direction (planes)",
+        "trend": "trend (lines)"})
+    bin_width: float = opt(10.0, "Bin width (deg)", "choice_float",
+                           choices={v: f"{v:g}" for v in (1, 2, 2.5, 3, 4, 5, 6, 7.5, 9, 10, 12, 15, 18, 20, 22.5, 30, 45)})
+    offset: float = opt(0.0, "Bin offset (deg)", "float", min=0.0, max=45.0, step=0.5)
+    axial: str = opt("auto", "Symmetry", "choice", choices={
+        "auto": "automatic", "axial": "axial (bidirectional)", "vector": "vector (unidirectional)"})
+    weight: str = opt("count", "Petal value", "choice", choices={
+        "count": "number of measurements", "length": "total length (azimuth/length data)"})
+    half: str = opt("full", "Plot", "choice", choices={
+        "full": "full rose", "upper": "upper half (N)", "lower": "lower half (S)",
+        "right": "right half (E)", "left": "left half (W)"})
+    scale: str = opt("area", "Petal scale", "choice", choices={"area": "equal area (sqrt)", "linear": "linear"})
+    facecolor: str = opt("#9ecae1", "Fill colour", "color")
+    edgecolor: str = opt("#08306b", "Edge colour", "color")
+    alpha: float = opt(0.85, "Opacity", "float", min=0.05, max=1.0, step=0.05)
+    show_mean: bool = opt(True, "Mean direction", "bool")
+    dip_quadrant: bool = opt(False, "Dip / plunge quadrant diagram", "bool")
+
+
+@dataclass
+class FabricStyle:
+    marker: str = opt("o", "Marker", "choice", choices=MARKERS)
+    size: float = opt(7.0, "Size", "float", min=1.0, max=30.0, step=0.5)
+    color: str = opt("#1f4e79", "Colour", "color")
+    label: bool = opt(True, "Label", "bool")
+
+
+@dataclass
+class SmallCircleStyle:
+    color: str = opt("#7f2704", "Colour", "color")
+    width: float = opt(1.0, "Width", "float", min=0.1, max=10.0, step=0.1)
+    linestyle: str = opt("-", "Line style", "choice", choices=LINESTYLES)
+    axes: bool = opt(True, "Plot axes", "bool")
+    axis_marker: str = opt("+", "Axis marker", "choice", choices=MARKERS)
+    axis_size: float = opt(8.0, "Axis size", "float", min=1.0, max=30.0, step=0.5)
+
+
+@dataclass
+class ArrowStyle:
+    color: str = opt("#000000", "Colour", "color")
+    length: float = opt(0.08, "Arrow length", "float", min=0.01, max=0.3, step=0.01)
+    width: float = opt(0.8, "Line width", "float", min=0.1, max=5.0, step=0.1)
+    planes: bool = opt(True, "Also plot great circles / poles", "bool")
+    unknown_marker: str = opt("o", "Marker (unknown sense)", "choice", choices=MARKERS)
+
+
+@dataclass
+class PTStyle:
+    p_marker: str = opt("o", "P marker", "choice", choices=MARKERS)
+    p_color: str = opt("#ffffff", "P colour", "color")
+    t_marker: str = opt("o", "T marker", "choice", choices=MARKERS)
+    t_color: str = opt("#000000", "T colour", "color")
+    size: float = opt(5.0, "Size", "float", min=1.0, max=30.0, step=0.5)
+
+
+@dataclass
+class PaleostressStyle:
+    method: str = opt("angelier", "Inversion method", "choice", choices={
+        "angelier": "Angelier (1990) direct inversion", "mostafa": "Mostafa (2005) iterative",
+        "michael": "Michael (1984)", "fry": "Fry (1999)", "shan": "Shan et al. (2004)",
+        "spang": "Spang (1972) NDA", "turner": "Turner (1953) PTN"})
+    alpha_deg: float = opt(30.0, "Angle σ1 to fault plane (Spang, Turner)", "float", min=10.0, max=80.0, step=1.0)
+    pt_weighting: str = opt("exact", "P/T construction (Spang, Turner)", "choice", choices={
+        "exact": "exact angle", "sg2ps": "linear weights (as SG2PS)"})
+    lam: float = opt(0.8660254037844386, "λ shear magnitude (Angelier, Mostafa)", "float",
+                     min=0.05, max=1.0, step=0.01)
+    max_iter: int = opt(100, "Max. iterations (Mostafa)", "int", min=1, max=10000)
+    tol: float = opt(1e-6, "Convergence tolerance (Mostafa)", "float", min=1e-12, max=0.1, step=1e-6)
+    size: float = opt(14.0, "Axis marker size", "float", min=2.0, max=40.0, step=1.0)
+    color1: str = opt("#d62728", "σ1 colour", "color")
+    color2: str = opt("#2ca02c", "σ2 colour", "color")
+    color3: str = opt("#1f77b4", "σ3 colour", "color")
+    labels: bool = opt(True, "Labels", "bool")
+    shmax: bool = opt(True, "SHmax / SHmin arrows", "bool")
+    resolved_shear: bool = opt(False, "Resolved shear direction on each fault", "bool")
+    shear_color: str = opt("#d62728", "Resolved shear colour", "color")
+
+    def inversion_kwargs(self) -> dict:
+        m = self.method
+        if m in ("spang", "turner"):
+            return {"alpha_deg": self.alpha_deg, "pt_weighting": self.pt_weighting}
+        if m == "angelier":
+            return {"lam": self.lam}
+        if m == "mostafa":
+            return {"lam": self.lam, "max_iter": self.max_iter, "tol": self.tol}
+        return {}
+
+
+@dataclass
+class SlopeStyle:
+    face_dipdir: float = opt(180.0, "Slope dip direction", "float", min=0.0, max=360.0, step=1.0)
+    face_dip: float = opt(60.0, "Slope dip", "float", min=1.0, max=90.0, step=1.0)
+    friction: float = opt(30.0, "Friction angle", "float", min=0.0, max=89.0, step=1.0)
+    lateral_limit: float = opt(20.0, "Lateral limits (+/- deg)", "float", min=1.0, max=90.0, step=1.0)
+    max_pairs: int = opt(200_000, "Max. plane pairs for wedges", "int", min=100, max=5_000_000)
+    seed: int = opt(0, "Random seed (pair sampling)", "int", min=0, max=2**31 - 1)
+    show_planar: bool = opt(True, "Planar sliding", "bool")
+    show_wedge: bool = opt(True, "Wedge sliding", "bool")
+    show_toppling: bool = opt(True, "Flexural toppling", "bool")
+    face_color: str = opt("#000000", "Slope face colour", "color")
+    planar_color: str = opt("#d62728", "Planar critical colour", "color")
+    toppling_color: str = opt("#ff7f0e", "Toppling critical colour", "color")
+    wedge_color: str = opt("#9467bd", "Wedge critical colour", "color")
+    size: float = opt(5.0, "Critical marker size", "float", min=1.0, max=20.0, step=0.5)
+
+
+STYLE_TYPES = {cls.__name__: cls for cls in (
+    PointStyle, LineStyle, ContourStyle, DihedraStyle, EigenStyle, FisherStyle, RoseStyle,
+    FabricStyle, SmallCircleStyle, ArrowStyle, PTStyle, PaleostressStyle, SlopeStyle)}
+
+# layer kind -> (label, style class, target plot)
+LAYER_KINDS = {
+    "poles": ("Poles", PointStyle, "stereonet"),
+    "points": ("Lines", PointStyle, "stereonet"),
+    "great_circles": ("Great circles", LineStyle, "stereonet"),
+    "contours": ("Density contours", ContourStyle, "stereonet"),
+    "eigen": ("Eigenvectors", EigenStyle, "stereonet"),
+    "fisher": ("Fisher mean", FisherStyle, "stereonet"),
+    "small_circles": ("Small circles", SmallCircleStyle, "stereonet"),
+    "fault_planes": ("Fault planes", LineStyle, "stereonet"),
+    "slickenlines": ("Slickenlines", PointStyle, "stereonet"),
+    "angelier": ("Angelier plot (arrows)", ArrowStyle, "stereonet"),
+    "slip_linear": ("Slip-linear plot (Hoeppner)", ArrowStyle, "stereonet"),
+    "pt_axes": ("P/T axes", PTStyle, "stereonet"),
+    "dihedra": ("Right dihedra", DihedraStyle, "stereonet"),
+    "paleostress": ("Paleostress inversion", PaleostressStyle, "stereonet"),
+    "slope": ("Kinematic analysis (slope)", SlopeStyle, "stereonet"),
+    "rose": ("Rose diagram", RoseStyle, "rose"),
+    "fabric": ("Fabric diagrams", FabricStyle, "fabric"),
+}
+
+DEFAULT_LAYERS = {
+    "planes": [("poles", True), ("great_circles", False), ("contours", False), ("eigen", False),
+               ("fisher", False), ("rose", True), ("fabric", True)],
+    "lines": [("points", True), ("contours", False), ("eigen", False), ("fisher", False),
+              ("rose", True), ("fabric", True)],
+    "azimuths": [("rose", True)],
+    "small_circles": [("small_circles", True)],
+    "faults": [("fault_planes", True), ("slickenlines", False), ("angelier", True),
+               ("slip_linear", False), ("pt_axes", False), ("dihedra", False), ("paleostress", False),
+               ("rose", False)],
+}
+
+PALETTE = ["#1f4e79", "#b2182b", "#1b7837", "#762a83", "#e08214", "#01665e", "#8c510a", "#4d4d4d"]
+
+
+@dataclass(eq=False)  # identity semantics: two identical-looking layers are distinct
+class Layer:
+    kind: str
+    style: object
+    visible: bool = True
+
+    @property
+    def label(self) -> str:
+        return LAYER_KINDS[self.kind][0]
+
+    @property
+    def display_label(self) -> str:
+        """Label shown in the layer tree and the property panel."""
+        if self.kind == "paleostress":
+            from .core.paleostress import METHODS
+            return f"Paleostress — {METHODS[self.style.method]}"
+        return self.label
+
+    @property
+    def target(self) -> str:
+        return LAYER_KINDS[self.kind][2]
+
+    def to_dict(self) -> dict:
+        return {"kind": self.kind, "visible": self.visible,
+                "style_type": type(self.style).__name__, "style": asdict(self.style)}
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "Layer":
+        if d["kind"] == "stress":  # OpenStereo 3.0.0a1 projects: Michael inversion layer
+            old = d["style"]
+            style = PaleostressStyle(method="michael", size=old.get("size", 14.0),
+                                     color1=old.get("color1", "#d62728"), color2=old.get("color2", "#2ca02c"),
+                                     color3=old.get("color3", "#1f77b4"), labels=old.get("labels", True))
+            return cls("paleostress", style, d["visible"])
+        style_cls = STYLE_TYPES[d["style_type"]]
+        known = {f.name for f in fields(style_cls)}
+        style = style_cls(**{k: v for k, v in d["style"].items() if k in known})
+        return cls(d["kind"], style, d["visible"])
+
+
+_ids = itertools.count(1)
+
+
+@dataclass(eq=False)  # identity semantics
+class DatasetItem:
+    name: str
+    data: object  # PlaneSet | LineSet | AzimuthSet | FaultSet | SmallCircleSet
+    layers: list[Layer]
+    visible: bool = True
+    source: dict = field(default_factory=dict)
+    uid: int = field(default_factory=lambda: next(_ids))
+
+    @property
+    def kind(self) -> str:
+        return self.data.kind
+
+    def layer(self, kind: str) -> Layer | None:
+        for lyr in self.layers:
+            if lyr.kind == kind:
+                return lyr
+        return None
+
+    def selection_vectors(self) -> np.ndarray | None:
+        """Vectors used for interactive selection on the stereonet."""
+        d = self.data
+        if d.kind in ("planes", "lines", "small_circles"):
+            return d.vectors
+        if d.kind == "faults":
+            return d.planes.vectors
+        return None
+
+
+def default_layers(kind: str, n: int, color: str) -> list[Layer]:
+    layers = []
+    for lk, vis in DEFAULT_LAYERS[kind]:
+        style = LAYER_KINDS[lk][1]()
+        if isinstance(style, PointStyle):
+            style.color = color
+        if isinstance(style, FabricStyle):
+            style.color = color
+        if isinstance(style, RoseStyle):
+            style.facecolor = color
+            style.edgecolor = color
+            style.alpha = 0.55
+        if isinstance(style, LineStyle) and lk == "great_circles":
+            style.color = color
+            style.alpha = 0.6
+        layers.append(Layer(lk, style, vis))
+    return layers
+
+
+def apply_color(item: DatasetItem, color: str) -> None:
+    """Use one colour for every layer of a dataset (points, lines, rose,
+    fabric, arrows). Analysis layers with semantic colours (eigenvectors,
+    stress axes, slope criteria, density colour maps) are left unchanged."""
+    for lyr in item.layers:
+        st = lyr.style
+        if isinstance(st, (PointStyle, LineStyle, FabricStyle, SmallCircleStyle, ArrowStyle)):
+            st.color = color
+        elif isinstance(st, RoseStyle):
+            st.facecolor = color
+            st.edgecolor = color
+
+
+def dataset_color(item: DatasetItem) -> str:
+    for lyr in item.layers:
+        st = lyr.style
+        if isinstance(st, (PointStyle, LineStyle, FabricStyle, SmallCircleStyle, ArrowStyle)):
+            return st.color
+        if isinstance(st, RoseStyle):
+            return st.facecolor
+    return "#000000"
+
+
+@dataclass
+class ViewSettings:
+    projection: str = opt("equal-area", "Projection", "choice",
+                          choices={"equal-area": "Equal-area (Schmidt)", "equal-angle": "Equal-angle (Wulff)"})
+    hemisphere: str = opt("lower", "Hemisphere", "choice", choices={"lower": "Lower", "upper": "Upper"})
+    grid: bool = opt(False, "Net grid", "bool")
+    grid_spacing: float = opt(10.0, "Grid spacing (deg)", "float", min=2.0, max=45.0, step=1.0)
+    grid_color: str = opt("#c8c8c8", "Grid colour", "color")
+    center_cross: bool = opt(True, "Centre cross", "bool")
+    ticks: bool = opt(True, "Azimuth ticks", "bool")
+    cardinal: bool = opt(True, "Cardinal points", "bool")
+    legend: bool = opt(True, "Legend", "bool")
+    font_size: float = opt(9.0, "Font size", "float", min=5.0, max=20.0, step=0.5)
+    rotation: list = field(default_factory=lambda: np.eye(3).tolist(), metadata={"widget": None})
+
+
+@dataclass
+class View3DSettings:
+    hemisphere: str = opt("lower", "Hemisphere", "choice",
+                          choices={"lower": "Lower", "upper": "Upper", "both": "Whole sphere"})
+    sphere_alpha: float = opt(0.12, "Sphere opacity", "float", min=0.0, max=1.0, step=0.05)
+    sphere_color: str = opt("#9ecae1", "Sphere colour", "color")
+    net: bool = opt(True, "Net lines on the sphere", "bool")
+    net_spacing: float = opt(30.0, "Net spacing (deg)", "float", min=5.0, max=90.0, step=5.0)
+    equator: bool = opt(True, "Equatorial plane", "bool")
+    equator_alpha: float = opt(0.15, "Equatorial plane opacity", "float", min=0.0, max=1.0, step=0.05)
+    equator_color: str = opt("#d9d9d9", "Equatorial plane colour", "color")
+    axes: bool = opt(True, "N-S and E-W lines", "bool")
+    lines_as: str = opt("points", "Lines and poles as", "choice",
+                        choices={"points": "points on the sphere", "rods": "rods from the centre",
+                                 "both": "points and rods"})
+    planes_as: str = opt("traces", "Planes as", "choice",
+                         choices={"traces": "great-circle traces", "discs": "discs through the centre",
+                                  "both": "traces and discs"})
+    disc_alpha: float = opt(0.25, "Disc opacity", "float", min=0.02, max=1.0, step=0.05)
+    density_on: str = opt("sphere", "Density / dihedra on", "choice",
+                          choices={"sphere": "sphere surface", "plane": "equatorial plane (projection)",
+                                   "both": "sphere and plane"})
+    density_alpha: float = opt(0.7, "Density opacity", "float", min=0.05, max=1.0, step=0.05)
+    labels: bool = opt(True, "N/E/S/W labels", "bool")
+
+
+class Project:
+    def __init__(self):
+        self.items: list[DatasetItem] = []
+        self.view = ViewSettings()
+        self.view3d = View3DSettings()
+        self.path: Path | None = None
+
+    # ------------------------------------------------------------ items
+    def add(self, name: str, data, source: dict | None = None) -> DatasetItem:
+        color = PALETTE[len(self.items) % len(PALETTE)]
+        item = DatasetItem(name, data, default_layers(data.kind, len(data), color), source=source or {})
+        self.items.append(item)
+        return item
+
+    def remove(self, item: DatasetItem):
+        self.items.remove(item)
+
+    def find(self, uid: int) -> DatasetItem:
+        for it in self.items:
+            if it.uid == uid:
+                return it
+        raise KeyError(uid)
+
+    # ------------------------------------------------------------ persistence
+    def to_dict(self) -> dict:
+        return {
+            "format": "openstereo-project",
+            "version": FILE_VERSION,
+            "view": asdict(self.view),
+            "view3d": asdict(self.view3d),
+            "items": [
+                {
+                    "name": it.name,
+                    "visible": it.visible,
+                    "source": it.source,
+                    "data": _data_to_dict(it.data),
+                    "layers": [lyr.to_dict() for lyr in it.layers],
+                }
+                for it in self.items
+            ],
+        }
+
+    def save(self, path: str | Path):
+        path = Path(path)
+        path.write_text(json.dumps(self.to_dict(), indent=1), encoding="utf-8")
+        self.path = path
+
+    @classmethod
+    def load(cls, path: str | Path) -> "Project":
+        path = Path(path)
+        d = json.loads(path.read_text(encoding="utf-8"))
+        if d.get("format") != "openstereo-project":
+            raise ValueError(f"{path.name} is not an OpenStereo project file")
+        if d["version"] > FILE_VERSION:
+            raise ValueError(f"{path.name} was written by a newer OpenStereo (format {d['version']})")
+        p = cls()
+        known = {f.name for f in fields(ViewSettings)}
+        p.view = ViewSettings(**{k: v for k, v in d["view"].items() if k in known})
+        known3 = {f.name for f in fields(View3DSettings)}
+        p.view3d = View3DSettings(**{k: v for k, v in d.get("view3d", {}).items() if k in known3})
+        for it in d["items"]:
+            data = _data_from_dict(it["data"])
+            item = DatasetItem(it["name"], data, [Layer.from_dict(x) for x in it["layers"]],
+                               it["visible"], it.get("source", {}))
+            p.items.append(item)
+        p.path = path
+        return p
+
+
+def _data_to_dict(data) -> dict:
+    k = data.kind
+    if k == "planes":
+        return {"kind": k, "dipdir": data.dipdir.tolist(), "dip": data.dip.tolist()}
+    if k == "lines":
+        return {"kind": k, "trend": data.trend.tolist(), "plunge": data.plunge.tolist()}
+    if k == "azimuths":
+        return {"kind": k, "azimuth": data.azimuth.tolist(),
+                "length": None if data.length is None else data.length.tolist()}
+    if k == "small_circles":
+        return {"kind": k, "trend": data.trend.tolist(), "plunge": data.plunge.tolist(),
+                "alpha": data.alpha.tolist()}
+    if k == "faults":
+        return {"kind": k, "dipdir": data.dipdir.tolist(), "dip": data.dip.tolist(),
+                "trend": data.trend.tolist(), "plunge": data.plunge.tolist(), "sense": list(data.sense)}
+    raise ValueError(k)
+
+
+def _data_from_dict(d: dict):
+    k = d["kind"]
+    if k == "planes":
+        return PlaneSet(d["dipdir"], d["dip"])
+    if k == "lines":
+        return LineSet(d["trend"], d["plunge"])
+    if k == "azimuths":
+        return AzimuthSet(d["azimuth"], d.get("length"))
+    if k == "small_circles":
+        return SmallCircleSet(d["trend"], d["plunge"], d["alpha"])
+    if k == "faults":
+        return FaultSet(d["dipdir"], d["dip"], d["trend"], d["plunge"], d["sense"])
+    raise ValueError(f"unknown dataset kind {k!r}")

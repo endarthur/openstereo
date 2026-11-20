@@ -1,0 +1,257 @@
+"""Property editor generated from dataclass field metadata.
+
+Each style dataclass in :mod:`openstereo.project` declares, per field, a
+label and a widget kind ("color", "float", "int", "bool", "choice",
+"choice_float", "text"). This module turns that into a form, so new options
+need no GUI code.
+"""
+from __future__ import annotations
+
+from dataclasses import fields
+
+from ..project import apply_color, dataset_color
+
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QColorDialog,
+    QComboBox,
+    QDoubleSpinBox,
+    QFormLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QScrollArea,
+    QSpinBox,
+    QSizePolicy,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+
+class ColorButton(QPushButton):
+    colorChanged = Signal(str)
+
+    def __init__(self, color: str, parent=None):
+        super().__init__(parent)
+        self.setFixedWidth(70)
+        self._color = color
+        self._update()
+        self.clicked.connect(self._pick)
+
+    def _update(self):
+        self.setText(self._color)
+        c = QColor(self._color)
+        fg = "#000000" if c.lightness() > 128 else "#ffffff"
+        self.setStyleSheet(f"background-color: {self._color}; color: {fg}; border: 1px solid #888; padding: 2px;")
+
+    def _pick(self):
+        c = QColorDialog.getColor(QColor(self._color), self, "Choose colour")
+        if c.isValid():
+            self._color = c.name()
+            self._update()
+            self.colorChanged.emit(self._color)
+
+
+def build_form(obj, on_change, parent=None) -> QWidget:
+    """Form widget editing dataclass ``obj`` in place; ``on_change(name)`` is
+    called after each edit."""
+    w = QWidget(parent)
+    form = QFormLayout(w)
+    form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+    form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+    for f in fields(obj):
+        meta = f.metadata
+        kind = meta.get("widget")
+        if not kind:
+            continue
+        label = meta.get("label", f.name)
+        value = getattr(obj, f.name)
+        name = f.name
+
+        def setter(v, name=name):
+            setattr(obj, name, v)
+            on_change(name)
+
+        if kind == "color":
+            ed = ColorButton(value)
+            ed.colorChanged.connect(setter)
+        elif kind == "float":
+            ed = QDoubleSpinBox()
+            ed.setDecimals(3 if meta.get("step", 1) < 0.1 else 2 if meta.get("step", 1) < 1 else 1)
+            ed.setRange(meta.get("min", -1e9), meta.get("max", 1e9))
+            ed.setSingleStep(meta.get("step", 1.0))
+            ed.setValue(float(value))
+            ed.setKeyboardTracking(False)
+            ed.valueChanged.connect(lambda v, s=setter: s(float(v)))
+        elif kind == "int":
+            ed = QSpinBox()
+            ed.setRange(int(meta.get("min", -2**31)), int(min(meta.get("max", 2**31 - 1), 2**31 - 1)))
+            ed.setValue(int(value))
+            ed.setKeyboardTracking(False)
+            ed.valueChanged.connect(lambda v, s=setter: s(int(v)))
+        elif kind == "bool":
+            ed = QCheckBox()
+            ed.setChecked(bool(value))
+            ed.toggled.connect(lambda v, s=setter: s(bool(v)))
+        elif kind in ("choice", "choice_float"):
+            ed = QComboBox()
+            ed.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+            ed.setMinimumContentsLength(6)
+            choices = meta["choices"]
+            keys = list(choices)
+            for k in keys:
+                ed.addItem(str(choices[k]), k)
+            if value in keys:
+                ed.setCurrentIndex(keys.index(value))
+            conv = float if kind == "choice_float" else (lambda x: x)
+            ed.currentIndexChanged.connect(lambda i, e=ed, s=setter, c=conv: s(c(e.itemData(i))))
+        elif kind == "text":
+            ed = QLineEdit(str(value))
+            ed.editingFinished.connect(lambda e=None, ed=ed, s=setter: s(ed.text()))
+        else:
+            raise ValueError(f"unknown widget kind {kind!r} for field {name}")
+        ed.setObjectName(name)
+        form.addRow(label, ed)
+    return w
+
+
+class CollapsibleSection(QWidget):
+    """Header button with an arrow; clicking it shows or hides the content.
+    Any number of sections can be open at the same time."""
+
+    toggled = Signal(bool)
+
+    def __init__(self, title: str, content: QWidget, expanded: bool, parent=None):
+        super().__init__(parent)
+        self.header = QToolButton()
+        self.header.setText(title)
+        self.header.setCheckable(True)
+        self.header.setChecked(expanded)
+        self.header.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.header.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.header.setStyleSheet("QToolButton { text-align: left; font-weight: bold; padding: 3px; }")
+        self.content = content
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        lay.addWidget(self.header)
+        lay.addWidget(content)
+        self.header.toggled.connect(self.set_expanded)
+        self.set_expanded(expanded)
+
+    def set_expanded(self, on: bool):
+        self.header.setArrowType(Qt.ArrowType.DownArrow if on else Qt.ArrowType.RightArrow)
+        self.content.setVisible(on)
+        if self.header.isChecked() != on:
+            self.header.setChecked(on)
+        self.toggled.emit(on)
+
+    def is_expanded(self) -> bool:
+        return self.header.isChecked()
+
+
+class PropertyPanel(QScrollArea):
+    """Graphical properties of the current dataset.
+
+    Shows the dataset information, its name and a colour applied to all of
+    its layers, followed by one collapsible page per layer (poles, great
+    circles, contours, ...) with every style option of that layer. The page
+    of the layer selected in the Layers panel is opened.
+    """
+
+    def __init__(self, controller, parent=None):
+        super().__init__(parent)
+        self.ctl = controller
+        self.setWidgetResizable(True)
+        self._internal = False
+        self.sections: list[CollapsibleSection] = []
+        self.ctl.current_changed.connect(self.rebuild)
+        self.ctl.structure_changed.connect(self.rebuild)
+        self.rebuild()
+
+    def rebuild(self):
+        if self._internal:
+            return
+        ctl = self.ctl
+        box = QWidget()
+        lay = QVBoxLayout(box)
+        item, layer = ctl.current_item, ctl.current_layer
+        self.sections = []
+        if item is None or item not in ctl.project.items:
+            lay.addWidget(QLabel("Select a dataset or a layer in the Layers panel\n"
+                                 "(double-click or right-click → Properties)."))
+            lay.addStretch(1)
+            self.setWidget(box)
+            return
+        d = item.data
+        lines = [f"<b>{item.name}</b>", f"Type: {d.kind.replace('_', ' ')} &nbsp; n = {len(d)}"]
+        if item.source.get("path"):
+            lines.append(f"File: {item.source['path']}")
+        if item.source.get("parent"):
+            lines.append(f"Subset of: {item.source['parent']}")
+        if item.source.get("operation"):
+            lines.append(f"Created by: {item.source['operation']}")
+        lab = QLabel("<br>".join(lines))
+        lab.setWordWrap(True)
+        lab.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        lay.addWidget(lab)
+        form = QFormLayout()
+        name = QLineEdit(item.name)
+        name.setObjectName("dataset_name")
+        name.editingFinished.connect(lambda: ctl.rename(item, name.text()) if name.text() != item.name else None)
+        form.addRow("Name", name)
+        cbtn = ColorButton(dataset_color(item))
+        cbtn.setObjectName("dataset_color")
+        cbtn.setToolTip("Apply one colour to all layers of this dataset")
+
+        def set_all(c):
+            apply_color(item, c)
+            ctl.notify_structure()
+
+        cbtn.colorChanged.connect(set_all)
+        form.addRow("Dataset colour", cbtn)
+        lay.addLayout(form)
+
+        for lyr in item.layers:
+            page = build_form(lyr.style, self._changed)
+            title = lyr.display_label + ("" if lyr.target == "stereonet" else f"  [{lyr.target}]")
+            sec = CollapsibleSection(title, page, expanded=lyr is layer)
+            sec.toggled.connect(lambda on, it=item, ly=lyr: on and self._section_opened(it, ly))
+            lay.addWidget(sec)
+            self.sections.append(sec)
+        lay.addStretch(1)
+        self.setWidget(box)
+
+    def _changed(self, name: str):
+        if name == "method":
+            # the method is part of the layer's name in the tree: rebuild after
+            # the combo box has finished emitting its signal
+            QTimer.singleShot(0, self.ctl.notify_structure)
+        else:
+            self.ctl.notify()
+
+    def _section_opened(self, item, layer):
+        self._internal = True
+        try:
+            self.ctl.set_current(item, layer)
+        finally:
+            self._internal = False
+
+
+class ViewPanel(QScrollArea):
+    def __init__(self, controller, parent=None):
+        super().__init__(parent)
+        self.ctl = controller
+        self.setWidgetResizable(True)
+        self.ctl.structure_changed.connect(self.rebuild)
+        self.rebuild()
+
+    def rebuild(self):
+        box = QWidget()
+        lay = QVBoxLayout(box)
+        lay.addWidget(build_form(self.ctl.project.view, lambda _n: self.ctl.notify()))
+        lay.addStretch(1)
+        self.setWidget(box)

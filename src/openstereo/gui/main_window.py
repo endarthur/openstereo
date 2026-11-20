@@ -1,0 +1,446 @@
+"""Main window: layer tree and property docks on the left, plots in tabs."""
+from __future__ import annotations
+
+import csv
+import sys
+from dataclasses import replace
+from importlib import resources
+from pathlib import Path
+
+import numpy as np
+from PySide6.QtCore import QSettings, Qt
+from PySide6.QtGui import QAction, QActionGroup, QKeySequence
+from PySide6.QtWidgets import (
+    QDockWidget,
+    QFileDialog,
+    QInputDialog,
+    QLabel,
+    QApplication,
+    QMainWindow,
+    QMessageBox,
+    QTabWidget,
+)
+
+from .. import __version__
+from ..core.io import read_table
+from ..core.transforms import merge_datasets, rotate_dataset
+from ..project import Layer, PaleostressStyle, RoseStyle, SlopeStyle
+from .controller import ProjectController
+from .dialogs import ImportDialog, MergeDialog, PasteDialog, RotateDialog, SlopeDialog, default_name
+from .layer_tree import LayerTree
+from .plot_widgets import FabricPanel, PaleostressPanel, ReportPanel, RosePanel, StereonetPanel, View3DPanel
+from .properties import PropertyPanel, ViewPanel
+from .theme import THEMES, apply_theme
+
+from .desktop import ORIGINAL_ENV as _ORIGINAL_CURSOR_ENV
+
+DATA_FILTER = "Text data (*.txt *.csv *.tsv *.dat *.prn);;All files (*)"
+PROJECT_FILTER = "OpenStereo project (*.osproj)"
+
+
+def QProcessEnvironment_without_cursor():
+    from PySide6.QtCore import QProcessEnvironment
+
+    env = QProcessEnvironment.systemEnvironment()
+    for k in ("XCURSOR_SIZE", "XCURSOR_THEME"):
+        if k in _ORIGINAL_CURSOR_ENV and _ORIGINAL_CURSOR_ENV[k] is not None:
+            env.insert(k, _ORIGINAL_CURSOR_ENV[k])
+        else:
+            env.remove(k)
+    return env
+
+
+class MainWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle(f"OpenStereo {__version__}")
+        self.resize(1280, 820)
+        self.settings = QSettings("OpenStereo", "OpenStereo")
+        self.ctl = ProjectController(self)
+        self.ctl.status.connect(lambda m: self.statusBar().showMessage(m, 15000))
+        self.ctl.error.connect(lambda m: QMessageBox.warning(self, "OpenStereo", m))
+        self.ctl.structure_changed.connect(self._update_title)
+
+        # central tabs
+        self.tabs = QTabWidget()
+        self.stereo = StereonetPanel(self.ctl)
+        self.rose = RosePanel(self.ctl)
+        self.fabric = FabricPanel(self.ctl)
+        self.view3d = View3DPanel(self.ctl)
+        self.paleo = PaleostressPanel(self.ctl)
+        self.report = ReportPanel(self.ctl)
+        self.tabs.addTab(self.stereo, "Stereonet")
+        self.tabs.addTab(self.rose, "Rose diagram")
+        self.tabs.addTab(self.fabric, "Fabric diagrams")
+        self.tabs.addTab(self.view3d, "3D")
+        self.tabs.addTab(self.paleo, "Paleostress")
+        self.tabs.addTab(self.report, "Statistics")
+        self.setCentralWidget(self.tabs)
+
+        # docks
+        self.tree = LayerTree(self.ctl)
+        self.tree.request_action.connect(self._tree_action)
+        d1 = QDockWidget("Layers", self)
+        d1.setObjectName("layers")
+        d1.setWidget(self.tree.with_toolbar())
+        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, d1)
+        d2 = QDockWidget("Properties", self)
+        d2.setObjectName("properties")
+        d2.setWidget(PropertyPanel(self.ctl))
+        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, d2)
+        d3 = QDockWidget("Projection", self)
+        d3.setObjectName("view")
+        d3.setWidget(ViewPanel(self.ctl))
+        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, d3)
+        self.tabifyDockWidget(d2, d3)
+        d2.raise_()
+        self.resizeDocks([d1, d2], [330, 330], Qt.Orientation.Horizontal)
+        self.resizeDocks([d1, d2], [300, 420], Qt.Orientation.Vertical)
+        self._docks = (d1, d2, d3)
+
+        self._build_menus()
+        self.statusBar().addPermanentWidget(QLabel("x = E, y = N, z = up · attitudes as dip direction/dip, trend/plunge"))
+        self.statusBar().showMessage("Open data with File → Open data… (Ctrl+O), or try Help → Sample data.")
+        theme = self.settings.value("theme", "system")
+        if theme in THEMES and theme != "system":
+            apply_theme(QApplication.instance(), theme)
+        geo = self.settings.value("geometry")
+        if geo is not None:
+            self.restoreGeometry(geo)
+
+    # ------------------------------------------------------------------ menus
+    def _build_menus(self):
+        mb = self.menuBar()
+        m = mb.addMenu("&File")
+        self._act(m, "&Open data…", self.open_data_dialog, QKeySequence.StandardKey.Open)
+        self._act(m, "&Paste data…", self.paste_data, "Ctrl+Shift+V")
+        m.addSeparator()
+        self._act(m, "&New project", self.new_project, QKeySequence.StandardKey.New)
+        self._act(m, "Open p&roject…", self.open_project_dialog, "Ctrl+Shift+O")
+        self._act(m, "&Save project", self.save_project, QKeySequence.StandardKey.Save)
+        self._act(m, "Save project &as…", lambda: self.save_project(ask=True), QKeySequence.StandardKey.SaveAs)
+        m.addSeparator()
+        self._act(m, "&Export current plot…", self.export_current, "Ctrl+E")
+        m.addSeparator()
+        self._act(m, "&Quit", self.close, QKeySequence.StandardKey.Quit)
+
+        m = mb.addMenu("&Data")
+        self._act(m, "Subset from selection", lambda: self.ctl.subset_from_selection(True), "Ctrl+D")
+        self._act(m, "Subset from unselected", lambda: self.ctl.subset_from_selection(False))
+        self._act(m, "Invert selection", self.ctl.invert_selection, "Ctrl+I")
+        self._act(m, "Clear selection", self.ctl.clear_selection, "Esc")
+        m.addSeparator()
+        self._act(m, "Rotate dataset…", lambda: self._tree_action("rotate"))
+        self._act(m, "Merge datasets…", self.merge)
+        self._act(m, "Export data…", lambda: self._tree_action("export_data"))
+        self._act(m, "Remove dataset", lambda: self._tree_action("remove"), QKeySequence.StandardKey.Delete)
+
+        m = mb.addMenu("&Analysis")
+        self._act(m, "Kinematic analysis (slope stability)…", lambda: self._tree_action("slope"))
+        self._act(m, "Paleostress (show fault layers)…", self.paleostress)
+
+        m = mb.addMenu("&View")
+        for d in self._docks:
+            m.addAction(d.toggleViewAction())
+        m.addSeparator()
+        self._act(m, "Reset rotation", self.stereo.reset_rotation, "Ctrl+0")
+        m.addSeparator()
+        tm = m.addMenu("Interface theme")
+        group = QActionGroup(self)
+        current = self.settings.value("theme", "system")
+        for key, label in THEMES.items():
+            a = QAction(label, self, checkable=True)
+            a.setChecked(key == current)
+            a.triggered.connect(lambda _c=False, k=key: self.set_theme(k))
+            group.addAction(a)
+            tm.addAction(a)
+        if sys.platform.startswith("linux"):
+            from .desktop import CURSOR_SIZES
+            cm = m.addMenu("Mouse cursor size")
+            cgroup = QActionGroup(self)
+            cur_size = int(self.settings.value("cursor_size", 0))
+            for size in CURSOR_SIZES:
+                a = QAction("Automatic (from desktop settings)" if size == 0 else f"{size} px", self, checkable=True)
+                a.setChecked(size == cur_size)
+                a.triggered.connect(lambda _c=False, v=size: self.set_cursor_size(v))
+                cgroup.addAction(a)
+                cm.addAction(a)
+
+        m = mb.addMenu("&Help")
+        sm = m.addMenu("Sample data")
+        for f in sorted(self._sample_dir().glob("*.txt")):
+            sm.addAction(f.name, lambda p=f: self.open_data(p))
+        self._act(m, "About OpenStereo", self.about)
+
+    def _act(self, menu, text, slot, shortcut=None):
+        a = QAction(text, self)
+        if shortcut is not None:
+            a.setShortcut(shortcut)
+        a.triggered.connect(slot)
+        menu.addAction(a)
+        return a
+
+    @staticmethod
+    def _sample_dir() -> Path:
+        return Path(str(resources.files("openstereo") / "resources" / "sample_data"))
+
+    # ------------------------------------------------------------------ data
+    def open_data_dialog(self):
+        start = self.settings.value("last_dir", str(Path.home()))
+        paths, _ = QFileDialog.getOpenFileNames(self, "Open data", start, DATA_FILTER)
+        for p in paths:
+            self.settings.setValue("last_dir", str(Path(p).parent))
+            self.open_data(p)
+
+    def open_data(self, path, kind: str | None = None):
+        path = Path(path)
+        if path.suffix.lower() == ".osproj":
+            self.open_project(path)
+            return
+        try:
+            table = read_table(path)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Open data", str(exc))
+            return
+        dlg = ImportDialog(table, default_name(path), self)
+        if dlg.exec():
+            self.ctl.add_item(dlg.name.text(), dlg.result_data,
+                              {"path": str(path), "import": dlg.spec.to_dict()})
+
+    def paste_data(self):
+        dlg = PasteDialog(self)
+        if not dlg.exec():
+            return
+        imp = ImportDialog(dlg.table, "pasted", self)
+        if imp.exec():
+            self.ctl.add_item(imp.name.text(), imp.result_data, {"import": imp.spec.to_dict()})
+
+    def _tree_action(self, action: str):
+        item = self.ctl.current_item
+        if item is None:
+            QMessageBox.information(self, "OpenStereo", "Select a dataset in the Layers panel first.")
+            return
+        if action in ("properties", "show_properties"):
+            d2 = self._docks[1]
+            d2.show()
+            d2.raise_()
+            return
+        if action == "remove":
+            if QMessageBox.question(self, "Remove", f"Remove '{item.name}' from the project?") == QMessageBox.StandardButton.Yes:
+                self.ctl.remove_item(item)
+        elif action == "rename":
+            name, ok = QInputDialog.getText(self, "Rename", "Name:", text=item.name)
+            if ok and name:
+                self.ctl.rename(item, name)
+        elif action == "slope":
+            if item.kind != "planes":
+                QMessageBox.information(self, "Kinematic analysis", "Kinematic analysis needs a dataset of planes.")
+                return
+            dlg = SlopeDialog(item.name, self)
+            if dlg.exec():
+                st = SlopeStyle(face_dipdir=dlg.dipdir.value(), face_dip=dlg.dip.value(),
+                                friction=dlg.friction.value(), lateral_limit=dlg.lateral.value())
+                self.ctl.add_layer(item, Layer("slope", st, True))
+                self.tabs.setCurrentWidget(self.stereo)
+        elif action == "rotate":
+            dlg = RotateDialog(item.name, self)
+            if dlg.exec():
+                t, p, a = dlg.values()
+                try:
+                    data = rotate_dataset(item.data, t, p, a)
+                except ValueError as exc:
+                    QMessageBox.warning(self, "Rotate", str(exc))
+                    return
+                src = dict(item.source)
+                src["operation"] = f"rotation of '{item.name}' about {t:g}/{p:g} by {a:g}°"
+                self.ctl.add_item(f"{item.name} [rotated]", data, src)
+        elif action == "add_paleostress":
+            if item.kind != "faults":
+                QMessageBox.information(self, "Paleostress", "Paleostress inversion needs a fault dataset.")
+                return
+            used = {lyr.style.method for lyr in item.layers if lyr.kind == "paleostress"}
+            from ..core.paleostress import METHODS
+            method = next((m for m in METHODS if m not in used), "angelier")
+            self.ctl.add_layer(item, Layer("paleostress", PaleostressStyle(method=method), True))
+            self.tabs.setCurrentWidget(self.stereo)
+        elif action == "add_rose":
+            self.add_half_rose(item)
+        elif action == "export_data":
+            self.export_data(item)
+
+    def add_half_rose(self, item):
+        """Second rose layer for the same data, drawn as the lower half.
+        With azimuth/length data the new half is weighted by length, so the
+        same data can be shown by count (upper) and by length (lower)."""
+        roses = [lyr for lyr in item.layers if lyr.kind == "rose"]
+        style = replace(roses[0].style) if roses else RoseStyle()
+        if roses and roses[0].style.half == "full":
+            roses[0].style.half = "upper"
+        style.half = "lower" if not roses or roses[0].style.half != "lower" else "upper"
+        if item.kind == "azimuths" and item.data.has_length:
+            other = roses[0].style.weight if roses else "count"
+            style.weight = "length" if other == "count" else "count"
+            style.facecolor = "#fdae6b" if style.weight == "length" else style.facecolor
+            style.edgecolor = "#a63603" if style.weight == "length" else style.edgecolor
+        layer = Layer("rose", style, True)
+        self.ctl.add_layer(item, layer)
+        self.tabs.setCurrentWidget(self.rose)
+
+    def export_data(self, item):
+        path, _ = QFileDialog.getSaveFileName(self, "Export data", f"{item.name}.csv", "CSV (*.csv)")
+        if not path:
+            return
+        d = item.data
+        if d.kind == "planes":
+            header, data = ["dipdir", "dip"], [d.dipdir, d.dip]
+        elif d.kind == "lines":
+            header, data = ["trend", "plunge"], [d.trend, d.plunge]
+        elif d.kind == "azimuths":
+            header, data = (["azimuth", "length"], [d.azimuth, d.length]) if d.has_length else (["azimuth"], [d.azimuth])
+        elif d.kind == "small_circles":
+            header, data = ["trend", "plunge", "alpha"], [d.trend, d.plunge, d.alpha]
+        else:
+            header, data = ["dipdir", "dip", "trend", "plunge", "sense"], [d.dipdir, d.dip, d.trend, d.plunge,
+                                                                          np.array(d.sense)]
+        with open(path, "w", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            w.writerow(header)
+            for row in zip(*data):
+                w.writerow([f"{x:.2f}" if isinstance(x, (float, np.floating)) else x for x in row])
+        self.statusBar().showMessage(f"Exported {len(d)} rows to {path}", 8000)
+
+    def merge(self):
+        dlg = MergeDialog(self.ctl.project.items, self)
+        if not dlg.exec():
+            return
+        items = dlg.selected()
+        if len(items) < 2:
+            return
+        try:
+            data = merge_datasets([it.data for it in items])
+        except ValueError as exc:
+            QMessageBox.warning(self, "Merge", str(exc))
+            return
+        self.ctl.add_item(dlg.name.text(), data, {"operation": "merge of " + ", ".join(it.name for it in items)})
+
+    def paleostress(self):
+        item = self.ctl.current_item
+        if item is None or item.kind != "faults":
+            QMessageBox.information(self, "Paleostress",
+                                    "Select a fault dataset (File → Open data…, type 'Faults').\n\n"
+                                    "Available layers: Angelier and slip-linear plots, P/T axes, right dihedra "
+                                    "(Angelier & Mechler 1977) and paleostress inversion (Angelier 1990, "
+                                    "Mostafa 2005, Michael 1984, Fry 1999, Shan et al. 2004, Spang 1972, "
+                                    "Turner 1953 - choose in Properties). Results: Paleostress and Statistics tabs.")
+            return
+        for k in ("pt_axes", "dihedra", "paleostress"):
+            lyr = item.layer(k)
+            if lyr is not None:
+                lyr.visible = True
+        self.ctl.notify_structure()
+        self.tabs.setCurrentWidget(self.paleo)
+
+    # ------------------------------------------------------------------ project
+    def _confirm_discard(self, action: str = "continuing") -> bool:
+        """Offer to save unsaved changes. Returns False if the user cancels."""
+        if not self.ctl.modified or not self.ctl.project.items:
+            return True
+        name = Path(self.ctl.project.path).name if self.ctl.project.path else "this project"
+        box = QMessageBox(QMessageBox.Icon.Question, "OpenStereo",
+                          f"Do you want to save the changes to {name} before {action}?",
+                          QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard
+                          | QMessageBox.StandardButton.Cancel, self)
+        box.setInformativeText("Your changes will be lost if you don't save them.")
+        box.setDefaultButton(QMessageBox.StandardButton.Save)
+        r = box.exec()
+        if r == QMessageBox.StandardButton.Save:
+            self.save_project()
+            return not self.ctl.modified  # False if the save dialog was cancelled
+        return r == QMessageBox.StandardButton.Discard
+
+    def new_project(self):
+        if self._confirm_discard("starting a new project"):
+            self.ctl.new_project()
+
+    def open_project_dialog(self):
+        if not self._confirm_discard("opening another project"):
+            return
+        path, _ = QFileDialog.getOpenFileName(self, "Open project", self.settings.value("last_dir", ""), PROJECT_FILTER)
+        if path:
+            self.open_project(path)
+
+    def open_project(self, path):
+        try:
+            self.ctl.load_project(path)
+        except (OSError, ValueError, KeyError) as exc:
+            QMessageBox.warning(self, "Open project", f"Could not open {path}:\n{exc}")
+        self._update_title()
+
+    def save_project(self, ask=False):
+        path = self.ctl.project.path
+        if ask or path is None:
+            p, _ = QFileDialog.getSaveFileName(self, "Save project", "project.osproj", PROJECT_FILTER)
+            if not p:
+                return
+            path = p if p.endswith(".osproj") else p + ".osproj"
+        self.ctl.save_project(path)
+        self._update_title()
+        self.statusBar().showMessage(f"Project saved: {path}", 8000)
+
+    def export_current(self):
+        w = self.tabs.currentWidget()
+        if hasattr(w, "canvas"):
+            from .plot_widgets import export_figure
+            export_figure(self, w.canvas.figure)
+
+    def _update_title(self):
+        p = self.ctl.project.path
+        self.setWindowTitle(f"OpenStereo {__version__}" + (f" — {Path(p).name}" if p else ""))
+
+    def set_theme(self, mode: str):
+        apply_theme(QApplication.instance(), mode)
+        self.settings.setValue("theme", mode)
+
+    def set_cursor_size(self, size: int):
+        """Qt reads the cursor size only at start-up, so offer a restart."""
+        self.settings.setValue("cursor_size", size)
+        self.settings.sync()
+        label = "automatic" if size == 0 else f"{size} px"
+        r = QMessageBox.question(self, "Mouse cursor size",
+                                 f"Cursor size set to {label}.\n\nThe new size is used when OpenStereo starts. "
+                                 "Restart now?")
+        if r == QMessageBox.StandardButton.Yes:
+            self.restart()
+
+    def restart(self):
+        if not self._confirm_discard("restarting"):
+            return
+        from PySide6.QtCore import QProcess
+        args = (["-I"] if sys.flags.isolated else []) + ["-m", "openstereo"]
+        if self.ctl.project.path:
+            args.append(str(self.ctl.project.path))
+        self.ctl.modified = False
+        self.settings.setValue("geometry", self.saveGeometry())
+        # the new process must not inherit the size chosen for this one
+        env = QProcessEnvironment_without_cursor()
+        proc = QProcess()
+        proc.setProcessEnvironment(env)
+        proc.setProgram(sys.executable)
+        proc.setArguments(args)
+        proc.startDetached()
+        QApplication.instance().quit()
+
+    def about(self):
+        QMessageBox.about(self, "About OpenStereo", f"""<h3>OpenStereo {__version__}</h3>
+<p>Open-source, multiplatform stereonet analysis for structural geology.</p>
+<p>Carlos H. Grohmann, Ginaldo A. C. Campanha (2009–), Arthur D. Endlein (Qt version)<br>
+University of São Paulo, Brazil</p>
+<p>Released under the GNU General Public License v3 or later.</p>
+<p>Coordinates: x = East, y = North, z = Up. Lower hemisphere unless stated.</p>""")
+
+    def closeEvent(self, e):
+        if not self._confirm_discard("closing"):
+            e.ignore()
+            return
+        self.settings.setValue("geometry", self.saveGeometry())
+        super().closeEvent(e)

@@ -1,0 +1,512 @@
+"""Stereonet rendering with matplotlib (no Qt).
+
+:class:`StereonetRenderer` draws a :class:`~openstereo.project.Project` on a
+matplotlib Figure. All curves are generated in 3-D and projected through a
+:class:`~openstereo.core.projection.View`, so equal-area/equal-angle, lower/
+upper hemisphere and arbitrary rotations share one code path. The same
+renderer is used by the GUI and for headless export (scripts, tests).
+"""
+from __future__ import annotations
+
+import numpy as np
+from matplotlib import patheffects
+from matplotlib.collections import LineCollection
+from matplotlib.lines import Line2D
+from matplotlib.patches import Circle
+from matplotlib.ticker import MaxNLocator
+from matplotlib.tri import Triangulation
+
+from ..core.geometry import (
+    cardinal_points,
+    great_circle_points,
+    lower_great_circles,
+    net_grid_polylines,
+    project_polylines,
+    small_circle_points,
+)
+from ..core.orientation import line_to_vector, plane_to_pole, to_lower_hemisphere, vector_to_line
+from ..core.projection import View
+from ..core.slope import SlopeParameters, kinematic_analysis
+from ..project import GRID_DETAIL, Project
+
+__all__ = ["StereonetRenderer", "view_from_settings", "contour_levels"]
+
+SIGMA_LABELS = ("σ1", "σ2", "σ3")
+
+LAYER_ZBASE = {
+    "contours": 100, "dihedra": 100,
+    "great_circles": 200, "fault_planes": 200, "small_circles": 200, "slope": 250,
+    "poles": 300, "points": 300, "slickenlines": 300, "angelier": 300, "slip_linear": 300,
+    "pt_axes": 350,
+    "eigen": 400, "fisher": 400, "paleostress": 400,
+}
+GRID_Z = 180
+
+
+def view_from_settings(vs) -> View:
+    return View(vs.projection, vs.hemisphere, np.asarray(vs.rotation, float))
+
+
+def contour_levels(values: np.ndarray, style) -> np.ndarray:
+    vmax = float(np.max(values))
+    vmin = float(np.min(values))
+    if style.levels == "custom":
+        try:
+            lv = np.array(sorted(float(x) for x in style.custom_levels.replace(";", ",").split(",") if x.strip()))
+        except ValueError:
+            raise ValueError(f"invalid custom contour levels: {style.custom_levels!r}") from None
+        if lv.size < 2:
+            raise ValueError("at least two custom contour levels are needed")
+        return lv
+    lo = 0.0 if style.levels == "zero-max" else vmin
+    if vmax <= lo:
+        return np.array([lo, lo + 1.0])
+    lv = MaxNLocator(style.n_levels, min_n_ticks=2).tick_values(lo, vmax)
+    lv = lv[(lv >= lo) & (lv <= vmax + 1e-12)]
+    if lv[-1] < vmax:
+        lv = np.append(lv, vmax)
+    return lv
+
+
+class StereonetRenderer:
+    def __init__(self, figure):
+        self.fig = figure
+        self.ax = None
+        self.cax = None
+        self.view: View | None = None
+        self.primitive: Circle | None = None
+        self.errors: list[str] = []
+
+    # ------------------------------------------------------------------
+    def setup_axes(self, vs):
+        self.fig.clear()
+        self.ax = self.fig.add_axes([0.02, 0.03, 0.62, 0.94])
+        self.ax.set_aspect("equal", adjustable="box", anchor="W")
+        self.ax.set_xlim(-1.08, 1.08)
+        self.ax.set_ylim(-1.08, 1.08)
+        self.ax.set_axis_off()
+        self.cax = None
+
+    def draw(self, project: Project, selection: dict[int, np.ndarray] | None = None):
+        vs = project.view
+        self.view = view = view_from_settings(vs)
+        self.errors = []
+        self.setup_axes(vs)
+        ax = self.ax
+        fs = vs.font_size
+        self.primitive = Circle((0, 0), 1.0, transform=ax.transData, fill=False, lw=1.2,
+                                ec="black", zorder=500)
+        ax.add_patch(Circle((0, 0), 1.0, fc="white", ec="none", zorder=-10))
+        self._draw_net(vs, view)
+        legend_handles = []
+        colorbar_done = False
+        counter = 0
+        # Layers are stacked by category (densities at the bottom, then
+        # curves, points and statistics); within a category the order of the
+        # layer tree is kept (first item on top).
+        for item in reversed(project.items):
+            if not item.visible:
+                continue
+            for layer in reversed(item.layers):
+                if not layer.visible or layer.target != "stereonet":
+                    continue
+                counter += 1
+                z = LAYER_ZBASE.get(layer.kind, 300) + counter
+                try:
+                    h, cs = self._draw_layer(item, layer, view, z, fs)
+                except ValueError as exc:  # parameter problems are shown, not hidden
+                    self.errors.append(f"{item.name} / {layer.label}: {exc}")
+                    continue
+                legend_handles.extend(h)
+                if cs is not None and getattr(layer.style, "colorbar", False) and not colorbar_done:
+                    self._colorbar(cs, layer, item, fs)
+                    colorbar_done = True
+        if selection:
+            for item in project.items:
+                idx = selection.get(item.uid)
+                if idx is None or len(idx) == 0 or not item.visible:
+                    continue
+                v = item.selection_vectors()
+                X, Y = view.project_axes(v[idx])
+                ax.plot(X, Y, ls="none", marker="o", ms=9, mfc="none", mec="#ffcc00", mew=2.0,
+                        zorder=700, clip_on=False)
+        ax.add_patch(self.primitive)
+        if vs.legend and legend_handles:
+            ax.legend(handles=legend_handles, loc="upper left", bbox_to_anchor=(1.02, 1.0),
+                      fontsize=fs, frameon=False, borderaxespad=0.0)
+        if self.errors:
+            ax.text(-1.05, -1.07, "\n".join(self.errors), color="#b2182b", fontsize=fs,
+                    va="bottom", ha="left", zorder=800)
+
+    # ------------------------------------------------------------------ net
+    def _draw_net(self, vs, view: View):
+        ax = self.ax
+        fs = vs.font_size
+        if vs.grid:
+            # The grid belongs to the projection frame (like a real net under
+            # a rotating tracing), so it is drawn with an un-rotated view.
+            fixed = View(view.projection, "lower")
+            X, Y = project_polylines(net_grid_polylines(vs.grid_spacing), fixed, axial=False)
+            ax.plot(X, Y, color=vs.grid_color, lw=0.5, zorder=GRID_Z)
+        if view.is_rotated:
+            # geographic horizontal plane and vertical
+            Xh, Yh = lower_great_circles(np.array([[0.0, 0.0, 1.0]]), view)
+            ax.plot(Xh, Yh, color="#555555", lw=0.9, ls="--", zorder=GRID_Z + 1)
+            X, Y = view.project_axes(np.array([0.0, 0.0, -1.0]))
+            ax.plot(X, Y, marker="+", color="#555555", ms=10, zorder=GRID_Z + 1)
+            if vs.cardinal:
+                for name, pos in cardinal_points(view).items():
+                    if pos is None:
+                        continue
+                    t = ax.text(pos[0], pos[1], name, ha="center", va="center", fontsize=fs,
+                                fontweight="bold", color="#404040", zorder=600)
+                    t.set_path_effects([patheffects.withStroke(linewidth=3, foreground="white")])
+            return
+        if vs.center_cross:
+            ax.plot([-0.03, 0.03], [0, 0], color="black", lw=0.8, zorder=GRID_Z + 1)
+            ax.plot([0, 0], [-0.03, 0.03], color="black", lw=0.8, zorder=GRID_Z + 1)
+        if vs.ticks:
+            az = np.radians(np.arange(0, 360, 10))
+            segs = [[(np.sin(a), np.cos(a)), (1.025 * np.sin(a), 1.025 * np.cos(a))] for a in az]
+            ax.add_collection(LineCollection(segs, colors="black", linewidths=0.8, zorder=501))
+        if vs.cardinal:
+            sign = -1.0 if vs.hemisphere == "upper" else 1.0
+            ax.text(0, 1.06, "N", ha="center", va="bottom", fontsize=fs + 1, fontweight="bold")
+            if sign < 0:
+                ax.text(0, -1.06, "(upper hemisphere)", ha="center", va="top", fontsize=fs - 1)
+
+    # ------------------------------------------------------------------ layers
+    def _draw_layer(self, item, layer, view: View, z: int, fs: float):
+        k = layer.kind
+        d = item.data
+        st = layer.style
+        ax = self.ax
+        name = item.name
+        handles = []
+        cs = None
+        if k in ("poles", "points", "slickenlines"):
+            v = d.vectors if k != "slickenlines" else d.lines.vectors
+            X, Y = view.project_axes(v)
+            (h,) = ax.plot(X, Y, ls="none", marker=st.marker, ms=st.size, mfc=st.color, mec=st.edgecolor,
+                           mew=st.edgewidth, alpha=st.alpha, zorder=z, label=f"{name} ({layer.label.lower()})",
+                           clip_on=False)
+            handles.append(h)
+        elif k in ("great_circles", "fault_planes"):
+            v = d.vectors if k == "great_circles" else d.planes.vectors
+            X, Y = lower_great_circles(v, view)
+            (h,) = ax.plot(X, Y, color=st.color, lw=st.width, ls=st.linestyle, alpha=st.alpha, zorder=z,
+                           label=f"{name} ({layer.label.lower()})")
+            handles.append(h)
+        elif k == "contours":
+            if len(d) < 1:
+                raise ValueError("no data")
+            res = d.density(st.method, GRID_DETAIL[st.grid], **st.density_kwargs())
+            cs = self._contour(res.nodes, res.values, st, view, z)
+            if st.show_max:
+                self._mark_max(res, view, z, fs)
+        elif k == "dihedra":
+            handles_d, cs = self._dihedra(item, layer, view, z, fs)
+            handles += handles_d
+        elif k == "eigen":
+            e = d.eigen
+            if e is None:
+                raise ValueError("eigenvectors need at least 3 measurements")
+            for i, c in enumerate((st.color1, st.color2, st.color3)):
+                X, Y = view.project_axes(e.eigenvectors[i])
+                t, p = e.attitudes[i]
+                (h,) = ax.plot([X], [Y], ls="none", marker=st.marker, ms=st.size, mfc=c, mec="black",
+                               mew=0.6, zorder=z + 0.5, label=f"{name} V{i + 1} {t:05.1f}/{p:04.1f}",
+                               clip_on=False)
+                handles.append(h)
+                if st.labels:
+                    self._label(X, Y, f"V{i + 1}", fs, z)
+            if st.girdle:
+                X, Y = lower_great_circles(e.eigenvectors[2][None], view)
+                (h,) = ax.plot(X, Y, color=st.girdle_color, lw=1.2, ls="--", zorder=z,
+                               label=f"{name} best-fit girdle")
+                handles.append(h)
+        elif k == "fisher":
+            f = d.fisher(st.confidence)
+            if f is None:
+                raise ValueError("Fisher statistics need at least 2 measurements")
+            X, Y = view.project_axes(f.mean)
+            t, p = f.mean_attitude
+            (h,) = ax.plot([X], [Y], ls="none", marker=st.marker, ms=st.size, mfc=st.color, mec="black",
+                           mew=0.6, zorder=z + 0.5, clip_on=False,
+                           label=f"{name} mean {t:05.1f}/{p:04.1f}")
+            handles.append(h)
+            if st.cone and 0 < f.alpha < 90:
+                X, Y = project_polylines(small_circle_points(f.mean, f.alpha), view, axial=True)
+                (h,) = ax.plot(X, Y, color=st.cone_color, lw=st.cone_width, zorder=z,
+                               label=f"{name} α{100 * st.confidence:g} = {f.alpha:.1f}°")
+                handles.append(h)
+        elif k == "small_circles":
+            X, Y = project_polylines(small_circle_points(d.vectors, d.alpha), view, axial=True)
+            (h,) = ax.plot(X, Y, color=st.color, lw=st.width, ls=st.linestyle, zorder=z,
+                           label=f"{name} (small circles)")
+            handles.append(h)
+            if st.axes:
+                X, Y = view.project_axes(d.vectors)
+                ax.plot(X, Y, ls="none", marker=st.axis_marker, ms=st.axis_size, color=st.color, zorder=z)
+        elif k in ("angelier", "slip_linear"):
+            handles += self._fault_arrows(item, layer, view, z)
+        elif k == "pt_axes":
+            P, T, B = d.pt
+            for vecs, mk, col, lab in ((P, st.p_marker, st.p_color, "P"), (T, st.t_marker, st.t_color, "T")):
+                X, Y = view.project_axes(vecs)
+                (h,) = ax.plot(X, Y, ls="none", marker=mk, ms=st.size, mfc=col, mec="black", mew=0.6,
+                               zorder=z, label=f"{name} {lab} axes", clip_on=False)
+                handles.append(h)
+        elif k == "paleostress":
+            handles += self._paleostress(item, layer, view, z, fs)
+        elif k == "slope":
+            handles += self._slope(item, layer, view, z, fs)
+        else:
+            raise ValueError(f"layer kind {k!r} cannot be drawn on a stereonet")
+        return handles, cs
+
+    def _dihedra(self, item, layer, view: View, z, fs):
+        from ..core.density import DensityResult
+        from ..core.dihedra import METHODS as DMETHODS
+        ax, st, d = self.ax, layer.style, item.data
+        res = d.dihedra(st.method, GRID_DETAIL[st.grid], **st.analysis_kwargs())
+        cs = self._contour(res.nodes, res.values, st, view, z)
+        handles = []
+        if st.method == "angelier_mechler" and st.show_max:
+            self._mark_max(DensityResult(res.nodes, res.values, res.values, "%", "dihedra", ()), view, z, fs)
+        if st.method == "lisle" and st.show_fields and res.sigma1_field is not None:
+            for mask, col, lab in ((res.sigma1_field, "#d62728", "σ1 field"), (res.sigma3_field, "#1f77b4", "σ3 field")):
+                if mask.any():
+                    X, Y = view.project_axes(res.nodes[mask])
+                    (h,) = ax.plot(X, Y, ls="none", marker=".", ms=3, color=col, zorder=z + 0.3,
+                                   label=f"{item.name} {lab} (Lisle, {int(mask.sum())} nodes)")
+                    handles.append(h)
+        if res.axes is not None and st.show_axes:
+            for i, c in enumerate(("#d62728", "#2ca02c", "#1f77b4")):
+                X, Y = view.project_axes(res.axes[i])
+                t, p = res.attitudes[i]
+                (h,) = ax.plot([X], [Y], ls="none", marker="s", ms=9, mfc=c, mec="black", mew=0.8,
+                               zorder=z + 0.6, clip_on=False,
+                               label=f"{item.name} {SIGMA_LABELS[i]} {t:05.1f}/{p:04.1f} (dihedra)")
+                handles.append(h)
+                self._label(X, Y, SIGMA_LABELS[i], fs, z)
+        note = DMETHODS[st.method]
+        if st.method == "delvaux":
+            note += f"\nR = {res.ratio:.2f}, {len(res.used)} faults" + (
+                f", {len(res.rejected)} rejected" if len(res.rejected) else "")
+        if res.info.get("heterogeneous"):
+            note += "\nσ1 or σ3 field fully eliminated:\nlower the field threshold"
+        handles.append(Line2D([], [], ls="none", label=note))
+        return handles, cs
+
+    def _paleostress(self, item, layer, view: View, z, fs):
+        from ..core.paleostress import METHODS
+        ax, st, d = self.ax, layer.style, item.data
+        res = d.paleostress(st.method, **st.inversion_kwargs())
+        handles = []
+        short = METHODS[st.method].split(" (")[0] if "(" in METHODS[st.method] else METHODS[st.method]
+        if st.resolved_shear and res.tensor is not None:
+            # predicted (resolved shear) slip of each fault, drawn like the
+            # Angelier plot, to compare with the measured slickenlines
+            n_all, _, _, _ = d.kinematics
+            used = res.used
+            T = res.tensor
+            t = n_all[used] @ T.T
+            tau = t - np.sum(t * n_all[used], axis=1, keepdims=True) * n_all[used]
+            tau = tau / np.linalg.norm(tau, axis=1, keepdims=True)
+            base = to_lower_hemisphere(tau)
+            X, Y = view.project_axes(base)
+            sd = view.to_display(tau)
+            sgn = -1.0 if view.hemisphere == "upper" else 1.0
+            U, V = sd[:, 0] * sgn, sd[:, 1] * sgn
+            nrm = np.hypot(U, V)
+            ok = nrm > 1e-9
+            ax.quiver(X[ok], Y[ok], (U[ok] / nrm[ok]) * 0.07, (V[ok] / nrm[ok]) * 0.07, angles="xy",
+                      scale_units="xy", scale=1.0, color=st.shear_color, width=0.003, headwidth=4,
+                      headlength=5, headaxislength=4.5, zorder=z + 0.2)
+            handles.append(Line2D([], [], color=st.shear_color, marker=r"$\rightarrow$", ls="none", ms=10,
+                                  label=f"{item.name} resolved shear ({short})"))
+        for i, c in enumerate((st.color1, st.color2, st.color3)):
+            X, Y = view.project_axes(res.axes[i])
+            t, p = res.attitudes[i]
+            (h,) = ax.plot([X], [Y], ls="none", marker="D", ms=st.size * 0.8, mfc=c, mec="black", mew=0.8,
+                           zorder=z + 0.5, clip_on=False,
+                           label=f"{item.name} {SIGMA_LABELS[i]} {t:05.1f}/{p:04.1f} ({short})")
+            handles.append(h)
+            if st.labels:
+                self._label(X, Y, SIGMA_LABELS[i], fs, z)
+        extra = f"φ = {res.phi:.2f}, " if np.isfinite(res.phi) else ""
+        mean_ang = f", mean ANG = {np.nanmean(res.ang):.1f}°" if np.isfinite(res.ang).any() else ""
+        handles.append(Line2D([], [], ls="none", label=f"{METHODS[st.method]} (n={res.n_faults}):\n"
+                                                       f"{extra}{res.regime}{mean_ang}"))
+        if st.shmax and not view.is_rotated:
+            sgn = -1.0 if view.hemisphere == "upper" else 1.0
+            for az, fc in ((res.shmax, "black"), (res.shmax + 90.0, "white")):
+                for a in (az, az + 180.0):
+                    r = np.radians(a)
+                    ux, uy = np.sin(r) * sgn, np.cos(r) * sgn
+                    ax.annotate("", xy=(1.02 * ux, 1.02 * uy), xytext=(1.16 * ux, 1.16 * uy),
+                                arrowprops=dict(arrowstyle="-|>,head_width=0.35,head_length=0.6", fc=fc, ec="black",
+                                                lw=1.0) if fc == "black" else
+                                dict(arrowstyle="<|-,head_width=0.35,head_length=0.6", fc=fc, ec="black", lw=1.0),
+                                zorder=z + 1, annotation_clip=False)
+            handles.append(Line2D([], [], ls="none", label=f"SHmax {res.shmax:05.1f}° (black), "
+                                                           f"SHmin {(res.shmax + 90) % 180:05.1f}° (white)"))
+        return handles
+
+    # ------------------------------------------------------------------ helpers
+    def _label(self, X, Y, text, fs, z):
+        t = self.ax.text(float(X) + 0.03, float(Y) + 0.03, text, fontsize=fs, zorder=z + 1, clip_on=False)
+        t.set_path_effects([patheffects.withStroke(linewidth=2.5, foreground="white")])
+
+    def _contour(self, nodes, values, st, view: View, z):
+        ax = self.ax
+        pts = np.vstack((nodes, -nodes))
+        vals = np.concatenate((values, values))
+        dsp = view.to_display(pts)
+        keep = dsp[:, 2] <= 0.08  # slightly beyond the primitive -> clean edge
+        X, Y = view.project_display_lower(dsp[keep])
+        tri = Triangulation(X, Y)
+        levels = contour_levels(vals, st)
+        cs = None
+        if st.filled:
+            cs = ax.tricontourf(tri, vals[keep], levels=levels, cmap=st.cmap, extend="max", zorder=z)
+            cs.set_clip_path(self.primitive)
+        if st.lines:
+            cl = ax.tricontour(tri, vals[keep], levels=levels, colors=st.line_color,
+                               linewidths=st.line_width, zorder=z + 0.1)
+            cl.set_clip_path(self.primitive)
+            if cs is None:
+                cs = cl
+        return cs
+
+    def _mark_max(self, res, view, z, fs):
+        v, n_top = res.max_direction
+        X, Y = view.project_axes(v)
+        t, p = vector_to_line(v)
+        self.ax.plot([X], [Y], marker="x", color="black", ms=8, mew=1.5, zorder=z + 1)
+        self._label(X, Y, f"max {res.maximum:.3g} {res.units}\n{float(t):05.1f}/{float(p):04.1f}", fs - 1, z)
+
+    def _colorbar(self, cs, layer, item, fs):
+        self.cax = self.ax.inset_axes([1.06, 0.02, 0.035, 0.38])
+        cb = self.fig.colorbar(cs, cax=self.cax)
+        cb.ax.tick_params(labelsize=fs - 1)
+        if layer.kind == "dihedra":
+            units = "% compressional"
+        elif layer.style.method == "kamb":
+            units = "σ (Kamb)"
+        else:
+            units = "MUD"
+        cb.set_label(f"{item.name}\n{units}", fontsize=fs - 1)
+
+    def _fault_arrows(self, item, layer, view: View, z):
+        d = item.data
+        st = layer.style
+        ax = self.ax
+        n, s, known, _ = d.kinematics
+        sgn = -1.0 if view.hemisphere == "upper" else 1.0
+        handles = []
+        if layer.kind == "angelier":
+            # Angelier plot: arrow on the slickenline, along the horizontal
+            # component of the hanging-wall slip (centrifugal for normal,
+            # centripetal for reverse faults).
+            base = to_lower_hemisphere(d.lines.vectors)
+            sd = view.to_display(s)
+            U, V = sd[:, 0] * sgn, sd[:, 1] * sgn
+            pivot = "tail"
+            if st.planes:
+                X, Y = lower_great_circles(d.planes.vectors, view)
+                ax.plot(X, Y, color=st.color, lw=0.6 * st.width, alpha=0.6, zorder=z)
+        else:
+            # Slip-linear plot (Hoeppner): arrow at the pole, along the great
+            # circle containing pole and slip, pointing away from the slip
+            # vector (centrifugal for normal faults).
+            base = d.planes.vectors
+            eps = 1e-3
+            p0 = view.to_display(base)
+            p1 = view.to_display(base - eps * s)
+            X0, Y0 = view.project_display_lower(p0)
+            X1, Y1 = view.project_display_lower(p1)
+            U, V = X1 - X0, Y1 - Y0
+            pivot = "middle"
+            if st.planes:
+                X, Y = view.project_axes(base)
+                ax.plot(X, Y, ls="none", marker=".", color=st.color, ms=3, zorder=z)
+        X, Y = view.project_axes(base)
+        norm = np.hypot(U, V)
+        ok = norm > 1e-9
+        U = np.where(ok, U / np.where(ok, norm, 1.0), 0.0) * st.length
+        V = np.where(ok, V / np.where(ok, norm, 1.0), 0.0) * st.length
+        good = known & ok
+        if good.any():
+            ax.quiver(X[good], Y[good], U[good], V[good], angles="xy", scale_units="xy", scale=1.0,
+                      pivot=pivot, color=st.color, width=0.0035 * st.width, headwidth=4, headlength=5,
+                      headaxislength=4.5, zorder=z + 0.5)
+        if (~good).any():
+            ax.plot(X[~good], Y[~good], ls="none", marker=st.unknown_marker, ms=4, mfc="white",
+                    mec=st.color, zorder=z + 0.5)
+        handles.append(Line2D([], [], color=st.color, marker=r"$\rightarrow$", ls="none", ms=10,
+                              label=f"{item.name} ({layer.label.lower()})"))
+        return handles
+
+    def _slope(self, item, layer, view: View, z, fs):
+        ax = self.ax
+        st = layer.style
+        d = item.data
+        p = SlopeParameters(st.face_dipdir, st.face_dip, st.friction, st.lateral_limit)
+        res = kinematic_analysis(d.dipdir, d.dip, p, st.max_pairs, np.random.default_rng(st.seed))
+        h = []
+        face = plane_to_pole(st.face_dipdir, st.face_dip)
+        X, Y = lower_great_circles(face[None], view)
+        (hh,) = ax.plot(X, Y, color=st.face_color, lw=1.8, zorder=z, label=f"Slope {st.face_dipdir:03.0f}/{st.face_dip:02.0f}")
+        h.append(hh)
+        vertical = np.array([0.0, 0.0, -1.0])
+        if st.show_planar:
+            # daylight envelope: poles of planes whose dip vector lies on the face
+            gc = great_circle_points(face[None], 721)[0]
+            gc = gc[gc[:, 2] < -1e-9]
+            trend, plunge = vector_to_line(gc)
+            env = line_to_vector(trend + 180.0, 90.0 - plunge)
+            order = np.argsort((trend - st.face_dipdir + 180.0) % 360.0)
+            X, Y = project_polylines(env[order][None], view, axial=False)
+            ax.plot(X, Y, color=st.planar_color, lw=1.0, ls="--", zorder=z)
+            X, Y = project_polylines(small_circle_points(vertical, st.friction), view, axial=True)
+            ax.plot(X, Y, color=st.planar_color, lw=0.8, ls=":", zorder=z)
+            self._lateral_lines(st.face_dipdir + 180.0, st.lateral_limit, st.planar_color, view, z)
+            crit = res.planar
+            X, Y = view.project_axes(d.vectors[crit])
+            (hh,) = ax.plot(X, Y, ls="none", marker="o", ms=st.size, mfc=st.planar_color, mec="black",
+                            mew=0.3, zorder=z + 0.5, clip_on=False,
+                            label=f"Planar: {crit.sum()}/{len(crit)} ({100 * crit.mean():.1f}%)")
+            h.append(hh)
+        if st.show_toppling:
+            X, Y = project_polylines(small_circle_points(vertical, 90.0 - (st.face_dip - st.friction)), view,
+                                     axial=True) if st.face_dip > st.friction else (np.array([]), np.array([]))
+            ax.plot(X, Y, color=st.toppling_color, lw=0.8, ls="-.", zorder=z)
+            self._lateral_lines(st.face_dipdir, st.lateral_limit, st.toppling_color, view, z)
+            crit = res.toppling
+            X, Y = view.project_axes(d.vectors[crit])
+            (hh,) = ax.plot(X, Y, ls="none", marker="s", ms=st.size, mfc=st.toppling_color, mec="black",
+                            mew=0.3, zorder=z + 0.5, clip_on=False,
+                            label=f"Flexural toppling: {crit.sum()}/{len(crit)} ({100 * crit.mean():.1f}%)")
+            h.append(hh)
+        if st.show_wedge:
+            X, Y = project_polylines(small_circle_points(vertical, 90.0 - st.friction), view, axial=True)
+            ax.plot(X, Y, color=st.wedge_color, lw=0.8, ls=":", zorder=z)
+            X, Y = view.project_axes(res.wedge_lines) if len(res.wedge_lines) else ([], [])
+            lab = (f"Wedge: {len(res.wedge_pairs)}/{res.n_pairs_tested} intersections "
+                   f"({100 * len(res.wedge_pairs) / max(1, res.n_pairs_tested):.1f}%)"
+                   + (" [sampled]" if res.pairs_sampled else ""))
+            (hh,) = ax.plot(X, Y, ls="none", marker="^", ms=st.size * 0.8, mfc=st.wedge_color, mec="none",
+                            alpha=0.6, zorder=z + 0.4, clip_on=False, label=lab)
+            h.append(hh)
+        return h
+
+    def _lateral_lines(self, azimuth, limit, color, view, z):
+        t = np.radians(np.linspace(0.0, 90.0, 91))
+        curves = []
+        for az in (azimuth - limit, azimuth + limit):
+            hdir = line_to_vector(az, 0.0)
+            curves.append(np.cos(t)[:, None] * hdir[None] + np.sin(t)[:, None] * np.array([0, 0, -1.0])[None])
+        X, Y = project_polylines(np.array(curves), view, axial=False)
+        self.ax.plot(X, Y, color=color, lw=0.8, ls=":", zorder=z)

@@ -1,0 +1,115 @@
+"""Paleostress diagnostics (matplotlib, no Qt): Mohr diagram and ANG/RUP
+histograms for one paleostress-inversion layer (Angelier 1990;
+Sasvári & Baharev 2014, Fig. 2)."""
+from __future__ import annotations
+
+import numpy as np
+from matplotlib.patches import Arc
+
+from ..core.paleostress import METHODS, mohr_points
+from ..project import Project
+
+__all__ = ["PaleostressRenderer", "paleostress_targets"]
+
+
+def paleostress_targets(project: Project) -> list:
+    """(item, layer) for every visible paleostress layer of visible datasets."""
+    out = []
+    for item in project.items:
+        if not item.visible or item.kind != "faults":
+            continue
+        for lyr in item.layers:
+            if lyr.kind == "paleostress" and lyr.visible:
+                out.append((item, lyr))
+    return out
+
+
+class PaleostressRenderer:
+    def __init__(self, figure):
+        self.fig = figure
+        self.errors: list[str] = []
+
+    def draw(self, project: Project, target):
+        fig = self.fig
+        fig.clear()
+        fs = project.view.font_size
+        self.errors = []
+        if target is None:
+            fig.text(0.5, 0.5, "No paleostress inversion to show.\n\nRight-click a fault dataset → "
+                     "'Add paleostress inversion', or check its 'Paleostress inversion' layer.",
+                     ha="center", va="center", fontsize=fs + 1, color="#555555")
+            return
+        item, layer = target
+        st = layer.style
+        try:
+            res = item.data.paleostress(st.method, **st.inversion_kwargs())
+        except ValueError as exc:
+            self.errors.append(str(exc))
+            fig.text(0.5, 0.5, f"{item.name}: {exc}", ha="center", va="center", fontsize=fs, color="#b2182b")
+            return
+        n_all = item.data.kinematics[0]
+        title = f"{item.name} — {METHODS[st.method]} (n = {res.n_faults})"
+        fig.suptitle(title, fontsize=fs + 2)
+        ax = fig.add_axes([0.06, 0.40, 0.56, 0.48])
+        self._mohr(ax, res, n_all[res.used], fs)
+        ah = fig.add_axes([0.70, 0.62, 0.27, 0.24])
+        ar = fig.add_axes([0.70, 0.27, 0.27, 0.24])
+        self._hist(ah, res.ang, np.arange(0, 181, 10), "ANG: slip vs. resolved shear (°)", fs, "#4c72b0")
+        if np.isfinite(res.rup).any():
+            top = max(50.0, np.ceil(np.nanmax(res.rup) / 25.0) * 25.0)
+            self._hist(ar, res.rup, np.linspace(0, top, 11), "RUP (%) - Angelier (1990)", fs, "#dd8452")
+        else:
+            ar.set_axis_off()
+            ar.text(0.5, 0.5, "RUP is defined for the\nAngelier and Mostafa methods", ha="center",
+                    va="center", fontsize=fs - 1, color="#555555", transform=ar.transAxes)
+        lines = [f"σ{i + 1}: {t:05.1f}/{p:04.1f}" for i, (t, p) in enumerate(res.attitudes)]
+        if np.isfinite(res.phi):
+            lines.append(f"R = (σ2−σ3)/(σ1−σ3) = {res.phi:.3f}")
+            lines.append(f"R′ = {res.r_prime:.2f}: {res.regime} (Delvaux et al. 1997)")
+        else:
+            lines.append("Stress ratio not defined (axes only)")
+        lines.append(f"SHmax {res.shmax:05.1f}°   SHmin {(res.shmax + 90) % 180:05.1f}°")
+        if np.isfinite(res.ang).any():
+            lines.append(f"ANG mean {np.nanmean(res.ang):.1f}°, max {np.nanmax(res.ang):.1f}°")
+        if np.isfinite(res.rup).any():
+            lines.append(f"RUP mean {np.nanmean(res.rup):.1f} %, max {np.nanmax(res.rup):.1f} %")
+        if "iterations" in res.info:
+            lines.append(f"Iterations: {res.info['iterations']}"
+                         + ("" if res.info["converged"] else " (not converged)"))
+        fig.text(0.06, 0.05, "\n".join(lines), fontsize=fs, va="bottom", ha="left", family="monospace")
+
+    def _mohr(self, ax, res, n, fs):
+        ax.set_aspect("equal")
+        ax.set_xlim(-0.05, 1.05)
+        ax.set_ylim(0, 0.6)
+        ax.set_xlabel("normal stress σn (σ3 = 0, σ1 = 1, compression positive)", fontsize=fs)
+        ax.set_ylabel("shear stress |τ|", fontsize=fs)
+        ax.tick_params(labelsize=fs - 1)
+        ax.set_title("Mohr diagram", fontsize=fs + 1)
+        if res.tensor is None:
+            ax.text(0.5, 0.3, "No stress magnitudes for this method\n(Turner PTN gives the axes only)",
+                    ha="center", va="center", fontsize=fs, color="#555555")
+            return
+        phi = res.phi
+        for a, b in ((0.0, 1.0), (phi, 1.0), (0.0, phi)):
+            ax.add_patch(Arc(((a + b) / 2, 0), b - a, b - a, theta1=0, theta2=180, color="#08306b", lw=1.4))
+        for x, lab in ((0.0, "σ3"), (phi, "σ2"), (1.0, "σ1")):
+            ax.plot([x], [0], marker="|", color="black", ms=10)
+            ax.text(x, -0.035, lab, ha="center", va="top", fontsize=fs)
+        sn, tau = mohr_points(res, n)
+        sc = ax.scatter(sn, tau, c=res.ang, cmap="plasma", vmin=0, vmax=max(30.0, float(np.nanmax(res.ang))),
+                        s=28, edgecolors="black", linewidths=0.4, zorder=5)
+        cb = self.fig.colorbar(sc, ax=ax, fraction=0.035, pad=0.02)
+        cb.set_label("ANG (°)", fontsize=fs - 1)
+        cb.ax.tick_params(labelsize=fs - 2)
+
+    @staticmethod
+    def _hist(ax, values, bins, title, fs, color):
+        v = values[np.isfinite(values)]
+        counts, edges = np.histogram(v, bins=bins)
+        ax.bar(edges[:-1], 100.0 * counts / max(1, len(v)), width=np.diff(edges), align="edge",
+               color=color, edgecolor="white")
+        ax.set_title(title, fontsize=fs)
+        ax.set_ylabel("% of faults", fontsize=fs - 1)
+        ax.tick_params(labelsize=fs - 1)
+        ax.set_xlim(edges[0], edges[-1])

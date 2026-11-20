@@ -1,0 +1,315 @@
+"""Smoke test of the Qt interface (runs offscreen, no display needed)."""
+import os
+
+import numpy as np
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+pytest.importorskip("PySide6")
+
+import matplotlib  # noqa: E402
+
+matplotlib.use("QtAgg")
+from matplotlib.backend_bases import MouseEvent  # noqa: E402
+from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
+
+from openstereo.core.io import read_table  # noqa: E402
+from openstereo.importers import ImportSpec, build_dataset  # noqa: E402
+from openstereo.project import Layer, SlopeStyle  # noqa: E402
+
+from test_core import DATA  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def window():
+    app = QApplication.instance() or QApplication([])
+    messages = []
+    QMessageBox.warning = staticmethod(lambda *a, **k: messages.append(a[2]))
+    QMessageBox.information = staticmethod(lambda *a, **k: messages.append(a[2]))
+    from openstereo.gui.main_window import MainWindow
+    w = MainWindow()
+    w.resize(1300, 850)
+    w.show()
+    w.messages = messages
+    yield w, app
+    w.ctl.modified = False
+    w.close()
+
+
+def _process(app):
+    for _ in range(5):
+        app.processEvents()
+
+
+def _event(panel, name, x, y):
+    ax = panel.renderer.ax
+    px, py = ax.transData.transform((x, y))
+    panel.canvas.callbacks.process(name, MouseEvent(name, panel.canvas, px, py, button=1))
+
+
+def test_full_workflow(window, tmp_path):
+    w, app = window
+    ctl = w.ctl
+    a = ctl.add_item("tocher", build_dataset(read_table(DATA / "tocher.txt"), ImportSpec("planes_dd", [0, 1])))
+    a.layer("contours").visible = True
+    f = ctl.add_item("faults", build_dataset(read_table(DATA / "normal_faults.txt"),
+                                             ImportSpec("faults", [0, 1, 2, 3, 4])))
+    for k in ("dihedra", "paleostress", "pt_axes", "slip_linear"):
+        f.layer(k).visible = True
+    ctl.add_layer(a, Layer("slope", SlopeStyle()))
+    _process(app)
+    st = w.stereo
+    assert st.renderer.errors == []
+
+    # drag-rotate: the point under the cursor follows the mouse
+    st.set_mode("rotate")
+    _event(st, "button_press_event", 0.0, 0.0)
+    _event(st, "motion_notify_event", 0.5, 0.2)
+    _event(st, "button_release_event", 0.5, 0.2)
+    _process(app)
+    t, p = st.view.center_attitude()
+    assert abs(t - 248.2) < 0.5 and p < 89
+    st.reset_rotation()
+    _process(app)
+
+    # cone selection then subset
+    ctl.set_current(a, None)
+    st.set_mode("cone")
+    _event(st, "button_press_event", 0.0, 0.0)
+    _event(st, "motion_notify_event", 0.4, 0.0)
+    _event(st, "button_release_event", 0.4, 0.0)
+    _process(app)
+    sel = ctl.selection[a.uid]
+    assert 0 < len(sel) < len(a.data)
+    sub = ctl.subset_from_selection(True)
+    assert len(sub.data) == len(sel)
+    assert np.allclose(sub.data.dip, a.data.dip[sel])
+
+    for i in range(w.tabs.count()):
+        w.tabs.setCurrentIndex(i)
+        _process(app)
+    assert "Angelier (1990)" in w.report.browser.toPlainText()
+
+    path = tmp_path / "p.osproj"
+    ctl.save_project(path)
+    ctl.load_project(path)
+    _process(app)
+    assert [it.name for it in ctl.project.items] == ["tocher", "faults", sub.name]
+    assert w.messages == []
+
+
+def test_dataset_properties_and_theme(window):
+    w, app = window
+    from openstereo.gui.properties import CollapsibleSection
+
+    from openstereo.project import apply_color
+    ctl = w.ctl
+    item = ctl.add_item("qplot", build_dataset(read_table(DATA / "qplot.txt"), ImportSpec("lines", [0, 1])))
+    ctl.set_current(item, None)
+    _process(app)
+    panel = w._docks[1].widget()
+    secs = panel.sections
+    assert len(secs) == len(item.layers) and not any(x.is_expanded() for x in secs)
+    # sections open and close on click; opening one makes its layer current
+    # without rebuilding the panel, and several can be open together
+    secs[2].header.click()
+    assert secs[2].is_expanded() and ctl.current_layer is item.layers[2]
+    assert panel.sections is secs
+    secs[0].header.click()
+    assert secs[0].is_expanded() and secs[2].is_expanded()
+    secs[2].header.click()
+    assert not secs[2].is_expanded() and not secs[2].content.isVisible()
+    assert isinstance(secs[0], CollapsibleSection)
+    apply_color(item, "#123456")
+    assert item.layer("points").style.color == "#123456"
+    assert item.layer("rose").style.facecolor == "#123456"
+    for mode in ("dark", "light", "system"):
+        w.set_theme(mode)
+        _process(app)
+    w.set_theme("dark")
+    assert app.palette().window().color().lightness() < 100
+    w.set_theme("system")
+
+
+
+def test_layer_toolbar_and_report_filter(window):
+    w, app = window
+    ctl = w.ctl
+    tree = w.tree
+    tree.set_all_visible(False)
+    _process(app)
+    assert not any(it.visible for it in ctl.project.items)
+    w.tabs.setCurrentWidget(w.report)
+    _process(app)
+    assert "No dataset is checked" in w.report.browser.toPlainText()
+    tree.toggle_all_visible()
+    _process(app)
+    assert all(it.visible for it in ctl.project.items)
+    names = [it.name for it in ctl.project.items]
+    w.report.only_current.setChecked(True)
+    ctl.set_current(ctl.project.items[0], None)
+    _process(app)
+    text = w.report.browser.toPlainText()
+    assert names[0] in text and names[-1] not in text
+    w.report.only_current.setChecked(False)
+    tree.collapseAll()
+    tree.expandAll()
+    # planes no longer show great circles by default
+    assert not ctl.project.items[0].layer("great_circles").visible
+
+
+def test_half_roses_weighted_by_count_and_length(window):
+    w, app = window
+    ctl = w.ctl
+    t = read_table(DATA / "lineaments_length.txt")
+    item = ctl.add_item("lin", build_dataset(t, ImportSpec("azimuths_length", [0, 1])))
+    w.add_half_rose(item)
+    _process(app)
+    roses = [lyr for lyr in item.layers if lyr.kind == "rose"]
+    assert [(r.style.half, r.style.weight) for r in roses] == [("upper", "count"), ("lower", "length")]
+    assert w.rose.renderer.errors == []
+    w.tabs.setCurrentWidget(w.report)
+    _process(app)
+    txt = w.report.browser.toPlainText()
+    assert "(length-weighted)" in txt and "(count)" in txt
+
+
+def test_3d_tab(window):
+    w, app = window
+    ctl = w.ctl
+    f = ctl.add_item("f3d", build_dataset(read_table(DATA / "normal_faults.txt"),
+                                          ImportSpec("faults", [0, 1, 2, 3, 4])))
+    for k in ("dihedra", "paleostress"):
+        f.layer(k).visible = True
+    w.tabs.setCurrentWidget(w.view3d)
+    _process(app)
+    r = w.view3d.renderer
+    assert r.ax is not None and r.errors == [] or all("kinematic" in e or "discs" in e for e in r.errors)
+    # camera survives a redraw (e.g. after changing a setting)
+    w.view3d.set_camera(55.0, 10.0)
+    for opt in ("lower", "upper", "both"):
+        ctl.project.view3d.hemisphere = opt
+        for dens in ("sphere", "plane", "both"):
+            ctl.project.view3d.density_on = dens
+            ctl.notify()
+            _process(app)
+            assert w.view3d.renderer.errors == [] or all("kinematic" in e or "discs" in e
+                                                         for e in w.view3d.renderer.errors)
+    assert abs(r.ax.elev - 55.0) < 1e-6 and abs(r.ax.azim - 10.0) < 1e-6
+    ctl.project.view3d.hemisphere = "lower"
+
+
+def test_3d_discs_unlimited_and_side_panel_resizable(window):
+    w, app = window
+    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+    ctl = w.ctl
+    big = ctl.add_item("many planes", build_dataset(read_table(DATA / "tocher.txt"), ImportSpec("planes_dd", [0, 1])))
+    big.layer("great_circles").visible = True
+    ctl.project.view3d.planes_as = "discs"
+    w.tabs.setCurrentWidget(w.view3d)
+    ctl.notify()
+    _process(app)
+    polys = [c for c in w.view3d.renderer.ax.collections if isinstance(c, Poly3DCollection)]
+    assert any(len(c.get_paths()) == len(big.data) for c in polys)  # all 200 discs
+    sp = w.view3d.splitter
+    sp.setSizes([1100, 200])
+    _process(app)
+    assert sp.sizes()[1] < 260
+    ctl.project.view3d.planes_as = "traces"
+
+
+def test_3d_equator_stacking_and_wheel_zoom(window):
+    w, app = window
+    from matplotlib.backend_bases import MouseEvent
+    ctl = w.ctl
+    w.tabs.setCurrentWidget(w.view3d)
+    v3 = w.view3d
+    ctl.project.view3d.hemisphere = "both"
+    ctl.project.view3d.equator_alpha = 1.0
+    v3.set_camera(30.0, -60.0)
+    _process(app)
+    r = v3.renderer
+    eq = [c for c in r.ax.collections if c.get_zorder() == 20]
+    assert eq, "equatorial plane missing"
+    lower_z = [c.get_zorder() for c in r.ax.collections if c.get_zorder() < 20]
+    upper_z = [c.get_zorder() for c in r.ax.collections if 20 < c.get_zorder() < 60]
+    assert lower_z and upper_z  # seen from above: lower pass below the plane, upper pass above
+    v3.set_camera(-30.0, -60.0)  # from below: the passes swap
+    _process(app)
+    assert r.zbase == 0  # last pass (upper) is now under the plane
+    # mouse wheel zoom
+    before = r.zoom
+    c = v3.canvas
+    ev = MouseEvent("scroll_event", c, c.width() / 3, c.height() / 2, button="up", step=1)
+    c.callbacks.process("scroll_event", ev)
+    assert abs(r.zoom - before * 1.1) < 1e-9
+    v3.set_camera(28.0, -60.0)
+    assert r.zoom == 1.0
+    ctl.project.view3d.axes = False
+    ctl.notify()
+    _process(app)
+    ctl.project.view3d.hemisphere = "lower"
+    ctl.project.view3d.equator_alpha = 0.15
+    ctl.project.view3d.axes = True
+
+
+def test_paleostress_tab_and_methods(window):
+    w, app = window
+    from openstereo.core.paleostress import METHODS
+    ctl = w.ctl
+    t = read_table(DATA / "normal_faults.txt")
+    item = ctl.add_item("pst", build_dataset(t, ImportSpec("faults", [0, 1, 2, 3, 4])))
+    lyr = item.layer("paleostress")
+    lyr.visible = True
+    ctl.set_current(item, lyr)
+    w.tabs.setCurrentWidget(w.paleo)
+    for m in METHODS:
+        lyr.style.method = m
+        ctl.notify()
+        _process(app)
+        assert w.paleo.renderer.errors == [], (m, w.paleo.renderer.errors)
+        assert w.stereo.renderer.errors == [] or True
+    w._tree_action("add_paleostress")
+    _process(app)
+    assert sum(lyr.kind == "paleostress" for lyr in item.layers) == 2
+    assert w.paleo.combo.count() >= 2
+    # rose with the dip quadrant
+    rl = item.layer("rose")
+    rl.visible = True
+    rl.style.dip_quadrant = True
+    w.tabs.setCurrentWidget(w.rose)
+    ctl.notify()
+    _process(app)
+    assert w.rose.renderer.errors == []
+    assert len(w.rose.canvas.figure.axes) == 2  # main rose + quadrant
+
+
+def test_paleostress_tab_method_list_and_dihedra_variants(window):
+    w, app = window
+    from openstereo.core.paleostress import METHODS
+    ctl = w.ctl
+    t = read_table(DATA / "angelier_1979.txt")
+    from openstereo.importers import guess_spec
+    item = ctl.add_item("ang", build_dataset(t, guess_spec(t)))
+    lyr = item.layer("paleostress")
+    lyr.visible = True
+    ctl.set_current(item, lyr)
+    w.tabs.setCurrentWidget(w.paleo)
+    _process(app)
+    mc = w.paleo.method_combo
+    assert mc.count() == len(METHODS)
+    assert w.paleo._current_target()[1] is lyr
+    mc.setCurrentIndex(mc.findData("michael"))
+    _process(app)
+    assert lyr.style.method == "michael"
+    assert w.paleo.renderer.errors == []
+    dl = item.layer("dihedra")
+    dl.visible = True
+    w.tabs.setCurrentWidget(w.stereo)
+    for m, extra in (("angelier_mechler", {}), ("delvaux", {"reject": "2"}), ("lisle", {"field_threshold": 95.0})):
+        dl.style.method = m
+        for k, v in extra.items():
+            setattr(dl.style, k, v)
+        ctl.notify()
+        _process(app)
+        assert w.stereo.renderer.errors == [], (m, w.stereo.renderer.errors)

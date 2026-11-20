@@ -1,0 +1,6 @@
+numpy>=1.26
+matplotlib>=3.8
+PySide6-Essentials>=6.6
+
+[test]
+pytest>=8

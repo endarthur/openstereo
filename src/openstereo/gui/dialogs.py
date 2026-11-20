@@ -1,0 +1,251 @@
+"""Dialogs: data import (file or pasted text), rotation, merge, slope analysis."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QDoubleSpinBox,
+    QFormLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QPlainTextEdit,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QAbstractItemView,
+)
+from PySide6.QtCore import Qt
+
+from ..core.io import Table, parse_table
+from ..importers import IMPORT_TYPES, ImportSpec, build_dataset, fault_line_misfit, guess_spec
+
+PREVIEW_ROWS = 200
+
+
+class ImportDialog(QDialog):
+    """Choose how the columns of a table become a dataset."""
+
+    def __init__(self, table: Table, name: str, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(f"Import data — {table.source}")
+        self.resize(720, 560)
+        self.table = table
+        self.result_data = None
+        self.spec = guess_spec(table)
+        lay = QVBoxLayout(self)
+        form = QFormLayout()
+        self.name = QLineEdit(name)
+        form.addRow("Dataset name", self.name)
+        self.kind = QComboBox()
+        for k, (label, _) in IMPORT_TYPES.items():
+            self.kind.addItem(label, k)
+        self.kind.setCurrentIndex(list(IMPORT_TYPES).index(self.spec.kind))
+        form.addRow("Data type", self.kind)
+        lay.addLayout(form)
+        self.col_form = QFormLayout()
+        lay.addLayout(self.col_form)
+        info = QLabel(f"{len(table.rows)} rows, {table.n_columns} columns, delimiter: "
+                      f"{'whitespace' if table.delimiter == 'whitespace' else repr(table.delimiter)}"
+                      + (", header detected" if table.header else ""))
+        lay.addWidget(info)
+        self.preview = QTableWidget()
+        self.preview.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        names = table.column_names()
+        self.preview.setColumnCount(len(names))
+        self.preview.setHorizontalHeaderLabels(names)
+        rows = table.rows[:PREVIEW_ROWS]
+        self.preview.setRowCount(len(rows))
+        self.preview.setVerticalHeaderLabels([str(n) for n in table.line_numbers[:PREVIEW_ROWS]])
+        for i, r in enumerate(rows):
+            for j, v in enumerate(r):
+                self.preview.setItem(i, j, QTableWidgetItem(v))
+        lay.addWidget(self.preview, 1)
+        self.check = QLabel()
+        self.check.setWordWrap(True)
+        lay.addWidget(self.check)
+        self.error = QLabel()
+        self.error.setStyleSheet("color: #b2182b")
+        self.error.setWordWrap(True)
+        lay.addWidget(self.error)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(self._accept)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+        self.kind.currentIndexChanged.connect(self._kind_changed)
+        self._combos: list[QComboBox] = []
+        self._build_columns(self.spec.columns)
+
+    def _kind_changed(self):
+        self._build_columns(None)
+
+    def _build_columns(self, cols):
+        while self.col_form.rowCount():
+            self.col_form.removeRow(0)
+        kind = self.kind.currentData()
+        fields = IMPORT_TYPES[kind][1]
+        names = self.table.column_names()
+        self._combos = []
+        for i, f in enumerate(fields):
+            cb = QComboBox()
+            for j, n in enumerate(names):
+                cb.addItem(n, j)
+            default = cols[i] if cols and i < len(cols) else min(i, len(names) - 1)
+            cb.setCurrentIndex(default)
+            cb.currentIndexChanged.connect(self._update_check)
+            self.col_form.addRow(f"{f} column", cb)
+            self._combos.append(cb)
+        self._update_check()
+
+    def _update_check(self):
+        """For faults, show how far the slickenlines are from their planes
+        with the chosen convention (they should lie on the planes)."""
+        kind = self.kind.currentData()
+        if kind not in ("faults", "faults_rhr"):
+            self.check.setText("")
+            return
+        spec = ImportSpec(kind, [cb.currentData() for cb in self._combos])
+        try:
+            mean, mx = fault_line_misfit(self.table, spec)
+        except ValueError as exc:
+            self.check.setText(f"<span style='color:#b2182b'>{exc}</span>")
+            return
+        other = "faults_rhr" if kind == "faults" else "faults"
+        try:
+            mean_o = fault_line_misfit(self.table, ImportSpec(other, spec.columns))[0]
+        except ValueError:
+            mean_o = float("inf")
+        msg = f"Slickenline–plane misfit with this convention: mean {mean:.1f}°, max {mx:.1f}°."
+        if mean > 10.0:
+            hint = (f" With '{IMPORT_TYPES[other][0]}' the mean would be {mean_o:.1f}°."
+                    if mean_o < mean else "")
+            msg = f"<span style='color:#b2182b'><b>Check the columns:</b> {msg}{hint}</span>"
+        self.check.setText(msg)
+
+    def _accept(self):
+        spec = ImportSpec(self.kind.currentData(), [cb.currentData() for cb in self._combos])
+        try:
+            self.result_data = build_dataset(self.table, spec)
+        except ValueError as exc:
+            self.error.setText(str(exc))
+            return
+        self.spec = spec
+        self.accept()
+
+
+class PasteDialog(QDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Paste data")
+        self.resize(420, 420)
+        lay = QVBoxLayout(self)
+        lay.addWidget(QLabel("Paste or type measurements (one per line; columns separated by spaces, "
+                             "tabs, commas or semicolons). Lines starting with # are ignored."))
+        self.text = QPlainTextEdit()
+        self.text.setPlaceholderText("120 35\n135 40\n128 31")
+        lay.addWidget(self.text, 1)
+        self.error = QLabel()
+        self.error.setStyleSheet("color: #b2182b")
+        lay.addWidget(self.error)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(self._accept)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+        self.table = None
+
+    def _accept(self):
+        try:
+            self.table = parse_table(self.text.toPlainText(), source="pasted data")
+        except ValueError as exc:
+            self.error.setText(str(exc))
+            return
+        self.accept()
+
+
+def _spin(lo, hi, val, step=1.0, dec=1):
+    s = QDoubleSpinBox()
+    s.setRange(lo, hi)
+    s.setDecimals(dec)
+    s.setSingleStep(step)
+    s.setValue(val)
+    return s
+
+
+class RotateDialog(QDialog):
+    def __init__(self, item_name: str, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(f"Rotate — {item_name}")
+        form = QFormLayout(self)
+        form.addRow(QLabel("Rigid rotation about an axis (right-hand rule: looking down the axis, "
+                           "positive angles are clockwise).\nTilt correction: axis = bedding strike, "
+                           "angle = bedding dip (try the opposite sign if needed)."))
+        self.trend = _spin(0, 360, 0)
+        self.plunge = _spin(0, 90, 0)
+        self.angle = _spin(-360, 360, 0)
+        form.addRow("Axis trend", self.trend)
+        form.addRow("Axis plunge", self.plunge)
+        form.addRow("Angle", self.angle)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        form.addRow(bb)
+
+    def values(self):
+        return self.trend.value(), self.plunge.value(), self.angle.value()
+
+
+class SlopeDialog(QDialog):
+    def __init__(self, item_name: str, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(f"Kinematic analysis — {item_name}")
+        form = QFormLayout(self)
+        form.addRow(QLabel("Markland-type kinematic tests (planar sliding, wedge sliding,\n"
+                           "flexural toppling). All values can be edited later in Properties."))
+        self.dipdir = _spin(0, 360, 180)
+        self.dip = _spin(1, 90, 60)
+        self.friction = _spin(0, 89, 30)
+        self.lateral = _spin(1, 90, 20)
+        form.addRow("Slope face dip direction", self.dipdir)
+        form.addRow("Slope face dip", self.dip)
+        form.addRow("Friction angle φ", self.friction)
+        form.addRow("Lateral limits (±)", self.lateral)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        form.addRow(bb)
+
+
+class MergeDialog(QDialog):
+    def __init__(self, items, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Merge datasets")
+        self.resize(380, 360)
+        lay = QVBoxLayout(self)
+        lay.addWidget(QLabel("Select two or more datasets of the same type:"))
+        self.list = QListWidget()
+        for it in items:
+            li = QListWidgetItem(f"{it.name}  ({it.kind}, n={len(it.data)})")
+            li.setData(Qt.ItemDataRole.UserRole, it)
+            li.setFlags(li.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            li.setCheckState(Qt.CheckState.Unchecked)
+            self.list.addItem(li)
+        lay.addWidget(self.list, 1)
+        self.name = QLineEdit("merged")
+        lay.addWidget(QLabel("Name of the new dataset:"))
+        lay.addWidget(self.name)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+
+    def selected(self):
+        return [self.list.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.list.count())
+                if self.list.item(i).checkState() == Qt.CheckState.Checked]
+
+
+def default_name(path: str | Path) -> str:
+    return Path(path).stem

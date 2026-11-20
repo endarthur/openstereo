@@ -1,0 +1,231 @@
+# OpenStereo 3 — notas de arquitetura e decisões
+
+## 1. O que havia antes
+
+**OpenStereo 0.1 (2009–2011, wxPython)** — ~18 800 linhas, das quais ~9 400 são
+componentes wx copiados (`customtreectrl`, `floatspin`, `bitmaps`) e ~2 000 são
+diálogos de propriedades escritos à mão. A matemática (`EigenStat`, `ContourDefs`,
+`PlotDefs`, `MiscDefs`) estava correta, mas:
+
+* cálculo, desenho e interface misturados (ex.: `CalcContourSchmidt` publica uma
+  mensagem pubsub de dentro do cálculo; `PlotContourSchmidt` abre `wx.MessageDialog`);
+* funções duplicadas (`CalcEigenPlane`/`CalcEigenLine`, `doPlanarDDD`/`doPlanarRH`/
+  `doFault`… quase idênticas);
+* listas de 19 valores retornadas como tupla e reempacotadas em dicionários;
+* laços Python elemento a elemento (a contagem por cone é O(nós × dados) em Python puro);
+* cache de densidade feito comparando listas de parâmetros posição por posição.
+
+**OpenStereo 2 (GitHub, PyQt5)** — avanço grande: projeções com rotação,
+talude (envelope de daylight, limites laterais, cones de atrito), diedros retos,
+inversão de Michael, importação de shapefile, xlsx e malhas PLY. Problemas
+estruturais:
+
+* `DataItem` **herda de `QTreeWidgetItem`**: o dado científico é um widget, então
+  nada pode ser calculado ou testado sem Qt;
+* `os_base.py` com 2 366 linhas concentra quase toda a lógica;
+* depende de `auttitude` (biblioteca pequena, de um único mantenedor) para a
+  geometria, e de `ply2atti`, `xlrd`, `PyShp`, `networkx`;
+* PyQt5/Qt5 já estão fora de suporte.
+
+## 2. Organização escolhida
+
+Três camadas com dependência em um só sentido:
+
+```
+core/      numpy puro — conversões, projeções, estatística, densidade, falhas, talude
+   ↑
+project.py, plotting/, report.py   — modelo do projeto e desenho matplotlib (sem Qt)
+   ↑
+gui/       PySide6 — janela, árvore de camadas, painéis, interação
+```
+
+* **Núcleo sem interface**: tudo o que é ciência pode ser testado com `pytest` e
+  usado em scripts/notebooks. Os 30 testes do núcleo verificam casos analíticos
+  (raios das projeções, cluster perfeito, guirlanda perfeita, distribuição uniforme
+  = 1 MUD, Kamb = σ, recuperação de k de Fisher, tensor conhecido na inversão de
+  Michael, conservação dos vetores de deslizamento na rotação) e a equivalência
+  com o `EigenStat.py` de 2010.
+* **Datasets imutáveis com cache**: a ideia do programa original (calcular tudo ao
+  ler, plotar rápido depois) foi mantida com `cached_property` e caches por
+  parâmetro. Como os arrays são somente-leitura, um cache nunca fica desatualizado.
+  Subconjuntos são datasets novos que guardam os índices das linhas do pai.
+* **Densidade independente da rotação**: a densidade é calculada uma vez numa grade
+  de Fibonacci (quase uniforme) no hemisfério; a simetria axial dá o outro
+  hemisfério. Ao girar a rede, só se reprojetam os nós — por isso os contornos
+  acompanham o arrasto do mouse (50 mil polos: 0,6 s no primeiro cálculo,
+  0,03 s nos redesenhos seguintes).
+* **Uma via de projeção**: toda curva é gerada em 3-D e projetada por um objeto
+  `View` (projeção + hemisfério + matriz de rotação). Igual-área/igual-ângulo,
+  inferior/superior e rotação arbitrária usam o mesmo código; as curvas são
+  cortadas exatamente na primitiva.
+* **Camadas no estilo SIG**: cada dataset tem camadas (polos, grandes círculos,
+  contornos, autovetores, média de Fisher, roseta, diagramas de forma, talude,
+  diedros…), cada uma com um *dataclass* de estilo. Os campos declaram rótulo e
+  tipo de widget, e o painel de propriedades é **gerado automaticamente** — para
+  criar uma opção nova basta acrescentar um campo. Isso substitui os ~2 000
+  linhas de `PropsDlgs.py`.
+
+## 3. Comunicação entre painéis (pubsub → sinais Qt)
+
+Um único `ProjectController(QObject)` guarda o projeto e emite sinais
+(`changed`, `structure_changed`, `selection_changed`, `current_changed`).
+Cada painel se conecta ao que precisa. Vantagens sobre pubsub: os sinais são
+declarados (dá para ver no código quem emite o quê), são verificados pelo Qt e
+os pedidos de redesenho são agrupados por um temporizador de 0 ms (várias
+edições no mesmo ciclo de eventos → um redesenho). Painéis ocultos só
+redesenham quando aparecem. O núcleo e o `plotting` não conhecem o controlador.
+
+## 4. Matplotlib ainda é a melhor escolha?
+
+Para este programa, sim. As alternativas avaliadas:
+
+| Biblioteca | Ponto forte | Por que não aqui |
+|---|---|---|
+| **matplotlib** | Exportação vetorial (PDF/SVG/EPS) de qualidade para publicação, `contourf` em malha triangular, maduro | Mais lento que GPU — resolvido com cache e reprojeção |
+| pyqtgraph | Muito rápido e interativo em Qt | Exportação vetorial fraca, sem contorno preenchido em malha irregular |
+| VisPy | Renderização em GPU | Exagerado para ~10⁴ pontos; exportação para publicação difícil |
+| Plotly / Bokeh | Interatividade web | Exigiria um navegador embutido (QtWebEngine, +150 MB) |
+
+A interação (rotação por arrasto, laço, polígono, cone, medida, leitura sob o
+cursor) foi feita com os eventos do matplotlib e os seletores `LassoSelector`/
+`PolygonSelector`. Redesenho durante a rotação: ~0,15 s com 15 mil polos +
+contornos + 200 grandes círculos. Como o desenho está isolado em `plotting/`,
+trocar de biblioteca no futuro só afetaria essa camada.
+
+**Vista 3D**: feita com `mplot3d` do matplotlib, sem dependências novas, com a
+mesma exportação vetorial e rotação pelo mouse. Limitação conhecida: o mplot3d
+não tem *z-buffer*; a ordem de desenho usada (esfera, densidade, discos, traços,
+pontos, vetores) é correta olhando o hemisfério pelo lado aberto e aproximada
+nas outras direções, e discos transparentes que se cruzam podem sair na ordem
+errada. Se isso incomodar, o módulo `plotting/view3d.py` pode ser trocado por
+PyVista/VTK (profundidade e transparência corretas, +100–150 MB no pacote) sem
+mexer no resto.
+
+**PySide6 em vez de PyQt**: é a ligação oficial da Qt Company, licença LGPL
+(compatível com a GPL do OpenStereo e com qualquer distribuição futura), API
+quase igual à do PyQt.
+
+## 5. Distribuição sem dependências
+
+A versão Linux usa o *python-build-standalone* (o mesmo Python usado pelo `uv`)
+mais as wheels oficiais, com versões e checksums fixos. O script
+`packaging/linux/prune_bundle.py` faz automaticamente a limpeza que em 2010 era
+manual: remove testes, exemplos, cabeçalhos, Tk, módulos Qt não usados (Qml,
+Quick, Designer, traduções…) e mantém as bibliotecas Qt por **fecho de
+dependências** (entradas `NEEDED` dos ELF), então nada que seja realmente
+usado é apagado. Resultado: 62 MB compactado, 270 MB descompactado.
+
+Detalhes que costumam quebrar programas Qt 6 no Linux e já estão tratados:
+
+* `libxcb-cursor0` (exigida desde o Qt 6.5 e ausente em muitos desktops) vai junto,
+  numa versão compilada contra uma glibc antiga;
+* PySide6 fixado em 6.9.3, a última série com wheels `manylinux_2_28` → roda em
+  glibc ≥ 2.28 (Ubuntu 20.04+, Debian 10+, RHEL/Rocky 8+). As versões 6.10+
+  exigem glibc 2.34.
+
+Windows e macOS: o código é multiplataforma (Qt, matplotlib, `pathlib`) e o
+mesmo esquema funciona (o python-build-standalone também existe para essas
+plataformas; no macOS é preciso um `.app` e assinatura). Ainda não foi testado
+nessas plataformas — o workflow em `.github/workflows/tests.yml` roda os testes
+nos três sistemas.
+
+## 6. Notas científicas
+
+* **Média de Fisher para dados axiais**: o código de 2010 somava as normais sem
+  reorientá-las. Quando os polos cruzam a primitiva, extremidades opostas do
+  mesmo eixo se cancelam e o vetor resultante fica subestimado (no
+  `tocher.txt`: R = 105 em vez de 136; k e α95 também mudam). Agora os eixos
+  são orientados para o hemisfério de V1 antes da soma. Para dados num só
+  hemisfério os dois métodos coincidem exatamente (testado).
+* **Unidades de densidade**: MUD (múltiplos da distribuição uniforme). Para o
+  cone de 1 % da área, MUD = "% por 1 % de área" tradicional. Kamb em σ
+  (uniforme = σ, normalmente 3).
+* **Máximo de densidade**: contagem por cone e diedros retos produzem platôs;
+  o máximo informado é o eixo principal dos nós do platô (e quantos são), não
+  um nó arbitrário.
+* **Convenção de falhas**: normal para cima apontando para a capa; vetor de
+  deslizamento = movimento da capa; tensão positiva (σ1 = autovalor mais
+  negativo). Dextral: o bloco oposto move-se para a direita (s·t < 0, t = direção
+  pela regra da mão direita). O desvio entre a estria medida e o plano é
+  informado por linha; desvios > 10° são destacados no relatório.
+* **Michael (1984)** supõe |τ| igual em todas as falhas, portanto tem um pequeno
+  viés com dados sintéticos de um único tensor (até ≈3° nos eixos e ≈0,004 em φ no
+  teste). O sistema linear em si é exato (verificado com as trações verdadeiras).
+* **Talude**: deslizamento planar, em cunha (todas as interseções de pares;
+  amostragem aleatória com semente registrada acima de 200 mil pares) e
+  tombamento flexural. Tombamento direto ainda não foi implementado.
+
+## 7. Inversão de paleotensão
+
+Módulo `core/paleostress.py`, com os sete métodos do apêndice de Sasvári &
+Baharev (2014): Angelier (1990), Mostafa (2005), Michael (1984), Fry (1999),
+Shan et al. (2004), Spang (1972) e Turner (1953). Cada inversão é uma camada
+do conjunto de falhas; o método e os parâmetros ficam em Properties, e várias
+camadas permitem comparar métodos.
+
+**Validação contra o SG2PS** (código LGPL, resultados de referência na pasta
+`etalon`): no mesmo conjunto de 38 falhas, Angelier, Mostafa, Michael, Fry e
+Shan reproduzem os eixos principais e o R do SG2PS com diferença < 0,01°;
+Spang também, com a opção de construção P/T "linear weights (as SG2PS)";
+ANG e RUP por falha coincidem (`tests/test_paleostress.py`).
+
+Decisões que diferem do SG2PS ou do texto do artigo:
+
+* **Angelier (1990)**: mesma função objetivo e mesmas restrições, mas em vez
+  de resolver a quártica em ψ, a minimização em ψ é feita por varredura densa
+  + seção áurea, resolvendo os termos fora da diagonal por mínimos quadrados em
+  cada ψ. Dá o mesmo resultado (testado) e é mais simples de verificar.
+* **Fry (1999)**: o tensor isotrópico satisfaz todas as equações; em vez de
+  "pegar o segundo menor autovalor", a direção isotrópica é removida
+  explicitamente, o que continua bem definido quando os dados ajustam um
+  tensor exatamente (dois autovalores nulos). Como no SG2PS, o vetor de cada
+  falha é normalizado (peso igual por falha).
+* **Fry e Shan** não precisam do sentido de movimento para achar os eixos;
+  usam todas as falhas e só usam as de sentido conhecido para fixar o sinal.
+* **Spang/Turner**: por padrão P e T ficam exatamente a α da direção de
+  deslizamento (rotação). O SG2PS pondera s e n linearmente por α/90, o que só
+  é exato a 45°; essa construção existe como opção para reproduzir resultados.
+  O texto do artigo diz que σ3 do Turner é o autovetor do *menor* autovalor do
+  tensor T; o código do SG2PS (e o que faz sentido físico) usa o *maior* — segui
+  o código. Os eixos do Turner são ortogonalizados (no SG2PS não).
+* **RUP** segue a definição implementada no SG2PS (|τ − λs|²/λ, em %), só para
+  Angelier e Mostafa (o artigo diz que não existe para os outros).
+* **λ = √3/2** (Angelier), confirmado no código do SG2PS; ajustável.
+* Com dados sintéticos exatos, Fry, Shan e Mostafa recuperam o tensor
+  exatamente; Michael e Angelier têm um viés pequeno (alguns graus) porque
+  supõem cisalhamento de mesma magnitude em todas as falhas.
+
+### 7.1 Diedros retos: três variantes (`core/dihedra.py`)
+
+O método escolhe-se nas propriedades da camada *Right dihedra*. A rede de
+contagem mostra a % de falhas cujo diedro compressivo (P) contém cada nó;
+σ1 deve estar onde vale 100 % e σ3 onde vale 0 % (o TENSOR/Win-Tensor conta o
+diedro extensional, isto é, 100 − P %).
+
+* **Angelier & Mechler (1977)** — só a rede de contagem (comportamento anterior).
+* **Delvaux & Sperner (2003), "improved right dihedron" (Win-Tensor)** —
+  σ1 = orientação média dos nós a 100 % P, σ3 = média dos nós a 0 % P, depois
+  ortogonalizados (mantém-se fixo o eixo de campo menor — o artigo não diz qual);
+  R = P%(σ2)/100 (empírico, ±0,1, confiável para 0,25 < R < 0,75); rejeição
+  opcional por *Counting Deviation* (CD > média + 1 ou 2 desvios), iterada.
+  Diferenças: grade Fibonacci em vez da grade de 384 pontos; sem os pesos 1–9
+  por falha; os testes de compatibilidade de fraturas de tração/compressão
+  (cone de 16,7°) não foram incluídos.
+* **Lisle (1987, 1988) "right trihedra"** — restrição adicional: σ1 e σ3 não
+  podem estar no mesmo par de quadrantes limitados pelos planos S–N e O–N
+  (q(u) = (u·O)(u·S), O = N×S, com sinais opostos para σ1 e σ3; verificado em
+  10 000 falhas sintéticas). Os campos de σ1/σ3 (nós ≥ limiar % e ≤ 100 −
+  limiar %) são reduzidos iterativamente. É sensível a ruído: nos dados de
+  Angelier (1979), com limiar 100 % o campo de σ3 é eliminado (20 das 38
+  falhas violam a regra mesmo com o tensor ótimo, por desvios ANG de 5–30°);
+  com 90–97 % dá σ1 subvertical e σ3 ≈ 324/7.
+
+## 8. Próximos passos sugeridos
+
+1. Instaladores Windows (`.exe`/MSIX) e macOS (`.app` assinado) no CI.
+2. Tradução pt-BR da interface (Qt Linguist).
+3. Importação xlsx, shapefile e malhas PLY (existentes no OpenStereo 2).
+4. Bootstrap/intervalos de confiança na inversão de tensões; método de
+   Angelier (1990); tombamento direto.
+5. Desfazer/refazer (o modelo de dados imutável facilita).
+6. Adicionar planos/linhas clicando na rede (existia no OpenStereo 2).
