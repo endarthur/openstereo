@@ -28,13 +28,13 @@ from ..project import GRID_DETAIL, Layer, PaleostressStyle, RoseStyle, SlopeStyl
 from .controller import ProjectController
 from .dialogs import ImportDialog, MergeDialog, PasteDialog, RotateDialog, SlopeDialog, default_name
 from .layer_tree import LayerTree
-from .plot_widgets import FabricPanel, PaleostressPanel, ReportPanel, RosePanel, StereonetPanel, View3DPanel
+from .plot_widgets import FabricPanel, FocalPanel, PaleostressPanel, ReportPanel, RosePanel, StereonetPanel, View3DPanel
 from .properties import PropertyPanel, ViewPanel
 from .theme import THEMES, apply_theme
 
 from .desktop import ORIGINAL_ENV as _ORIGINAL_CURSOR_ENV
 
-DATA_FILTER = "Text data (*.txt *.csv *.tsv *.dat *.prn);;All files (*)"
+DATA_FILTER = "Text data (*.txt *.csv *.tsv *.dat *.prn);;Focal mechanisms, GCMT NDK (*.ndk);;All files (*)"
 PROJECT_FILTER = "OpenStereo project (*.osproj)"
 
 
@@ -68,12 +68,14 @@ class MainWindow(QMainWindow):
         self.fabric = FabricPanel(self.ctl)
         self.view3d = View3DPanel(self.ctl)
         self.paleo = PaleostressPanel(self.ctl)
+        self.focal = FocalPanel(self.ctl)
         self.report = ReportPanel(self.ctl)
         self.tabs.addTab(self.stereo, "Stereonet")
         self.tabs.addTab(self.rose, "Rose diagram")
         self.tabs.addTab(self.fabric, "Fabric diagrams")
         self.tabs.addTab(self.view3d, "3D")
         self.tabs.addTab(self.paleo, "Paleostress")
+        self.tabs.addTab(self.focal, "Focal mechanisms")
         self.tabs.addTab(self.report, "Statistics")
         self.setCentralWidget(self.tabs)
 
@@ -114,6 +116,7 @@ class MainWindow(QMainWindow):
         m = mb.addMenu("&File")
         self._act(m, "&Open data…", self.open_data_dialog, QKeySequence.StandardKey.Open)
         self._act(m, "&Paste data…", self.paste_data, "Ctrl+Shift+V")
+        self._act(m, "Import &focal mechanisms (GCMT NDK)…", self.import_ndk)
         m.addSeparator()
         self._act(m, "&New project", self.new_project, QKeySequence.StandardKey.New)
         self._act(m, "Open p&roject…", self.open_project_dialog, "Ctrl+Shift+O")
@@ -168,7 +171,7 @@ class MainWindow(QMainWindow):
 
         m = mb.addMenu("&Help")
         sm = m.addMenu("Sample data")
-        for f in sorted(self._sample_dir().glob("*.txt")):
+        for f in sorted(list(self._sample_dir().glob("*.txt")) + list(self._sample_dir().glob("*.ndk"))):
             sm.addAction(f.name, lambda p=f: self.open_data(p))
         self._act(m, "About OpenStereo", self.about)
 
@@ -196,6 +199,9 @@ class MainWindow(QMainWindow):
         path = Path(path)
         if path.suffix.lower() == ".osproj":
             self.open_project(path)
+            return
+        if path.suffix.lower() == ".ndk":
+            self.import_ndk(str(path))
             return
         try:
             table = read_table(path)
@@ -267,6 +273,8 @@ class MainWindow(QMainWindow):
             self.tabs.setCurrentWidget(self.stereo)
         elif action == "split_cd":
             self.split_by_cd(item)
+        elif action == "swap_plane":
+            self.swap_fault_plane(item)
         elif action == "declination":
             self.correct_declination(item)
         elif action == "add_set":
@@ -397,6 +405,41 @@ class MainWindow(QMainWindow):
                 lyr.style.trend1 = (lyr.style.trend1 + east) % 360.0
                 lyr.style.trend2 = (lyr.style.trend2 + east) % 360.0
         self.ctl.notify_structure()
+
+    def import_ndk(self, path: str | None = None, fault_plane: int | None = None):
+        """GCMT NDK catalogue -> focal-mechanism dataset."""
+        from PySide6.QtWidgets import QInputDialog
+        from ..core.datasets import focal_from_ndk
+        from ..core.focal import parse_ndk
+        if path is None:
+            path, _ = QFileDialog.getOpenFileName(self, "Import focal mechanisms", "",
+                                                  "GCMT NDK (*.ndk *.txt);;All files (*)")
+            if not path:
+                return None
+        if fault_plane is None:
+            opts = ["Nodal plane 1", "Nodal plane 2"]
+            choice, ok = QInputDialog.getItem(
+                self, "Fault plane", "Which nodal plane is the fault (for the fault tools, P/T, "
+                "dihedra, paleostress)? It can be changed later in the dataset's menu.", opts, 0, False)
+            if not ok:
+                return None
+            fault_plane = 1 if choice == opts[0] else 2
+        try:
+            data = focal_from_ndk(parse_ndk(Path(path).read_text(encoding="utf-8", errors="replace")), fault_plane)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Import focal mechanisms", str(exc))
+            return None
+        item = self.ctl.add_item(Path(path).stem, data, {"path": str(path), "format": "GCMT NDK",
+                                                          "fault_plane": fault_plane})
+        self.tabs.setCurrentWidget(self.focal)
+        return item
+
+    def swap_fault_plane(self, item):
+        d = item.data
+        item.data = d.with_fault_plane(2 if d.fault_plane == 1 else 1)
+        item.source = dict(item.source, fault_plane=item.data.fault_plane)
+        self.ctl.notify_structure()
+        self.statusBar().showMessage(f"{item.name}: fault = nodal plane {item.data.fault_plane}", 8000)
 
     def split_by_cd(self, item):
         """Win-Tensor 'data separation': two new datasets with the faults kept and

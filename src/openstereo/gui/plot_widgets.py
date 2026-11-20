@@ -698,3 +698,80 @@ class ReportPanel(QWidget):
             with open(path, "w", encoding="utf-8") as f:
                 f.write("<html><meta charset='utf-8'><body>" + project_report(self.ctl.project, self.items())
                         + "</body></html>")
+
+
+# ====================================================================== focal mechanisms
+class FocalPanel(_PlotPanel):
+    """Beach balls of a focal-mechanism dataset, or its Kaverina classification diagram."""
+
+    def __init__(self, controller, parent=None):
+        super().__init__(controller, parent)
+        from PySide6.QtWidgets import QSpinBox
+        from ..plotting.focal_plot import FocalRenderer
+        self.renderer = FocalRenderer(self.canvas.figure)
+        self.item_combo = QComboBox()
+        self.item_combo.setMinimumWidth(220)
+        self.view_combo = QComboBox()
+        self.view_combo.addItem("Beach balls", "balls")
+        self.view_combo.addItem("Classification (Kaverina diagram)", "kaverina")
+        self.tensor_combo = QComboBox()
+        self.tensor_combo.addItem("Moment tensor", "full")
+        self.tensor_combo.addItem("Double couple", "dc")
+        self.color_combo = QComboBox()
+        self.color_combo.addItem("Colour by class", "class")
+        self.color_combo.addItem("Single colour", "single")
+        self.sort_combo = QComboBox()
+        for k, lab in (("time", "by time"), ("mw", "by magnitude"), ("depth", "by depth")):
+            self.sort_combo.addItem(lab, k)
+        self.cols = QSpinBox()
+        self.cols.setRange(2, 20)
+        self.cols.setValue(8)
+        self.cols.setPrefix("columns ")
+        self.page = QSpinBox()
+        self.page.setRange(1, 1)
+        self.page.setPrefix("page ")
+        for w in (self.item_combo, self.view_combo, self.tensor_combo, self.color_combo, self.sort_combo):
+            w.currentIndexChanged.connect(lambda _i: self._draw())
+        for w in (self.cols, self.page):
+            w.valueChanged.connect(lambda _v: self._draw())
+        for w in (QLabel(" Dataset: "), self.item_combo, self.view_combo, self.tensor_combo, self.color_combo,
+                  self.sort_combo, self.cols, self.page):
+            self.toolbar.addWidget(w)
+        self.toolbar.addSeparator()
+        self.toolbar.addAction("Export…", lambda: export_figure(self, self.canvas.figure))
+        self.ctl.current_changed.connect(self._on_changed)
+        self._items: list = []
+
+    def _refresh(self):
+        from ..plotting.focal_plot import focal_targets
+        items = focal_targets(self.ctl.project)
+        cur = self._items[self.item_combo.currentIndex()] if 0 <= self.item_combo.currentIndex() < len(self._items) else None
+        if self.ctl.current_item in items:
+            cur = self.ctl.current_item
+        self.item_combo.blockSignals(True)
+        self.item_combo.clear()
+        for it in items:
+            self.item_combo.addItem(it.name)
+        self._items = items
+        if items:
+            self.item_combo.setCurrentIndex(next((i for i, it in enumerate(items) if it is cur), 0))
+        self.item_combo.blockSignals(False)
+
+    def redraw(self):
+        self._dirty = False
+        self._refresh()
+        self._draw()
+
+    def _draw(self):
+        i = self.item_combo.currentIndex()
+        item = self._items[i] if 0 <= i < len(self._items) else None
+        per_page = self.cols.value() * max(1, int(round(self.cols.value() * 0.6)))
+        pages = self.renderer.draw(self.ctl.project, item, view=self.view_combo.currentData(),
+                                   color_by=self.color_combo.currentData(), color="#444444",
+                                   tensor=self.tensor_combo.currentData(), columns=self.cols.value(),
+                                   page=self.page.value() - 1, per_page=per_page,
+                                   sort=self.sort_combo.currentData())
+        self.page.blockSignals(True)
+        self.page.setRange(1, max(1, pages))
+        self.page.blockSignals(False)
+        self.canvas.draw_idle()

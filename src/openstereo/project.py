@@ -579,6 +579,10 @@ class Project:
     def add(self, name: str, data, source: dict | None = None) -> DatasetItem:
         color = PALETTE[len(self.items) % len(PALETTE)]
         item = DatasetItem(name, data, default_layers(data.kind, len(data), color), source=source or {})
+        if getattr(data, "is_focal", False):
+            # earthquake catalogues: start with the P/T axes only (fault planes of many events clutter)
+            for lyr in item.layers:
+                lyr.visible = lyr.kind in ("pt_axes", "rose")
         self.items.append(item)
         return item
 
@@ -653,6 +657,10 @@ def _data_to_dict(data) -> dict:
     if k == "small_circles":
         return {"kind": k, "trend": data.trend.tolist(), "plunge": data.plunge.tolist(),
                 "alpha": data.alpha.tolist()}
+    if k == "faults" and getattr(data, "is_focal", False):
+        return {"kind": "focal", "nodal1": data.nodal[:, 0].tolist(), "nodal2": data.nodal[:, 1].tolist(),
+                "fault_plane": data.fault_plane,
+                "tensors": None if data.tensors is None else data.tensors.tolist(), "meta": data.meta}
     if k == "faults":
         return {"kind": k, "dipdir": data.dipdir.tolist(), "dip": data.dip.tolist(),
                 "trend": data.trend.tolist(), "plunge": data.plunge.tolist(), "sense": list(data.sense)}
@@ -671,4 +679,8 @@ def _data_from_dict(d: dict):
         return SmallCircleSet(d["trend"], d["plunge"], d["alpha"])
     if k == "faults":
         return FaultSet(d["dipdir"], d["dip"], d["trend"], d["plunge"], d["sense"])
+    if k == "focal":
+        from .core.datasets import FocalMechanismSet
+        return FocalMechanismSet.from_planes(d["nodal1"], d["nodal2"], d["fault_plane"], d.get("tensors"),
+                                             d.get("meta"))
     raise ValueError(f"unknown dataset kind {k!r}")

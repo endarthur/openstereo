@@ -1,0 +1,232 @@
+"""Earthquake focal mechanisms.
+
+Conventions
+-----------
+* Nodal planes: strike / dip / rake of Aki & Richards (1980): strike with the
+  plane dipping to its right, rake measured in the plane from the strike
+  direction, positive for a reverse component. The rake gives the slip of the
+  hanging wall relative to the footwall.
+* Vectors: x = East, y = North, z = Up (as the rest of OpenStereo).
+* Moment tensors in GCMT files are in (r, t, p) = (Up, South, East);
+  :func:`mt_use_to_enu` converts them.
+* First motion u.M.u > 0 (compression, T quadrant) is shaded in a beach ball.
+
+References
+----------
+Aki & Richards (1980) Quantitative Seismology. Dziewonski et al. (1981) and
+Ekström et al. (2012) for the GCMT catalogue; NDK format description by
+G. Ekström (globalcmt.org). Kanamori (1977) Mw. Frohlich & Apperson (1992),
+Kaverina et al. (1996) diagram; classification of Álvarez-Gómez (2019,
+SoftwareX 9, 299-307, FMC). Kagan (1991) rotation angle. Frohlich & Davis
+(1999) CLVD ratio.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from .orientation import normalize, to_lower_hemisphere, vector_to_line
+
+__all__ = ["NdkEvent", "parse_ndk", "sdr_vectors", "auxiliary_plane", "fault_columns", "mt_use_to_enu",
+           "dc_tensor", "pbt_axes", "kaverina_xy", "fmc_class", "FMC_CLASSES", "kagan_angle", "fclvd"]
+
+FMC_CLASSES = {"N": "normal", "SS": "strike-slip", "R": "reverse", "N-SS": "normal - strike-slip",
+               "SS-N": "strike-slip - normal", "SS-R": "strike-slip - reverse", "R-SS": "reverse - strike-slip"}
+
+
+@dataclass(frozen=True)
+class NdkEvent:
+    name: str
+    time: str  # reference (hypocentre) date and time, as in the file
+    lat: float  # centroid
+    lon: float
+    depth: float  # centroid depth, km
+    region: str
+    exponent: int
+    mrr: float  # moment tensor in units of 10**exponent dyne-cm
+    mtt: float
+    mpp: float
+    mrt: float
+    mrp: float
+    mtp: float
+    scalar_moment: float  # units of 10**exponent dyne-cm
+    plane1: tuple  # strike, dip, rake
+    plane2: tuple
+    t_axis: tuple  # eigenvalue, plunge, azimuth
+    n_axis: tuple
+    p_axis: tuple
+
+    @property
+    def m0(self) -> float:
+        """Scalar moment in dyne-cm."""
+        return self.scalar_moment * 10.0 ** self.exponent
+
+    @property
+    def mw(self) -> float:
+        """Moment magnitude, Mw = 2/3 log10(M0 [dyne-cm]) - 10.7 (Kanamori 1977; GCMT)."""
+        return 2.0 / 3.0 * np.log10(self.m0) - 10.7
+
+
+def parse_ndk(text: str) -> list[NdkEvent]:
+    """Parse a GCMT 'NDK' file (5 lines per event, fixed format)."""
+    lines = [ln.rstrip("\n") for ln in text.splitlines()]
+    while lines and not lines[-1].strip():
+        lines.pop()
+    if len(lines) % 5:
+        raise ValueError(f"an NDK file has 5 lines per event; this one has {len(lines)} lines")
+    out = []
+    for k in range(0, len(lines), 5):
+        l1, l2, l3, l4, l5 = lines[k:k + 5]
+        try:
+            date, time = l1[5:15].strip(), l1[16:26].strip()
+            region = l1[56:80].strip()
+            name = l2[0:16].strip()
+            c = l3[9:].split()
+            # time shift, err, lat, err, lon, err, depth, err, type, timestamp
+            lat, lon, depth = float(c[2]), float(c[4]), float(c[6])
+            v4 = l4.split()
+            exponent = int(v4[0])
+            mrr, mtt, mpp, mrt, mrp, mtp = (float(v4[i]) for i in (1, 3, 5, 7, 9, 11))
+            v5 = l5[3:].split()
+            ev = [float(x) for x in v5]
+            t_axis, n_axis, p_axis = tuple(ev[0:3]), tuple(ev[3:6]), tuple(ev[6:9])
+            scalar = ev[9]
+            plane1, plane2 = tuple(ev[10:13]), tuple(ev[13:16])
+        except (IndexError, ValueError) as exc:
+            raise ValueError(f"NDK event starting at line {k + 1} cannot be read: {exc}") from exc
+        out.append(NdkEvent(name, f"{date} {time}", lat, lon, depth, region, exponent,
+                            mrr, mtt, mpp, mrt, mrp, mtp, scalar, plane1, plane2, t_axis, n_axis, p_axis))
+    if not out:
+        raise ValueError("no events in the NDK file")
+    return out
+
+
+def sdr_vectors(strike, dip, rake) -> tuple[np.ndarray, np.ndarray]:
+    """Upward unit normal (into the hanging wall) and hanging-wall slip vector
+    of nodal planes (Aki & Richards 1980, eqs. 4.88, in East-North-Up)."""
+    f, d, r = (np.radians(np.asarray(a, float)) for a in (strike, dip, rake))
+    n = np.stack((np.sin(d) * np.cos(f), -np.sin(d) * np.sin(f), np.cos(d)), axis=-1)
+    s = np.stack((np.cos(r) * np.sin(f) - np.cos(d) * np.sin(r) * np.cos(f),
+                  np.cos(r) * np.cos(f) + np.cos(d) * np.sin(r) * np.sin(f),
+                  np.sin(r) * np.sin(d)), axis=-1)
+    return n, s
+
+
+def _vectors_to_sdr(n: np.ndarray, s: np.ndarray):
+    up = np.where(n[..., 2] < 0, -1.0, 1.0)[..., None]
+    n, s = n * up, s * up  # plane normal upwards (slip of the block above)
+    dip = np.degrees(np.arccos(np.clip(n[..., 2], -1.0, 1.0)))
+    strike = np.degrees(np.arctan2(-n[..., 1], n[..., 0])) % 360.0
+    f = np.radians(strike)
+    sin_d = np.sin(np.radians(dip))
+    cos_r = s[..., 0] * np.sin(f) + s[..., 1] * np.cos(f)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        sin_r = np.where(sin_d > 1e-12, s[..., 2] / sin_d, 0.0)
+    rake = np.degrees(np.arctan2(sin_r, cos_r))
+    return strike, dip, rake
+
+
+def auxiliary_plane(strike, dip, rake):
+    """The other nodal plane: normal and slip vector exchanged."""
+    n, s = sdr_vectors(strike, dip, rake)
+    return _vectors_to_sdr(s, n)
+
+
+def fault_columns(strike, dip, rake):
+    """(dipdir, dip, slip trend, slip plunge, sense codes) for a FaultSet."""
+    from .orientation import line_to_vector
+    n, s = sdr_vectors(strike, dip, rake)
+    dipdir = (np.asarray(strike, float) + 90.0) % 360.0
+    t, p = vector_to_line(s)
+    strike_vec = line_to_vector(np.asarray(strike, float), 0.0)
+    sense = []
+    for i in range(len(dipdir)):
+        if s[i, 2] < -1e-9:
+            sense.append("N")
+        elif s[i, 2] > 1e-9:
+            sense.append("I")
+        else:  # pure strike-slip: rake 0 = sinistral, 180 = dextral (Aki & Richards)
+            sense.append("D" if np.dot(s[i], strike_vec[i]) < 0 else "S")
+    return dipdir, np.asarray(dip, float), np.asarray(t, float), np.asarray(p, float), tuple(sense)
+
+
+def mt_use_to_enu(mrr, mtt, mpp, mrt, mrp, mtp) -> np.ndarray:
+    """(r, t, p) = (Up, South, East) components -> 3x3 tensor in (E, N, Up)."""
+    return np.array([[mpp, -mtp, mrp],
+                     [-mtp, mtt, -mrt],
+                     [mrp, -mrt, mrr]], dtype=float)
+
+
+def dc_tensor(strike, dip, rake) -> np.ndarray:
+    """Unit double-couple moment tensor(s) n s' + s n' (E, N, Up)."""
+    n, s = sdr_vectors(strike, dip, rake)
+    return np.einsum("...i,...j->...ij", n, s) + np.einsum("...i,...j->...ij", s, n)
+
+
+def pbt_axes(M: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """P, B, T axes (lower hemisphere) and eigenvalues (ascending) of moment tensor(s)."""
+    vals, vecs = np.linalg.eigh(M)
+    P, B, T = (to_lower_hemisphere(vecs[..., :, i]) for i in range(3))
+    return P, B, T, vals
+
+
+def kaverina_xy(plunge_t, plunge_b, plunge_p):
+    """Position in the Kaverina et al. (1996) diagram (as in FMC, Álvarez-Gómez
+    2019): T (reverse) to the right, P (normal) to the left, B (strike-slip) at the top."""
+    zt, zb, zp = (np.sin(np.radians(np.asarray(a, float))) for a in (plunge_t, plunge_b, plunge_p))
+    arg = np.clip((zt + zb + zp) / np.sqrt(3.0), -1.0, 1.0)
+    L = 2.0 * np.sin(0.5 * np.arccos(arg))
+    N = np.sqrt(2.0 * ((zb - zp) ** 2 + (zb - zt) ** 2 + (zt - zp) ** 2))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ratio = np.where(N > 1e-12, L / N, 0.0)
+    return np.sqrt(3.0) * ratio * (zt - zp), ratio * (2.0 * zb - zp - zt)
+
+
+def fmc_class(plunge_t: float, plunge_b: float, plunge_p: float) -> str:
+    """Rupture class of Álvarez-Gómez (2019, FMC) from the axis plunges (deg)."""
+    pl = (plunge_p, plunge_b, plunge_t)
+    axis = int(np.argmax(pl))
+    P, B, T = pl
+    if max(pl) >= 67.5:
+        return ("N", "SS", "R")[axis]
+    if axis == 0:
+        return "N-SS" if B > T else "N"
+    if axis == 1:
+        return "SS-N" if P > T else "SS-R"
+    return "R-SS" if B > P else "R"
+
+
+def kagan_angle(axes1: np.ndarray, axes2: np.ndarray) -> float:
+    """Minimum rotation angle (deg) between two double couples given by
+    their (P, B, T) axes as rows (Kagan 1991)."""
+    A = np.asarray(axes1, float)
+    B = np.asarray(axes2, float)
+    # make each frame right-handed (axes are only defined up to sign)
+    if np.linalg.det(A) < 0:
+        A = A * np.array([1.0, 1.0, -1.0])[:, None]
+    if np.linalg.det(B) < 0:
+        B = B * np.array([1.0, 1.0, -1.0])[:, None]
+    best = 180.0
+    for S in (np.diag([1.0, 1.0, 1.0]), np.diag([1.0, -1.0, -1.0]), np.diag([-1.0, 1.0, -1.0]),
+              np.diag([-1.0, -1.0, 1.0])):
+        c = (np.trace(B.T @ S @ A) - 1.0) / 2.0
+        best = min(best, float(np.degrees(np.arccos(np.clip(c, -1.0, 1.0)))))
+    return best
+
+
+def fclvd(eigenvalues: np.ndarray) -> float:
+    """CLVD ratio -lambda_B / max(|lambda_T|, |lambda_P|) of the deviatoric
+    eigenvalues (Frohlich & Davis 1999); 0 for a pure double couple, +-0.5 pure CLVD."""
+    v = np.sort(np.asarray(eigenvalues, float))
+    v = v - v.mean()
+    return float(-v[1] / max(abs(v[0]), abs(v[2])))
+
+
+def mechanism_axes(strike, dip, rake) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """P, B, T of the double couple of a nodal plane: T = (n + s)/sqrt 2, P = (n - s)/sqrt 2."""
+    n, s = sdr_vectors(strike, dip, rake)
+    T = normalize(n + s)
+    P = normalize(n - s)
+    B = normalize(np.cross(T, P))
+    return to_lower_hemisphere(P), to_lower_hemisphere(B), to_lower_hemisphere(T)

@@ -19,6 +19,7 @@ src/openstereo/core/datasets.py
 src/openstereo/core/density.py
 src/openstereo/core/dihedra.py
 src/openstereo/core/faults.py
+src/openstereo/core/focal.py
 src/openstereo/core/geometry.py
 src/openstereo/core/io.py
 src/openstereo/core/orientation.py
@@ -41,6 +42,7 @@ src/openstereo/gui/properties.py
 src/openstereo/gui/theme.py
 src/openstereo/plotting/__init__.py
 src/openstereo/plotting/fabric.py
+src/openstereo/plotting/focal_plot.py
 src/openstereo/plotting/paleostress_plot.py
 src/openstereo/plotting/rose.py
 src/openstereo/plotting/stereonet.py
@@ -49,6 +51,7 @@ src/openstereo/plotting/view3d.py
 src/openstereo/resources/check_light.svg
 src/openstereo/resources/openstereo.svg
 src/openstereo/resources/sample_data/angelier_1979.txt
+src/openstereo/resources/sample_data/gcmt_2026_05.ndk
 src/openstereo/resources/sample_data/lineaments.txt
 src/openstereo/resources/sample_data/lineaments_length.txt
 src/openstereo/resources/sample_data/normal_faults.txt
@@ -61,6 +64,7 @@ src/openstereo/resources/sample_data/tocher.txt
 tests/test_core.py
 tests/test_desktop.py
 tests/test_dihedra.py
+tests/test_focal.py
 tests/test_gui.py
 tests/test_paleostress.py
 tests/test_sets.py

@@ -184,6 +184,10 @@ class LayerTree(QTreeWidget):
                     m.addAction("Add set window", lambda: self.request_action.emit("add_set"))
                     if any(lyr.kind == "set_window" for lyr in item.layers):
                         m.addAction("Datasets from sets", lambda: self.request_action.emit("sets_to_datasets"))
+                if getattr(item.data, "is_focal", False):
+                    other = 2 if item.data.fault_plane == 1 else 1
+                    m.addAction(f"Use nodal plane {other} as the fault plane",
+                                lambda: self.request_action.emit("swap_plane"))
                 if item.kind == "faults":
                     m.addAction("Add paleostress inversion (another method)",
                                 lambda: self.request_action.emit("add_paleostress"))

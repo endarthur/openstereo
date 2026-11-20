@@ -308,6 +308,23 @@ diedro extensional, isto é, 100 − P %).
   magnético + declinação leste); convenção escolhida explicitamente — a
   dissertação usa oeste positiva. Travessia e janelas de conjunto acompanham.
 
+### 7.7 Mecanismos focais
+
+* `core/focal.py`: leitura de NDK (GCMT, 5 linhas por evento), planos nodais
+  (Aki & Richards 1980; vetores em E, N, Up), plano auxiliar, tensor de momento
+  (r, t, p) → (E, N, Up), eixos P/B/T, Mw (Kanamori 1977), classificação de
+  Álvarez-Gómez (2019, FMC) e diagrama de Kaverina et al. (1996), ângulo de
+  Kagan (1991), razão CLVD (Frohlich & Davis 1999).
+* `FocalMechanismSet` é um `FaultSet` (plano de falha = plano nodal 1 ou 2,
+  trocável no menu do dataset) que guarda os dois planos, os tensores e os
+  dados do evento — todas as ferramentas de falhas valem.
+* Validação com o catálogo de exemplo (GCMT, maio de 2026, 200 eventos):
+  plano auxiliar e eixos P/T calculados a menos de 2° dos do GCMT (planos
+  arredondados a graus); autovetores dos tensores a menos de 1°.
+* Aba "Focal mechanisms": beach balls (tensor completo ou duplo-casal; quadrantes
+  de compressão/T pintados), por classe ou cor única, ordenação e páginas;
+  diagrama de Kaverina com campos das classes.
+
 ## 8. Próximos passos sugeridos
 
 1. Instaladores Windows (`.exe`/MSIX) e macOS (`.app` assinado) no CI.

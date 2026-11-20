@@ -530,3 +530,30 @@ def test_declination_action(window, monkeypatch):
     new = ctl.project.items[-1]
     assert new.name == "decl [true north]" and np.allclose(new.data.dipdir, item.data.dipdir)
     assert {k: v.sum() for k, v in new.set_membership().items()} == {k: v.sum() for k, v in item.set_membership().items()}
+
+
+def test_focal_mechanisms_workflow(window, tmp_path):
+    w, app = window
+    ctl = w.ctl
+    item = w.import_ndk(str(DATA / "gcmt_2026_05.ndk"), fault_plane=1)
+    _process(app)
+    assert item is not None and len(item.data) == 200 and w.tabs.currentWidget() is w.focal
+    assert w.focal.renderer.errors == [] and w.focal.page.maximum() >= 4
+    w.focal.view_combo.setCurrentIndex(1)  # Kaverina
+    _process(app)
+    w.focal.tensor_combo.setCurrentIndex(1)
+    w.focal.view_combo.setCurrentIndex(0)
+    _process(app)
+    w.tabs.setCurrentWidget(w.stereo)
+    _process(app)
+    assert not [e for e in w.stereo.renderer.errors if "gcmt" in e]
+    dip1 = item.data.dip.copy()
+    w.swap_fault_plane(item)
+    assert item.data.fault_plane == 2 and not np.allclose(item.data.dip, dip1)
+    from openstereo.report import item_report
+    assert "Rupture classes" in item_report(item)
+    path = tmp_path / "f.osproj"
+    ctl.project.save(path)
+    from openstereo.project import Project
+    it2 = [i for i in Project.load(path).items if i.name == item.name][0]
+    assert getattr(it2.data, "is_focal", False) and it2.data.fault_plane == 2 and it2.data.meta["name"][0] == "C202605010049A"
