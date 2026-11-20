@@ -23,19 +23,20 @@ e está tudo bem assim).
 
 * A versão fica em dois lugares, sempre iguais: `src/openstereo/__init__.py`
   e `pyproject.toml` (formato 3.0.0aNN).
-* O código no repositório já está na versão do **próximo** pacote. Fluxo de
-  entrega:
-  1. rodar a suíte inteira de testes;
-  2. gerar os dois pacotes (`packaging/linux/build_bundle.sh` e
-     `packaging/windows/build_bundle.sh`), que usam a versão atual;
-  3. commit e tag `v3.0.0aNN` (a tag é obrigatória: o zip do código sai dela);
-  4. guardar os arquivos da versão (interrompe se faltar a tag; não sobrescreve nada):
-     ```bash
-     V=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/openstereo/__init__.py); Z=../historico-zips/openstereo-$V-src.zip; git rev-parse -q --verify "refs/tags/v$V" >/dev/null || { echo "falta a tag v$V"; false; } && { [ -s "$Z" ] || git archive --format=zip --prefix=openstereo/ -o "$Z" "v$V"; } && mv -n dist/OpenStereo-$V-linux-x86_64.tar.xz dist/OpenStereo-$V-windows-x86_64.zip ../releases/
-     ```
-     (código da tag em `../historico-zips/openstereo-<versão>-src.zip`, pacotes em `../releases/`);
-  5. subir a versão para aNN+1 nos dois arquivos e fazer commit.
-  Não incrementar de novo antes do próximo pacote.
+* O código no repositório já está na versão do **próximo** pacote. A entrega é
+  um comando só, que o usuário roda na máquina dele:
+  ```bash
+  bash packaging/release.sh 3.0.0aNN "mensagem do commit" [--windows]
+  ```
+  Ele: (1) acerta a versão nos dois arquivos se preciso; (2) roda a suíte
+  inteira; (3) faz o commit das mudanças com a mensagem; (4) gera o pacote
+  Linux (e o Windows com `--windows`); (5) cria a tag `v3.0.0aNN`; (6) guarda
+  o zip do código da tag em `../historico-zips/` e move os pacotes para
+  `../releases/`; (7) sobe a versão para aNN+1 e faz commit. Para no primeiro
+  erro e não sobrescreve nada (recusa tag, zip ou pacote já existentes).
+  Quando o Claude gera o pacote no ambiente dele, os passos são os mesmos,
+  mas commit/tag/zip ficam com o usuário (passar os comandos).
+  Não incrementar a versão de novo antes do próximo pacote.
 * Commits pequenos e descritivos. Ainda não há remoto; quando houver, push
   só quando o usuário pedir.
 
@@ -46,6 +47,7 @@ python -m pytest                        # testes (a GUI roda offscreen sozinha)
 python -m pytest tests/test_gui.py      # só a interface
 bash packaging/linux/build_bundle.sh    # gera dist/OpenStereo-<versão>-linux-x86_64.tar.xz
 bash packaging/windows/build_bundle.sh  # gera dist/OpenStereo-<versão>-windows-x86_64.zip
+bash packaging/release.sh <versão> "<mensagem>" [--windows]   # entrega completa (ver Versões)
 ```
 
 ## Pacote Windows
