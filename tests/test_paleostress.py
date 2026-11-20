@@ -32,6 +32,7 @@ PARAMS = {
     "michael": {}, "fry": {}, "shan": {},
     "spang": dict(alpha_deg=30.0, pt_weighting="sg2ps"),
     "turner": dict(alpha_deg=30.0, pt_weighting="sg2ps"),
+    "vavrycuk": dict(friction=0.6, optimize_friction=False, seed=1, max_iter=100),  # no SG2PS reference
 }
 
 
@@ -200,3 +201,42 @@ def test_bootstrap_reproducible_and_shrinks_with_n():
     assert len(b1.axes) == 200 and b1.failed == 0
     lo, hi = b1.phi_interval(95.0)
     assert lo <= 0.4 <= hi
+
+
+def _focal_synthetic(seed, n=80, phi=0.3):
+    """Faults ~30 deg from sigma1 (optimal for mu = 0.6), nodal planes swapped at random."""
+    rng = np.random.default_rng(seed)
+    Q, _ = np.linalg.qr(rng.normal(size=(3, 3)))
+    S = (Q * np.array([-1.0, -phi, 0.0])) @ Q.T
+    nn = []
+    for _ in range(n):
+        th, az = np.radians(60 + rng.normal(0, 8)), rng.uniform(0, 2 * np.pi)
+        v = Q[:, 0] * np.cos(th) + Q[:, 1] * np.sin(th) * np.cos(az) + Q[:, 2] * np.sin(th) * np.sin(az)
+        nn.append(v if v[2] > 0 else -v)
+    nn = normalize(np.array(nn))
+    ss = shear_direction(S, nn)
+    swap = rng.random(n) < 0.5
+    n1 = np.where(swap[:, None], ss, nn)
+    s1 = np.where(swap[:, None], nn, ss)
+    f = n1[:, 2] < 0
+    n1[f] *= -1
+    s1[f] *= -1
+    return n1, s1, swap, S, Q
+
+
+def test_vavrycuk_identifies_fault_planes():
+    from openstereo.core.paleostress import fault_instability
+    n1, s1, swap, S, Q = _focal_synthetic(3)
+    r = invert(n1, s1, np.ones(len(n1), bool), "vavrycuk", friction=0.6, optimize_friction=False,
+               seed=1, max_iter=100)
+    sec = np.zeros(len(n1), bool)
+    sec[r.info["second_plane"]] = True
+    assert r.info["converged"] and r.info["iterations"] <= 5
+    assert np.mean(sec == swap) > 0.9  # 92.5 % are identifiable even with the true tensor
+    assert angle_between_axes(r.axes[0], Q[:, 0]) < 5.0
+    # instability: 1 for an optimally oriented fault, below 1 otherwise
+    mu = 0.6
+    a = np.radians(45 - np.degrees(np.arctan(mu)) / 2)  # fault-sigma1 angle
+    n_opt = np.array([np.sin(a), 0.0, np.cos(a)])  # sigma1 = x, sigma3 = z in this frame
+    T = np.diag([-1.0, -0.5, 0.0])
+    assert abs(fault_instability(T, n_opt[None], mu)[0] - 1.0) < 1e-9

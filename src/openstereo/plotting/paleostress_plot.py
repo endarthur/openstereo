@@ -55,7 +55,8 @@ class PaleostressRenderer:
         title = f"{item.name} — {METHODS[st.method]} (n = {res.n_faults})"
         fig.suptitle(title, fontsize=fs + 2)
         ax = fig.add_axes([0.06, 0.40, 0.56, 0.48])
-        self._mohr(ax, res, n_all[res.used], fs)
+        # Vavryčuk (2014) may use the other nodal plane of some events
+        self._mohr(ax, res, res.info["normals"] if "normals" in res.info else n_all[res.used], fs)
         ah = fig.add_axes([0.70, 0.62, 0.27, 0.24])
         ar = fig.add_axes([0.70, 0.27, 0.27, 0.24])
         self._hist(ah, res.ang, np.arange(0, 181, 10), "ANG: slip vs. resolved shear (°)", fs, "#4c72b0")
@@ -77,6 +78,10 @@ class PaleostressRenderer:
             lines.append(f"ANG mean {np.nanmean(res.ang):.1f}°, max {np.nanmax(res.ang):.1f}°")
         if np.isfinite(res.rup).any():
             lines.append(f"RUP mean {np.nanmean(res.rup):.1f} %, max {np.nanmax(res.rup):.1f} %")
+        if st.method == "vavrycuk":
+            lines.append(f"μ = {res.info['friction']:.2f}{' (searched)' if res.info['friction_optimized'] else ''}, "
+                         f"mean instability {res.info['mean_instability']:.2f}")
+            lines.append(f"other nodal plane chosen for {len(res.info['second_plane'])} of {res.n_faults}")
         if "iterations" in res.info:
             lines.append(f"Iterations: {res.info['iterations']}"
                          + ("" if res.info["converged"] else " (not converged)"))

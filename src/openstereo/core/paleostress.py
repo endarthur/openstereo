@@ -70,6 +70,7 @@ METHODS = {
     "shan": "Shan et al. (2004)",
     "spang": "Spang (1972) NDA",
     "turner": "Turner (1953) PTN",
+    "vavrycuk": "Vavryčuk (2014) joint, focal mechanisms",
 }
 
 LAMBDA_ANGELIER = np.sqrt(3.0) / 2.0
@@ -269,10 +270,53 @@ def _pt(n, s, alpha_deg, weighting):
     return p, t
 
 
+def fault_instability(T: np.ndarray, n: np.ndarray, friction: float) -> np.ndarray:
+    """Fault instability I of Vavryčuk (2014, eqs. 14-18): 0 most stable, 1 for
+    optimally oriented faults. Stress scaled to sigma1 = 1, sigma2 = 1 - 2R,
+    sigma3 = -1 (compression positive), R = (s1 - s2)/(s1 - s3)."""
+    vals, vecs = np.linalg.eigh(T)  # tension positive: sigma1 first
+    if vals[2] - vals[0] <= 0:
+        raise ValueError("isotropic stress: fault instability undefined")
+    R = (vals[0] - vals[1]) / (vals[0] - vals[2])
+    m = n @ vecs  # components along sigma1, sigma2, sigma3
+    sig = m[:, 0] ** 2 + (1 - 2 * R) * m[:, 1] ** 2 - m[:, 2] ** 2
+    tau = np.sqrt(np.clip(m[:, 0] ** 2 + (1 - 2 * R) ** 2 * m[:, 1] ** 2 + m[:, 2] ** 2 - sig ** 2, 0.0, None))
+    mu = friction
+    return (tau - mu * (sig - 1.0)) / (mu + np.sqrt(1.0 + mu * mu))
+
+
+def _vavrycuk(n1, s1, friction, max_iter, rng):
+    """Iterative joint inversion: Michael (1984) with, in each iteration, the
+    more unstable nodal plane of every mechanism as the fault (Vavryčuk 2014).
+    Returns (T, use_second, instability, iterations, converged)."""
+    n2, s2 = s1.copy(), n1.copy()
+    flip = n2[:, 2] < 0  # keep normals upward (the pair n, s and -n, -s is the same double couple)
+    n2[flip] *= -1
+    s2[flip] *= -1
+    second = rng.random(len(n1)) < 0.5  # first iteration: planes picked at random (sec. 7)
+    for it in range(1, max_iter + 1):
+        n = np.where(second[:, None], n2, n1)
+        s = np.where(second[:, None], s2, s1)
+        T = _michael(n, s)
+        i1 = fault_instability(T, n1, friction)
+        i2 = fault_instability(T, n2, friction)
+        new = i2 > i1
+        if np.array_equal(new, second):
+            inst = np.where(second, i2, i1)
+            return T, second, inst, it, True, n, s
+        second = new
+    n = np.where(second[:, None], n2, n1)
+    s = np.where(second[:, None], s2, s1)
+    T = _michael(n, s)
+    inst = np.where(second, fault_instability(T, n2, friction), fault_instability(T, n1, friction))
+    return T, second, inst, max_iter, False, n, s
+
+
 def invert(n_all: np.ndarray, s_all: np.ndarray, known: np.ndarray, method: str, *,
            alpha_deg: float | None = None, lam: float | None = None,
            max_iter: int | None = None, tol: float | None = None,
-           pt_weighting: str | None = None) -> StressResult:
+           pt_weighting: str | None = None, friction: float | None = None,
+           optimize_friction: bool | None = None, seed: int | None = None) -> StressResult:
     """Run ``method`` on faults with normals ``n_all`` and slip ``s_all``.
 
     ``known`` marks faults with known sense. Parameters: ``alpha_deg`` for
@@ -294,6 +338,29 @@ def invert(n_all: np.ndarray, s_all: np.ndarray, known: np.ndarray, method: str,
         T = _fix_sign(T, nk, sk)
         info["eigenvalue"] = ev
         return _result(method, T, None, n_all, s_all, used, info)
+    if method == "vavrycuk":
+        if len(idx_known) < 5:
+            raise ValueError("Vavryčuk (2014) needs at least 5 mechanisms")
+        if friction is None or optimize_friction is None or seed is None or max_iter is None:
+            raise ValueError("Vavryčuk (2014) needs friction, optimize_friction, seed and max_iter")
+        frictions = np.round(np.arange(0.2, 1.2001, 0.05), 2) if optimize_friction else [float(friction)]
+        best = None
+        for mu in frictions:
+            out = _vavrycuk(nk, sk, float(mu), max_iter, np.random.default_rng(seed))
+            # rank converged runs first: a run whose plane choice keeps oscillating
+            # can show a spuriously high mean instability (found in synthetic tests)
+            score = (bool(out[4]), float(out[2].mean()))
+            if best is None or score > best[0]:
+                best = (score, float(mu), out)
+        (_, score), mu, (T, second, inst, it, conv, n_sel, s_sel) = best
+        n_use = n_all.copy()
+        s_use = s_all.copy()
+        n_use[idx_known] = n_sel
+        s_use[idx_known] = s_sel
+        info.update(friction=mu, friction_optimized=bool(optimize_friction), mean_instability=score,
+                    iterations=it, converged=conv, seed=seed,
+                    second_plane=idx_known[second], instability=inst, normals=n_sel, slips=s_sel)
+        return _result(method, T, None, n_use, s_use, idx_known, info)
     if method == "michael":
         if len(idx_known) < 5:
             raise ValueError("Michael (1984) needs at least 5 faults with known sense of slip")

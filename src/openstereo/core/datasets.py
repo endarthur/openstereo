@@ -327,7 +327,7 @@ class FocalMechanismSet(FaultSet):
     meta: dict of per-event lists (name, time, lat, lon, depth, mw, region).
     """
     nodal: np.ndarray | None = field(default=None)
-    fault_plane: int = 1
+    fault_plane: int | tuple = 1  # 1, 2, or one value per event
     tensors: np.ndarray | None = field(default=None)
     meta: dict | None = field(default=None)
     is_focal = True
@@ -341,9 +341,17 @@ class FocalMechanismSet(FaultSet):
         sdr2 = np.atleast_2d(np.asarray(sdr2, float))
         if sdr1.shape != sdr2.shape or sdr1.shape[1] != 3:
             raise ValueError("nodal planes must be (n, 3) arrays of strike, dip, rake")
-        if fault_plane not in (1, 2):
-            raise ValueError("fault_plane must be 1 or 2")
-        use = sdr1 if fault_plane == 1 else sdr2
+        fp = np.asarray(fault_plane)
+        if fp.ndim == 0:
+            if int(fp) not in (1, 2):
+                raise ValueError("fault_plane must be 1 or 2 (or one value per event)")
+            fault_plane = int(fp)
+            use = sdr1 if fault_plane == 1 else sdr2
+        else:
+            if fp.shape != (len(sdr1),) or not np.isin(fp, (1, 2)).all():
+                raise ValueError("per-event fault planes must be 1 or 2, one per event")
+            fault_plane = tuple(int(x) for x in fp)
+            use = np.where((fp == 2)[:, None], sdr2, sdr1)
         dd, d, t, p, sense = fault_columns(use[:, 0], use[:, 1], use[:, 2])
         n = len(sdr1)
         if tensors is not None:
@@ -357,7 +365,13 @@ class FocalMechanismSet(FaultSet):
         return cls(dd, d, t, p, sense, parent_index, _frozen(np.stack((sdr1, sdr2), axis=1)), fault_plane,
                    None if tensors is None else _frozen(tensors), meta)
 
-    def with_fault_plane(self, fault_plane: int) -> "FocalMechanismSet":
+    @property
+    def plane_choice(self) -> np.ndarray:
+        """Fault plane (1 or 2) of every event."""
+        fp = np.asarray(self.fault_plane)
+        return np.full(len(self), int(fp)) if fp.ndim == 0 else fp.astype(int)
+
+    def with_fault_plane(self, fault_plane) -> "FocalMechanismSet":
         return FocalMechanismSet.from_planes(self.nodal[:, 0], self.nodal[:, 1], fault_plane, self.tensors,
                                              self.meta, self.parent_index)
 
@@ -386,12 +400,22 @@ class FocalMechanismSet(FaultSet):
         pt, pb, pp = pl(T), pl(B), pl(P)
         return [fmc_class(pt[i], pb[i], pp[i]) for i in range(len(self))]
 
+    @cached_property
+    def wsm(self) -> list[tuple[str, float]]:
+        """(regime, SHmax azimuth) of each event (Zoback 1992; World Stress Map)."""
+        from .focal import wsm_regime
+        from .orientation import vector_to_line
+        P, B, T = self.axes_pbt
+        (tp, pp), (tb, pb), (tt, pt_) = vector_to_line(P), vector_to_line(B), vector_to_line(T)
+        return [wsm_regime(pp[i], tp[i], pb[i], tb[i], pt_[i], tt[i]) for i in range(len(self))]
+
     def subset(self, index) -> "FocalMechanismSet":
         index = np.asarray(index)
         if index.dtype == bool:
             index = np.flatnonzero(index)
         meta = None if self.meta is None else {k: [v[i] for i in index] for k, v in self.meta.items()}
-        return FocalMechanismSet.from_planes(self.nodal[index, 0], self.nodal[index, 1], self.fault_plane,
+        fp = self.fault_plane if isinstance(self.fault_plane, int) else self.plane_choice[index]
+        return FocalMechanismSet.from_planes(self.nodal[index, 0], self.nodal[index, 1], fp,
                                              None if self.tensors is None else self.tensors[index], meta,
                                              _compose(self.parent_index, index))
 

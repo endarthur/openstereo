@@ -56,6 +56,7 @@ src/openstereo/resources/sample_data/isc_focal_south_america.csv
 src/openstereo/resources/sample_data/lineaments.txt
 src/openstereo/resources/sample_data/lineaments_length.txt
 src/openstereo/resources/sample_data/normal_faults.txt
+src/openstereo/resources/sample_data/polarities_synthetic.txt
 src/openstereo/resources/sample_data/qplot.txt
 src/openstereo/resources/sample_data/rand_15k.txt
 src/openstereo/resources/sample_data/rand_50k.txt

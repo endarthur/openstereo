@@ -18,6 +18,8 @@ IMPORT_TYPES = {
     "faults": ("Faults - dip dir / dip / trend / plunge / sense", ["Dip direction", "Dip", "Trend", "Plunge", "Sense"]),
     "faults_rhr": ("Faults - strike (RHR) / dip / trend / plunge / sense", ["Strike (RHR)", "Dip", "Trend", "Plunge", "Sense"]),
     "small_circles": ("Small circles - trend / plunge / half-angle", ["Axis trend", "Axis plunge", "Half-angle"]),
+    "focal_sdr": ("Focal mechanisms - strike / dip / rake (Aki & Richards)", ["Strike", "Dip", "Rake"]),
+    "focal_sdr_mag": ("Focal mechanisms - strike / dip / rake / magnitude", ["Strike", "Dip", "Rake", "Magnitude"]),
 }
 
 
@@ -89,4 +91,14 @@ def build_dataset(table: Table, spec: ImportSpec):
         return FaultSet(dd, f(c[1]), f(c[2]), f(c[3]), table.str_column(c[4]))
     if spec.kind == "small_circles":
         return SmallCircleSet(f(c[0]), f(c[1]), f(c[2]))
+    if spec.kind in ("focal_sdr", "focal_sdr_mag"):
+        from .core.datasets import FocalMechanismSet
+        strike, dip, rake = f(c[0]), f(c[1]), f(c[2])
+        if np.any((dip < 0) | (dip > 90)):
+            raise ValueError("dips must be between 0 and 90 degrees (strike with the plane dipping to its right)")
+        if np.any((rake < -180) | (rake > 360)):
+            raise ValueError("rakes must be between -180 and 180 (or 0-360) degrees")
+        rake = np.where(rake > 180, rake - 360, rake)
+        meta = {"mw": [float(x) for x in f(c[3])]} if spec.kind == "focal_sdr_mag" else None
+        return FocalMechanismSet.from_planes(np.column_stack((strike % 360.0, dip, rake)), meta=meta)
     raise ValueError(f"unknown import type {spec.kind!r}")

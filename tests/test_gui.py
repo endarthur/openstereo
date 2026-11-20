@@ -577,3 +577,71 @@ def test_isc_import_via_open_data(window, monkeypatch, tmp_path):
     from openstereo.project import Project
     it2 = [i for i in Project.load(path).items if i.name == item.name][0]
     assert it2.data.meta["author"] == item.data.meta["author"]
+
+
+def test_vavrycuk_on_focal_dataset(window):
+    w, app = window
+    ctl = w.ctl
+    item = w.import_ndk(str(DATA / "isc_focal_south_america.csv"), fault_plane=1, selection="preferred")
+    lyr = item.layer("paleostress")
+    lyr.visible = True
+    lyr.style.method = "vavrycuk"
+    ctl.set_current(item, lyr)
+    w.tabs.setCurrentWidget(w.paleo)
+    ctl.notify()
+    _process(app)
+    assert w.paleo.renderer.errors == []
+    res = item.data.paleostress("vavrycuk", **lyr.style.inversion_kwargs())
+    n_changed = len(res.info["second_plane"])
+    w.apply_vavrycuk_planes(item, lyr)
+    pc = item.data.plane_choice
+    assert int((pc == 2).sum()) == n_changed
+    # with the chosen planes, a new inversion keeps them (no plane needs swapping)
+    res2 = item.data.paleostress("vavrycuk", **lyr.style.inversion_kwargs())
+    assert len(res2.info["second_plane"]) <= max(2, n_changed // 10)
+    from openstereo.report import item_report
+    assert "plane 2 for" in item_report(item)
+
+
+def test_focal_views_selection_clusters_export(window, tmp_path):
+    w, app = window
+    ctl = w.ctl
+    item = w.import_ndk(str(DATA / "isc_focal_south_america.csv"), fault_plane=1, selection="all")
+    _process(app)
+    fp = w.focal
+    for v in range(fp.view_combo.count()):
+        fp.view_combo.setCurrentIndex(v)
+        for c in range(fp.color_combo.count()):
+            fp.color_combo.setCurrentIndex(c)
+            _process(app)
+            assert fp.renderer.errors == [], (fp.view_combo.currentData(), fp.color_combo.currentData())
+    # click on a point of the Kaverina diagram selects that event
+    fp.view_combo.setCurrentIndex(fp.view_combo.findData("kaverina"))
+    _process(app)
+    r = fp.renderer
+    x, y = r.hit_xy[3]
+
+    class Ev:
+        inaxes, button, xdata, ydata = r.hit_ax, 1, x, y
+    fp._on_click(Ev)
+    _process(app)
+    assert list(ctl.selection[item.uid]) == [int(r.hit_idx[3])]
+    made = w.datasets_from_kagan_clusters(item, 30.0, 3)
+    assert made and sum(len(m.data) for m in made) == len(item.data)
+    p = w.export_gmt_meca(item, "a", str(tmp_path / "meca.txt"))
+    assert p and len((tmp_path / "meca.txt").read_text().splitlines()) == len(item.data)
+
+
+def test_polarity_fit_from_sample(window):
+    w, app = window
+    n0 = len(w.ctl.project.items)
+    from openstereo.core.io import read_table
+    t = read_table(DATA / "polarities_synthetic.txt")
+    assert w._looks_like_polarities(t)
+    best, acc, made, fit = w.fit_polarities(t, "pol", str(DATA / "polarities_synthetic.txt"),
+                                            {"columns": [1, 2, 3], "steps": [5, 5, 10], "tolerance": 1})
+    _process(app)
+    assert len(w.ctl.project.items) == n0 + 4 and fit.n == 32 and fit.misfits <= 2
+    from openstereo.core.focal import kagan_angle, mechanism_axes
+    assert kagan_angle(np.array(mechanism_axes(*fit.best)), np.array(mechanism_axes(30, 60, 90))) < 20
+    assert w.stereo.renderer.errors == [] or not [e for e in w.stereo.renderer.errors if "pol" in e]

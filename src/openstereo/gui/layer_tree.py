@@ -185,9 +185,10 @@ class LayerTree(QTreeWidget):
                     if any(lyr.kind == "set_window" for lyr in item.layers):
                         m.addAction("Datasets from sets", lambda: self.request_action.emit("sets_to_datasets"))
                 if getattr(item.data, "is_focal", False):
-                    other = 2 if item.data.fault_plane == 1 else 1
-                    m.addAction(f"Use nodal plane {other} as the fault plane",
+                    m.addAction("Swap nodal planes (fault <-> auxiliary)",
                                 lambda: self.request_action.emit("swap_plane"))
+                    m.addAction("Datasets from Kagan clusters…", lambda: self.request_action.emit("kagan_clusters"))
+                    m.addAction("Export for GMT (meca)…", lambda: self.request_action.emit("gmt_meca"))
                 if item.kind == "faults":
                     m.addAction("Add paleostress inversion (another method)",
                                 lambda: self.request_action.emit("add_paleostress"))
@@ -204,6 +205,12 @@ class LayerTree(QTreeWidget):
             elif layer.kind == "set_window":
                 m.addAction("Remove this set window", lambda: self.ctl.remove_layer(item, layer))
                 m.addAction("Datasets from sets", lambda: self.request_action.emit("sets_to_datasets"))
+            elif (layer.kind == "paleostress" and layer.style.method == "vavrycuk"
+                  and getattr(item.data, "is_focal", False)):
+                m.addAction("Use the nodal planes chosen by this inversion as fault planes",
+                            lambda: self.request_action.emit("apply_vavrycuk"))
+                if sum(lyr.kind == "paleostress" for lyr in item.layers) > 1:
+                    m.addAction("Remove this inversion", lambda: self.ctl.remove_layer(item, layer))
             elif layer.kind == "paleostress" and sum(lyr.kind == "paleostress" for lyr in item.layers) > 1:
                 m.addAction("Remove this inversion", lambda: self.ctl.remove_layer(item, layer))
             elif layer.kind == "rose" and sum(lyr.kind == "rose" for lyr in item.layers) > 1:

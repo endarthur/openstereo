@@ -218,7 +218,8 @@ class PaleostressStyle:
     method: str = opt("angelier", "Inversion method", "choice", choices={
         "angelier": "Angelier (1990) direct inversion", "mostafa": "Mostafa (2005) iterative",
         "michael": "Michael (1984)", "fry": "Fry (1999)", "shan": "Shan et al. (2004)",
-        "spang": "Spang (1972) NDA", "turner": "Turner (1953) PTN"})
+        "spang": "Spang (1972) NDA", "turner": "Turner (1953) PTN",
+        "vavrycuk": "Vavryčuk (2014) joint inversion, focal mechanisms"})
     alpha_deg: float = opt(30.0, "Angle σ1 to fault plane (Spang, Turner)", "float", min=10.0, max=80.0, step=1.0)
     pt_weighting: str = opt("exact", "P/T construction (Spang, Turner)", "choice", choices={
         "exact": "exact angle", "sg2ps": "linear weights (as SG2PS)"})
@@ -226,6 +227,9 @@ class PaleostressStyle:
                      min=0.05, max=1.0, step=0.01)
     max_iter: int = opt(100, "Max. iterations (Mostafa)", "int", min=1, max=10000)
     tol: float = opt(1e-6, "Convergence tolerance (Mostafa)", "float", min=1e-12, max=0.1, step=1e-6)
+    friction: float = opt(0.6, "Friction μ (Vavryčuk)", "float", min=0.05, max=2.0, step=0.05)
+    optimize_friction: bool = opt(False, "Search μ 0.2–1.2 for maximum instability (Vavryčuk)", "bool")
+    plane_seed: int = opt(1, "Seed of the random first plane choice (Vavryčuk)", "int", min=0, max=2**31 - 1)
     size: float = opt(14.0, "Axis marker size", "float", min=2.0, max=40.0, step=1.0)
     color1: str = opt("#d62728", "σ1 colour", "color")
     color2: str = opt("#2ca02c", "σ2 colour", "color")
@@ -257,6 +261,9 @@ class PaleostressStyle:
             return {"lam": self.lam}
         if m == "mostafa":
             return {"lam": self.lam, "max_iter": self.max_iter, "tol": self.tol}
+        if m == "vavrycuk":
+            return {"friction": self.friction, "optimize_friction": self.optimize_friction,
+                    "seed": self.plane_seed, "max_iter": self.max_iter}
         return {}
 
 
@@ -659,7 +666,7 @@ def _data_to_dict(data) -> dict:
                 "alpha": data.alpha.tolist()}
     if k == "faults" and getattr(data, "is_focal", False):
         return {"kind": "focal", "nodal1": data.nodal[:, 0].tolist(), "nodal2": data.nodal[:, 1].tolist(),
-                "fault_plane": data.fault_plane,
+                "fault_plane": data.fault_plane if isinstance(data.fault_plane, int) else list(data.fault_plane),
                 "tensors": None if data.tensors is None else data.tensors.tolist(), "meta": data.meta}
     if k == "faults":
         return {"kind": k, "dipdir": data.dipdir.tolist(), "dip": data.dip.tolist(),

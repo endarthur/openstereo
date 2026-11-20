@@ -407,8 +407,9 @@ class StereonetRenderer:
             n_all, _, _, _ = d.kinematics
             used = res.used
             T = res.tensor
-            t = n_all[used] @ T.T
-            tau = t - np.sum(t * n_all[used], axis=1, keepdims=True) * n_all[used]
+            nu = res.info["normals"] if "normals" in res.info else n_all[used]  # Vavryčuk: chosen planes
+            t = nu @ T.T
+            tau = t - np.sum(t * nu, axis=1, keepdims=True) * nu
             tau = tau / np.linalg.norm(tau, axis=1, keepdims=True)
             base = to_lower_hemisphere(tau)
             X, Y = view.project_axes(base)

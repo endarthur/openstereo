@@ -119,3 +119,91 @@ def test_isc_dataset_with_missing_tensor_and_plane():
     a = auxiliary_plane(109.0, 90.0, 156.0)
     assert np.allclose(fs.nodal[i, 1], [float(x) for x in a])
     assert len(fs.classes) == len(fs) and np.all(np.isfinite(fs.axes_pbt[0]))
+
+
+def test_hudson_and_decomposition():
+    from openstereo.core.focal import decomposition, hudson_tk, hudson_uv
+    assert hudson_uv(*hudson_tk([1, 0, -1])) == (0.0, 0.0)  # DC at the centre
+    assert hudson_uv(*hudson_tk([1, 1, 1])) == (0.0, 1.0)  # explosion at the top
+    assert hudson_uv(*hudson_tk([-1, -1, -1])) == (0.0, -1.0)
+    assert hudson_uv(*hudson_tk([2, -1, -1])) == (-1.0, 0.0)  # +CLVD
+    assert hudson_uv(*hudson_tk([1, 1, -2])) == (1.0, 0.0)  # -CLVD
+    assert np.allclose(decomposition([1, 0, -1]), (0, 0, 1)) and np.allclose(decomposition([2, -1, -1]), (0, 1, 0))
+    # the (u, v) of any tensor lies inside the skewed diamond
+    from matplotlib.path import Path as MPath
+    diamond = MPath([(0, 1), (4 / 3, 1 / 3), (0, -1), (-4 / 3, -1 / 3), (0, 1)])
+    rng = np.random.default_rng(0)
+    for _ in range(500):
+        u, v = hudson_uv(*hudson_tk(rng.normal(size=3)))
+        assert diamond.contains_point((u, v), radius=1e-9) or diamond.contains_point((u, v), radius=-1e-9)
+
+
+def test_kagan_matrix_and_clusters(events):
+    from openstereo.core.focal import kagan_clusters, kagan_matrix
+    fs = focal_from_ndk(events)
+    P, B, T = fs.axes_pbt
+    D = kagan_matrix(P, B, T)
+    assert np.allclose(D, D.T) and np.diag(D).max() < 1e-3 and D.max() <= 120.0 + 1e-6
+    for i, j in ((0, 1), (3, 17), (50, 199)):
+        assert abs(D[i, j] - kagan_angle(np.array([P[i], B[i], T[i]]), np.array([P[j], B[j], T[j]]))) < 1e-6
+    lab = kagan_clusters(D, 30.0)
+    # within each cluster the mean pairwise angle respects the threshold
+    for c in range(lab.max() + 1):
+        idx = np.flatnonzero(lab == c)
+        if len(idx) > 1:
+            sub = D[np.ix_(idx, idx)]
+            assert sub[np.triu_indices(len(idx), 1)].mean() <= 30.0 + 1e-9
+    assert np.all(np.diff(np.bincount(lab)) <= 0)  # labels by decreasing size
+
+
+def test_table_import_strike_dip_rake():
+    from openstereo.core.io import parse_table
+    from openstereo.importers import ImportSpec, build_dataset
+    t = parse_table("# strike dip rake mw\n44 74 -171 5.2\n311 81 -16 5.0\n10 30 270 4.1\n")
+    fs = build_dataset(t, ImportSpec("focal_sdr_mag", [0, 1, 2, 3]))
+    assert fs.is_focal and len(fs) == 3 and fs.nodal[2, 0, 2] == -90.0 and fs.meta["mw"] == [5.2, 5.0, 4.1]
+    with pytest.raises(ValueError):
+        build_dataset(parse_table("10 95 0\n"), ImportSpec("focal_sdr", [0, 1, 2]))
+
+
+def test_wsm_regimes():
+    from openstereo.core.focal import wsm_regime
+    assert wsm_regime(80, 10, 5, 100, 8, 190) == ("NF", 100.0)  # SHmax along B
+    assert wsm_regime(5, 30, 80, 0, 10, 120) == ("SS", 30.0)  # P <= 20 rule: SHmax along P
+    assert wsm_regime(10, 45, 5, 135, 78, 0) == ("TF", 45.0)
+    assert wsm_regime(30, 0, 30, 90, 45, 0)[0] == "U"
+    # pure mechanisms built from planes
+    fs = FocalMechanismSet.from_planes([[0, 45, -90], [0, 90, 0], [0, 30, 90]])
+    assert [r for r, _ in fs.wsm] == ["NF", "SS", "TF"]
+
+
+def test_gmt_meca_export(events):
+    from openstereo.core.focal import gmt_meca_lines
+    fs = focal_from_ndk(events)
+    a = gmt_meca_lines(fs, "a")[0].split()
+    e = events[0]
+    assert a[3:6] == ["44", "74", "-171"] and abs(float(a[0]) - e.lon) < 1e-4 and a[-1] == e.name
+    m = gmt_meca_lines(fs, "m")[0].split()
+    comps = np.array([float(x) for x in m[3:9]]) * 10.0 ** int(m[9])
+    ref = np.array([e.mrr, e.mtt, e.mpp, e.mrt, e.mrp, e.mtp]) * 10.0 ** e.exponent
+    assert np.allclose(comps, ref, rtol=1e-3, atol=1e-3 * np.abs(ref).max())  # back in GCMT (r, t, p) order
+    with pytest.raises(ValueError):
+        gmt_meca_lines(FocalMechanismSet.from_planes([[0, 45, 90]]), "a")
+
+
+def test_polarity_fit_recovers_synthetic_mechanism():
+    from openstereo.core.focal import dc_tensor, fit_polarities, parse_polarities, ray_vectors
+    rng = np.random.default_rng(7)
+    true = (30.0, 60.0, 90.0)
+    u = ray_vectors(rng.uniform(0, 360, 40), rng.uniform(20, 130, 40))
+    pol = np.sign(np.einsum("ij,jk,ik->i", u, dc_tensor(*true), u)).astype(int)
+    f = fit_polarities(u, pol, strike_step=5, dip_step=5, rake_step=10, tolerance=0)
+    assert f.misfits == 0
+    assert kagan_angle(np.array(mechanism_axes(*f.best)), np.array(mechanism_axes(*true))) < 15.0
+    pol[[2, 9]] *= -1  # reading errors
+    f2 = fit_polarities(u, pol, strike_step=5, dip_step=5, rake_step=10, tolerance=1)
+    assert f2.misfits <= 2 and len(f2.acceptable) >= 1
+    assert kagan_angle(np.array(mechanism_axes(*f2.best)), np.array(mechanism_axes(*true))) < 20.0
+    assert list(parse_polarities(["C", "u", "+", "D", "-"])) == [1, 1, 1, -1, -1]
+    with pytest.raises(ValueError):
+        parse_polarities(["X"])

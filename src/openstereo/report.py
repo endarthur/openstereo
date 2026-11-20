@@ -37,7 +37,9 @@ def item_report(item) -> str:
     if getattr(d, "is_focal", False):
         from .core.focal import FMC_CLASSES, fclvd
         meta = d.meta or {}
-        rows.append(_row("Focal mechanisms", f"{len(d)} events; fault tools use nodal plane {d.fault_plane}"))
+        pc = d.plane_choice
+        rows.append(_row("Focal mechanisms", f"{len(d)} events; fault planes used: nodal plane 1 for "
+                         f"{int((pc == 1).sum())}, plane 2 for {int((pc == 2).sum())}"))
         if "author" in meta:
             from collections import Counter
             rows.append(_row("  Authors", ", ".join(f"{a} {n}" for a, n in Counter(meta["author"]).items())))
@@ -51,6 +53,10 @@ def item_report(item) -> str:
         counts = {c: d.classes.count(c) for c in FMC_CLASSES}
         rows.append(_row("  Rupture classes (Álvarez-Gómez 2019)",
                          ", ".join(f"{FMC_CLASSES[c]} {n}" for c, n in counts.items() if n)))
+        from .core.focal import WSM_REGIMES
+        reg = [r for r, _ in d.wsm]
+        rows.append(_row("  Stress regimes (Zoback 1992, WSM)",
+                         ", ".join(f"{WSM_REGIMES[c]} {reg.count(c)}" for c in WSM_REGIMES if reg.count(c))))
         if d.tensors is not None:
             fc = np.abs([fclvd(np.linalg.eigvalsh(M)) for M in d.tensors if np.all(np.isfinite(M))])
             rows.append(_row("  |fclvd| (Frohlich & Davis 1999)", f"median {np.median(fc):.2f}, max {fc.max():.2f} "
@@ -123,6 +129,14 @@ def item_report(item) -> str:
             if np.isfinite(res.rup).any():
                 rows.append(_row("  RUP (Angelier 1990)", f"mean {np.nanmean(res.rup):.1f} %, "
                                  f"max {np.nanmax(res.rup):.1f} %"))
+            if st.method == "vavrycuk":
+                inf = res.info
+                rows.append(_row("  Friction μ", f"{inf['friction']:.2f}" + (" (searched 0.2–1.2)" if inf["friction_optimized"] else " (fixed)")
+                                 + f"; mean fault instability {inf['mean_instability']:.2f} (Vavryčuk 2014)"))
+                rows.append(_row("  Other nodal plane chosen", f"{len(inf['second_plane'])} of {res.n_faults}: rows "
+                                 + ", ".join(str(i + 1) for i in inf["second_plane"])))
+                if not inf["converged"]:
+                    rows.append(_row("  Warning", "<b>plane choice did not converge</b> - try a fixed friction"))
             if "iterations" in res.info:
                 rows.append(_row("  Iterations", f"{res.info['iterations']}"
                                  + ("" if res.info["converged"] else " <b>(not converged)</b>")))

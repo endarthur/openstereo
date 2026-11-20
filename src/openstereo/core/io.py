@@ -74,6 +74,22 @@ def _is_number(s: str) -> bool:
         return False
 
 
+def _is_header(rows: list[list[str]]) -> bool:
+    """The first row is a header when one of its cells is text in a column that
+    is numeric in the following rows (a text column such as station names or
+    sense codes does not make the first data row a header)."""
+    first, rest = rows[0], rows[1:51]
+    if not rest:
+        return not any(_is_number(c) for c in first)
+    for j, cell in enumerate(first):
+        if _is_number(cell):
+            continue
+        below = [r[j] for r in rest if j < len(r)]
+        if below and all(_is_number(c) for c in below):
+            return True
+    return False
+
+
 def parse_table(text: str, source: str = "<text>") -> Table:
     lines = text.splitlines()
     data_lines = [
@@ -98,7 +114,7 @@ def parse_table(text: str, source: str = "<text>") -> Table:
         rows = [[c.strip() for c in r] for r in reader]
     numbers = [n for n, _ in data_lines]
     header = None
-    if rows and rows[0] and not _is_number(rows[0][0]):
+    if rows and rows[0] and _is_header(rows):
         header = rows[0]
         rows = rows[1:]
         numbers = numbers[1:]

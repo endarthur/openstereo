@@ -117,6 +117,7 @@ class MainWindow(QMainWindow):
         self._act(m, "&Open data…", self.open_data_dialog, QKeySequence.StandardKey.Open)
         self._act(m, "&Paste data…", self.paste_data, "Ctrl+Shift+V")
         self._act(m, "Import &focal mechanisms (GCMT NDK, ISC CSV)…", self.import_ndk)
+        self._act(m, "Fit focal mechanism to first-motion &polarities…", self.fit_polarities_dialog)
         m.addSeparator()
         self._act(m, "&New project", self.new_project, QKeySequence.StandardKey.New)
         self._act(m, "Open p&roject…", self.open_project_dialog, "Ctrl+Shift+O")
@@ -216,10 +217,15 @@ class MainWindow(QMainWindow):
         except (OSError, ValueError) as exc:
             QMessageBox.warning(self, "Open data", str(exc))
             return
+        if self._looks_like_polarities(table):
+            self.fit_polarities(table, default_name(path), str(path))
+            return
         dlg = ImportDialog(table, default_name(path), self)
         if dlg.exec():
             self.ctl.add_item(dlg.name.text(), dlg.result_data,
                               {"path": str(path), "import": dlg.spec.to_dict()})
+            if getattr(dlg.result_data, "is_focal", False):
+                self.tabs.setCurrentWidget(self.focal)
 
     def paste_data(self):
         dlg = PasteDialog(self)
@@ -283,6 +289,12 @@ class MainWindow(QMainWindow):
             self.split_by_cd(item)
         elif action == "swap_plane":
             self.swap_fault_plane(item)
+        elif action == "gmt_meca":
+            self.export_gmt_meca(item)
+        elif action == "kagan_clusters":
+            self.datasets_from_kagan_clusters(item)
+        elif action == "apply_vavrycuk":
+            self.apply_vavrycuk_planes(item, self.ctl.current_layer)
         elif action == "declination":
             self.correct_declination(item)
         elif action == "add_set":
@@ -471,10 +483,177 @@ class MainWindow(QMainWindow):
 
     def swap_fault_plane(self, item):
         d = item.data
-        item.data = d.with_fault_plane(2 if d.fault_plane == 1 else 1)
-        item.source = dict(item.source, fault_plane=item.data.fault_plane)
+        item.data = d.with_fault_plane(3 - d.plane_choice)  # 1 <-> 2 for every event
+        if np.all(item.data.plane_choice == item.data.plane_choice[0]):
+            item.data = item.data.with_fault_plane(int(item.data.plane_choice[0]))
+        item.source = dict(item.source, fault_plane=item.data.fault_plane if isinstance(item.data.fault_plane, int)
+                           else "per event")
         self.ctl.notify_structure()
-        self.statusBar().showMessage(f"{item.name}: fault = nodal plane {item.data.fault_plane}", 8000)
+        self.statusBar().showMessage(f"{item.name}: nodal planes swapped", 8000)
+
+    @staticmethod
+    def _looks_like_polarities(table) -> bool:
+        if table.n_columns < 3:
+            return False
+        last = {str(x).strip().upper() for x in table.str_column(table.n_columns - 1)}
+        return bool(last) and last <= {"C", "D", "U"}
+
+    def fit_polarities_dialog(self):
+        path, _ = QFileDialog.getOpenFileName(self, "First-motion polarities", "", "Text (*.txt *.csv *.dat);;All files (*)")
+        if not path:
+            return None
+        try:
+            table = read_table(Path(path))
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "First-motion polarities", str(exc))
+            return None
+        return self.fit_polarities(table, default_name(Path(path)), path)
+
+    def fit_polarities(self, table, name: str, path: str, settings: dict | None = None):
+        """Grid search of the double couple that fits first-motion polarities;
+        adds the best solution, the acceptable solutions and the polarities."""
+        from PySide6.QtWidgets import QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QLabel, QSpinBox
+        from ..core.datasets import FocalMechanismSet, LineSet
+        from ..core.focal import fit_polarities, parse_polarities, ray_vectors
+        from ..core.orientation import vector_to_line
+        nc = table.n_columns
+        if settings is None:
+            dlg = QDialog(self)
+            dlg.setWindowTitle("Fit focal mechanism to first-motion polarities")
+            form = QFormLayout(dlg)
+            names = table.column_names()
+            combos = []
+            for lab, default in (("Azimuth", nc - 3), ("Takeoff angle (from downward vertical)", nc - 2),
+                                 ("Polarity (C/U/+ or D/-)", nc - 1)):
+                cb = QComboBox()
+                for i in range(nc):
+                    cb.addItem(str(names[i]), i)
+                cb.setCurrentIndex(default)
+                form.addRow(lab, cb)
+                combos.append(cb)
+            steps = []
+            for lab, v in (("Strike step (°)", 5.0), ("Dip step (°)", 5.0), ("Rake step (°)", 10.0)):
+                sp = QDoubleSpinBox()
+                sp.setRange(1.0, 30.0)
+                sp.setValue(v)
+                form.addRow(lab, sp)
+                steps.append(sp)
+            tol = QSpinBox()
+            tol.setRange(0, 20)
+            tol.setValue(1)
+            form.addRow("Acceptable: misfits up to best +", tol)
+            form.addRow(QLabel("Grid search over double couples (as FPFIT); the best of the solutions with the\n"
+                               "fewest wrong polarities keeps the stations farthest from the nodal planes."))
+            bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+            bb.accepted.connect(dlg.accept)
+            bb.rejected.connect(dlg.reject)
+            form.addRow(bb)
+            if not dlg.exec():
+                return None
+            settings = {"columns": [c.currentData() for c in combos], "steps": [sp.value() for sp in steps],
+                        "tolerance": tol.value()}
+        ca, ct, cp = settings["columns"]
+        try:
+            rays = ray_vectors(table.float_column(ca), table.float_column(ct))
+            pol = parse_polarities(table.str_column(cp))
+            st, dp, rk = settings["steps"]
+            fit = fit_polarities(rays, pol, strike_step=st, dip_step=dp, rake_step=rk, tolerance=settings["tolerance"])
+        except ValueError as exc:
+            QMessageBox.warning(self, "First-motion polarities", str(exc))
+            return None
+        src = {"path": path, "operation": "first-motion polarity fit (grid search)", "fit": {
+            "best": list(fit.best), "misfits": fit.misfits, "n": fit.n, "steps": list(fit.grid_steps),
+            "tolerance": settings["tolerance"], "acceptable": len(fit.acceptable), "max_kagan": fit.max_kagan,
+            "wrong_rows": [int(i) + 1 for i in fit.wrong]}}
+        # added best first so that it is drawn above the acceptable solutions (first item on top)
+        best = self.ctl.add_item(f"{name} best fit", FocalMechanismSet.from_planes([fit.best]), src)
+        for lyr in best.layers:
+            lyr.visible = lyr.kind in ("fault_planes", "pt_axes")
+        best.layer("fault_planes").style.color = "#d62728"
+        best.layer("fault_planes").style.width = 2.5
+        acc = self.ctl.add_item(f"{name} acceptable solutions ({len(fit.acceptable)})",
+                                FocalMechanismSet.from_planes(fit.acceptable), dict(src))
+        for lyr in acc.layers:
+            lyr.visible = lyr.kind == "fault_planes"
+        acc.layer("fault_planes").style.color = "#b0b0b0"
+        acc.layer("fault_planes").style.width = 0.6
+        made = []
+        for sign, label, mk, fill in ((1, "compressions", "o", "#000000"), (-1, "dilatations", "o", "#ffffff")):
+            sel = pol == sign
+            if sel.any():
+                t_, p_ = vector_to_line(rays[sel])
+                it = self.ctl.add_item(f"{name} {label}", LineSet(t_, p_), {"path": path, "polarity": label})
+                lyr = it.layer("points")
+                if lyr is not None:
+                    from dataclasses import replace as dc_replace
+                    lyr.style = dc_replace(lyr.style, marker=mk, color=fill, size=7.0, edgecolor="#000000",
+                                           edgewidth=1.0)
+                made.append(it)
+        self.ctl.notify_structure()
+        st_, dp_, rk_ = fit.best
+        self.statusBar().showMessage(
+            f"Best double couple {st_:.0f}/{dp_:.0f}/{rk_:.0f}: {fit.misfits} of {fit.n} polarities wrong; "
+            f"{len(fit.acceptable)} acceptable solutions within {fit.max_kagan:.0f}° (Kagan)", 15000)
+        self.tabs.setCurrentWidget(self.stereo)
+        return best, acc, made, fit
+
+    def export_gmt_meca(self, item, fmt: str | None = None, path: str | None = None):
+        from PySide6.QtWidgets import QInputDialog
+        from ..core.focal import gmt_meca_lines
+        if fmt is None:
+            opts = ["Aki & Richards (meca -Sa)", "Moment tensor (meca -Sm)"]
+            choice, ok = QInputDialog.getItem(self, "Export for GMT", "Format:", opts, 0, False)
+            if not ok:
+                return None
+            fmt = "a" if choice == opts[0] else "m"
+        try:
+            lines = gmt_meca_lines(item.data, fmt)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Export for GMT", str(exc))
+            return None
+        if path is None:
+            path, _ = QFileDialog.getSaveFileName(self, "Export for GMT", f"{item.name}_meca_{fmt}.txt",
+                                                  "Text (*.txt *.dat)")
+            if not path:
+                return None
+        Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
+        self.statusBar().showMessage(f"{len(lines)} mechanisms written for gmt meca -S{fmt}: {path}", 10000)
+        return path
+
+    def datasets_from_kagan_clusters(self, item, angle: float | None = None, min_size: int | None = None):
+        from PySide6.QtWidgets import QInputDialog
+        from ..plotting.focal_plot import FocalRenderer
+        if angle is None:
+            angle, ok = QInputDialog.getDouble(self, "Kagan clusters", "Maximum mean Kagan angle in a cluster (°):",
+                                               self.focal.cluster_deg.value(), 5.0, 90.0, 1)
+            if not ok:
+                return []
+        if min_size is None:
+            min_size, ok = QInputDialog.getInt(self, "Kagan clusters", "Smallest cluster to keep as a dataset:",
+                                               5, 2, 100000)
+            if not ok:
+                return []
+        lab = FocalRenderer.cluster_labels(item.data, float(angle))
+        sizes = np.bincount(lab)
+        groups = [(f"Kagan cluster {c + 1} ({sizes[c]})", np.flatnonzero(lab == c))
+                  for c in range(len(sizes)) if sizes[c] >= min_size]
+        rest = np.flatnonzero(sizes[lab] < min_size)
+        if len(rest):
+            groups.append((f"other clusters ({len(rest)})", rest))
+        made = self.ctl.split_item(item, groups, f"Kagan (1991) average-linkage clusters, mean angle <= {angle:g}°")
+        self.statusBar().showMessage(f"{len(made)} datasets from the Kagan clusters of {item.name}", 8000)
+        return made
+
+    def apply_vavrycuk_planes(self, item, layer):
+        """Make the nodal planes chosen by the Vavryčuk (2014) inversion the fault planes."""
+        res = item.data.paleostress(layer.style.method, **layer.style.inversion_kwargs())
+        choice = item.data.plane_choice.copy()
+        choice[res.info["second_plane"]] = 3 - choice[res.info["second_plane"]]
+        item.data = item.data.with_fault_plane(choice)
+        item.source = dict(item.source, fault_plane=f"per event, chosen by {layer.display_label}")
+        self.ctl.notify_structure()
+        self.statusBar().showMessage(f"{item.name}: {len(res.info['second_plane'])} fault planes changed "
+                                     "to the more unstable nodal plane", 10000)
 
     def split_by_cd(self, item):
         """Win-Tensor 'data separation': two new datasets with the faults kept and

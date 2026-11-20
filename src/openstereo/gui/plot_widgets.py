@@ -714,12 +714,25 @@ class FocalPanel(_PlotPanel):
         self.view_combo = QComboBox()
         self.view_combo.addItem("Beach balls", "balls")
         self.view_combo.addItem("Classification (Kaverina diagram)", "kaverina")
+        self.view_combo.addItem("Source type (Hudson diagram)", "hudson")
+        self.view_combo.addItem("Compare solutions (Kagan angle)", "kagan")
         self.tensor_combo = QComboBox()
         self.tensor_combo.addItem("Moment tensor", "full")
         self.tensor_combo.addItem("Double couple", "dc")
         self.color_combo = QComboBox()
         self.color_combo.addItem("Colour by class", "class")
+        self.color_combo.addItem("Colour by stress regime (WSM)", "wsm")
+        self.color_combo.addItem("Colour by Kagan cluster", "cluster")
         self.color_combo.addItem("Single colour", "single")
+        from PySide6.QtWidgets import QDoubleSpinBox
+        self.cluster_deg = QDoubleSpinBox()
+        self.cluster_deg.setRange(5.0, 90.0)
+        self.cluster_deg.setSingleStep(5.0)
+        self.cluster_deg.setValue(30.0)
+        self.cluster_deg.setPrefix("cluster ≤ ")
+        self.cluster_deg.setSuffix("°")
+        self.cluster_deg.setToolTip("Average-linkage clustering: clusters merge while their mean Kagan angle is "
+                                    "below this value")
         self.sort_combo = QComboBox()
         for k, lab in (("time", "by time"), ("mw", "by magnitude"), ("depth", "by depth")):
             self.sort_combo.addItem(lab, k)
@@ -732,15 +745,62 @@ class FocalPanel(_PlotPanel):
         self.page.setPrefix("page ")
         for w in (self.item_combo, self.view_combo, self.tensor_combo, self.color_combo, self.sort_combo):
             w.currentIndexChanged.connect(lambda _i: self._draw())
-        for w in (self.cols, self.page):
+        for w in (self.cols, self.page, self.cluster_deg):
             w.valueChanged.connect(lambda _v: self._draw())
         for w in (QLabel(" Dataset: "), self.item_combo, self.view_combo, self.tensor_combo, self.color_combo,
-                  self.sort_combo, self.cols, self.page):
+                  self.cluster_deg, self.sort_combo, self.cols, self.page):
             self.toolbar.addWidget(w)
         self.toolbar.addSeparator()
         self.toolbar.addAction("Export…", lambda: export_figure(self, self.canvas.figure))
+        self.toolbar.addAction("Lasso", self._lasso).setToolTip(
+            "Freehand selection in the Kaverina / Hudson diagrams (Shift: add, Ctrl: remove)")
+        self.toolbar.addAction("Subset", lambda: self.ctl.subset_from_selection(True)).setToolTip(
+            "New dataset from the selected events")
         self.ctl.current_changed.connect(self._on_changed)
+        self.ctl.selection_changed.connect(self._on_changed)
+        self.canvas.mpl_connect("button_press_event", self._on_click)
         self._items: list = []
+        self._lasso_sel = None
+
+    def _current(self):
+        i = self.item_combo.currentIndex()
+        return self._items[i] if 0 <= i < len(self._items) else None
+
+    def _mode(self):
+        mods = QGuiApplication.keyboardModifiers()
+        return "add" if mods & Qt.KeyboardModifier.ShiftModifier else (
+            "remove" if mods & Qt.KeyboardModifier.ControlModifier else "replace")
+
+    def _on_click(self, event):
+        r = self.renderer
+        item = self._current()
+        if item is None or r.hit_ax is None or event.inaxes is not r.hit_ax or event.button != 1 or self._lasso_sel:
+            return
+        if len(r.hit_xy) == 0:
+            return
+        d2 = np.sum((r.hit_xy - [event.xdata, event.ydata]) ** 2, axis=1)
+        k = int(np.argmin(d2))
+        if d2[k] <= r.hit_radius ** 2:
+            self.ctl.set_selection(item, [int(r.hit_idx[k])], self._mode())
+        elif self._mode() == "replace":
+            self.ctl.clear_selection()
+
+    def _lasso(self):
+        from matplotlib.widgets import LassoSelector
+        r = self.renderer
+        if r.hit_ax is None or self._current() is None:
+            return
+        self.ctl.status.emit("Draw around the events to select (Shift: add, Ctrl: remove)")
+
+        def done(verts):
+            item = self._current()
+            inside = MplPath(verts).contains_points(r.hit_xy) if len(r.hit_xy) else np.zeros(0, bool)
+            self._lasso_sel.disconnect_events()
+            self._lasso_sel = None
+            if item is not None:
+                self.ctl.set_selection(item, r.hit_idx[inside], self._mode())
+
+        self._lasso_sel = LassoSelector(r.hit_ax, done, props={"color": "#e6550d", "linewidth": 1.5})
 
     def _refresh(self):
         from ..plotting.focal_plot import focal_targets
@@ -770,7 +830,8 @@ class FocalPanel(_PlotPanel):
                                    color_by=self.color_combo.currentData(), color="#444444",
                                    tensor=self.tensor_combo.currentData(), columns=self.cols.value(),
                                    page=self.page.value() - 1, per_page=per_page,
-                                   sort=self.sort_combo.currentData())
+                                   sort=self.sort_combo.currentData(), cluster_deg=self.cluster_deg.value(),
+                                   selected=self.ctl.selection.get(item.uid, []) if item is not None else [])
         self.page.blockSignals(True)
         self.page.setRange(1, max(1, pages))
         self.page.blockSignals(False)

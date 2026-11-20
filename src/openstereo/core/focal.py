@@ -332,3 +332,218 @@ def select_isc(solutions: list[IscSolution], mode: str, priority=DEFAULT_AUTHOR_
         elif key < best[s.event_id][0]:
             best[s.event_id] = (key, s)
     return [best[e][1] for e in order]
+
+
+# ---------------------------------------------------------------------- source type, Kagan matrix, clusters
+def hudson_tk(eigenvalues) -> tuple[float, float]:
+    """Hudson et al. (1989) source-type parameters (T, k) from moment-tensor
+    eigenvalues (any order). k: isotropic part (+1 explosion, -1 implosion);
+    T: deviatoric shape (0 double couple, -1 / +1 the +/- CLVD). Same
+    definitions as RFOC (m2tk; Kim & Lees)."""
+    m = np.sort(np.asarray(eigenvalues, float))[::-1]
+    M = m.mean()
+    d = m - M
+    if d[1] >= 0:
+        k = M / (abs(M) - d[2]) if (abs(M) - d[2]) > 0 else 0.0
+        T = -2.0 * d[1] / d[2] if d[2] != 0 else 0.0
+    else:
+        k = M / (abs(M) + d[0])
+        T = 2.0 * d[1] / d[0]
+    return float(T), float(k)
+
+
+def hudson_uv(T: float, k: float) -> tuple[float, float]:
+    """(T, k) -> (u, v) of the skewed-diamond, equal-area source-type plot (Hudson et al. 1989)."""
+    tau = T * (1.0 - abs(k))
+    if (tau >= 0 and k <= 0) or (tau <= 0 and k >= 0):
+        return tau, k
+    if tau > 0 and k > 0:
+        f = (1.0 - tau / 2.0) if tau <= 4.0 * k else (1.0 - 2.0 * k)
+        return tau / f, k / f
+    f = (1.0 + tau / 2.0) if tau >= 4.0 * k else (1.0 + 2.0 * k)
+    return tau / f, k / f
+
+
+def decomposition(eigenvalues) -> tuple[float, float, float]:
+    """(ISO, CLVD, DC) fractions: ISO = k of Hudson et al. (1989); the deviatoric
+    remainder split as CLVD = 2|eps|, DC = 1 - 2|eps| (eps = fclvd)."""
+    T, k = hudson_tk(eigenvalues)
+    eps = abs(fclvd(eigenvalues))
+    dev = 1.0 - abs(k)
+    return float(k), float(dev * 2.0 * eps), float(dev * (1.0 - 2.0 * eps))
+
+
+def _frames(P: np.ndarray, B: np.ndarray, T: np.ndarray) -> np.ndarray:
+    F = np.stack((P, B, T), axis=1)  # rows P, B, T
+    det = np.linalg.det(F)
+    F[det < 0, 2] *= -1.0  # right-handed (axes are defined up to sign)
+    return F
+
+
+def kagan_matrix(P: np.ndarray, B: np.ndarray, T: np.ndarray) -> np.ndarray:
+    """Kagan (1991) angles (deg) between all pairs of double couples (n, n)."""
+    F = _frames(P, B, T)
+    best = np.full((len(F), len(F)), -np.inf)
+    for S in (np.diag([1.0, 1.0, 1.0]), np.diag([1.0, -1.0, -1.0]), np.diag([-1.0, 1.0, -1.0]),
+              np.diag([-1.0, -1.0, 1.0])):
+        tr = np.einsum("jkl,ikl->ij", F, np.einsum("kk,ikl->ikl", S, F))
+        best = np.maximum(best, tr)
+    return np.degrees(np.arccos(np.clip((best - 1.0) / 2.0, -1.0, 1.0)))
+
+
+def kagan_clusters(D: np.ndarray, threshold_deg: float) -> np.ndarray:
+    """Average-linkage hierarchical clustering on a Kagan-angle matrix, merging
+    while the average angle between clusters is <= ``threshold_deg``. Labels
+    0, 1, ... by decreasing cluster size (ties: first member)."""
+    n = len(D)
+    if n > 2000:
+        raise ValueError("clustering is limited to 2000 mechanisms")
+    members = [[i] for i in range(n)]
+    S = D.astype(float).copy()
+    np.fill_diagonal(S, np.inf)
+    sizes = np.ones(n)
+    alive = np.ones(n, bool)
+    while alive.sum() > 1:
+        sub = np.where(alive[:, None] & alive[None, :], S, np.inf)
+        i, j = np.unravel_index(np.argmin(sub), sub.shape)
+        if sub[i, j] > threshold_deg:
+            break
+        # average linkage update (Lance-Williams)
+        S[i, :] = (sizes[i] * S[i, :] + sizes[j] * S[j, :]) / (sizes[i] + sizes[j])
+        S[:, i] = S[i, :]
+        S[i, i] = np.inf
+        sizes[i] += sizes[j]
+        members[i] += members[j]
+        alive[j] = False
+        S[j, :] = np.inf
+        S[:, j] = np.inf
+    groups = [members[i] for i in np.flatnonzero(alive)]
+    groups.sort(key=lambda g: (-len(g), min(g)))
+    labels = np.empty(n, int)
+    for c, g in enumerate(groups):
+        labels[g] = c
+    return labels
+
+
+WSM_REGIMES = {"NF": "normal faulting", "NS": "normal - strike-slip", "SS": "strike-slip",
+               "TS": "thrust - strike-slip", "TF": "thrust faulting", "U": "unknown"}
+
+
+def wsm_regime(p_plunge: float, p_azimuth: float, b_plunge: float, b_azimuth: float,
+               t_plunge: float, t_azimuth: float) -> tuple[str, float]:
+    """Stress regime and SHmax azimuth of one mechanism from its P, B, T axes,
+    by the rules of Zoback (1992), used by the World Stress Map (Heidbach et
+    al. 2016, Table 3.5-1). SHmax is nan for the unknown regime."""
+    P, B, T = p_plunge, b_plunge, t_plunge
+    if P >= 52 and T <= 35:
+        return "NF", b_azimuth % 180.0
+    if 40 <= P < 52 and T <= 20:
+        return "NS", (t_azimuth + 90.0) % 180.0
+    if P < 40 and B >= 45 and T <= 20:
+        return "SS", (t_azimuth + 90.0) % 180.0
+    if P <= 20 and B >= 45 and T < 40:
+        return "SS", p_azimuth % 180.0
+    if P <= 20 and 40 <= T < 52:
+        return "TS", p_azimuth % 180.0
+    if P <= 35 and T >= 52:
+        return "TF", p_azimuth % 180.0
+    return "U", float("nan")
+
+
+def gmt_meca_lines(data, fmt: str) -> list[str]:
+    """Lines for GMT's meca/psmeca: fmt 'a' (Aki & Richards: lon lat depth strike
+    dip rake mag) or 'm' (moment tensor: lon lat depth mrr mtt mff mrt mrf mtf
+    exponent, dyne-cm). The event name is written as the title column."""
+    meta = data.meta or {}
+    for key in ("lon", "lat", "depth"):
+        if key not in meta:
+            raise ValueError(f"the dataset has no '{key}' for the events (import a catalogue with locations)")
+    names = meta.get("name", [str(i + 1) for i in range(len(data))])
+    out = []
+    planes = np.where((data.plane_choice == 2)[:, None], data.nodal[:, 1], data.nodal[:, 0])
+    for i in range(len(data)):
+        lon, lat, dep = meta["lon"][i], meta["lat"][i], meta["depth"][i]
+        title = str(names[i]).replace(" ", "_")
+        if fmt == "a":
+            mw = meta.get("mw", [float("nan")] * len(data))[i]
+            if not np.isfinite(mw):
+                raise ValueError(f"event {names[i]} has no magnitude (needed by meca -Sa)")
+            st, dp, rk = planes[i]
+            out.append(f"{lon:.4f} {lat:.4f} {dep:.1f} {st:.0f} {dp:.0f} {rk:.0f} {mw:.2f} 0 0 {title}")
+        elif fmt == "m":
+            if not data.has_tensor(i):
+                raise ValueError(f"event {names[i]} has no moment tensor (use the Aki & Richards format)")
+            M = data.tensors[i]
+            use = np.array([M[2, 2], M[1, 1], M[0, 0], -M[1, 2], M[0, 2], -M[0, 1]])  # rr tt pp rt rp tp
+            ex = int(np.floor(np.log10(np.abs(use).max())))
+            c = use / 10.0 ** ex
+            out.append(f"{lon:.4f} {lat:.4f} {dep:.1f} " + " ".join(f"{x:.4f}" for x in c) + f" {ex} 0 0 {title}")
+        else:
+            raise ValueError(f"unknown GMT meca format {fmt!r}")
+    return out
+
+
+# ---------------------------------------------------------------------- first-motion polarities
+def ray_vectors(azimuth, takeoff) -> np.ndarray:
+    """Unit rays (E, N, Up) leaving the source: azimuth from north, takeoff angle
+    from the downward vertical (0-180 deg; > 90 = upgoing)."""
+    a, i = np.radians(np.asarray(azimuth, float)), np.radians(np.asarray(takeoff, float))
+    return np.stack((np.sin(i) * np.sin(a), np.sin(i) * np.cos(a), -np.cos(i)), axis=-1)
+
+
+POLARITY_CODES = {"C": 1, "U": 1, "+": 1, "1": 1, "D": -1, "-": -1, "-1": -1}
+
+
+def parse_polarities(codes) -> np.ndarray:
+    out = []
+    for c in codes:
+        key = str(c).strip().upper()
+        if key not in POLARITY_CODES:
+            raise ValueError(f"unknown polarity {c!r}: use C/U/+/1 (compression, up) or D/-/-1 (dilatation, down)")
+        out.append(POLARITY_CODES[key])
+    return np.asarray(out, int)
+
+
+@dataclass(frozen=True)
+class PolarityFit:
+    best: tuple  # strike, dip, rake
+    misfits: int  # wrong polarities of the best solution
+    n: int
+    acceptable: np.ndarray  # (k, 3) all grid solutions with misfits <= best + tolerance
+    wrong: np.ndarray  # indices of the stations misfit by the best solution
+    max_kagan: float  # largest Kagan angle between the best and an acceptable solution
+    grid_steps: tuple
+
+
+def fit_polarities(rays: np.ndarray, polarity: np.ndarray, *, strike_step: float, dip_step: float,
+                   rake_step: float, tolerance: int) -> PolarityFit:
+    """Grid search for the double couples that best explain first-motion
+    polarities (sign of u.M.u: + compression). Among the solutions with the
+    fewest wrong polarities, the best is the one whose correct stations lie
+    farthest from the nodal planes (largest sum of p * u.M.u). ``tolerance``:
+    extra misfits allowed in the set of acceptable solutions (as in FPFIT)."""
+    rays = normalize(np.asarray(rays, float))
+    pol = np.asarray(polarity, int)
+    if len(rays) != len(pol) or len(rays) < 3:
+        raise ValueError("at least 3 polarities with ray directions are needed")
+    st = np.arange(0.0, 360.0, strike_step)
+    dp = np.arange(dip_step, 90.0 + 1e-9, dip_step)
+    rk = np.arange(-180.0, 180.0, rake_step)
+    S, D, R = (g.ravel() for g in np.meshgrid(st, dp, rk, indexing="ij"))
+    n, s = sdr_vectors(S, D, R)
+    un = rays @ n.T  # (stations, mechanisms)
+    us = rays @ s.T
+    amp = 2.0 * un * us  # u.M.u for M = n s' + s n'
+    score = pol[:, None] * amp
+    mis = (score < 0).sum(axis=0)
+    best_mis = int(mis.min())
+    cand = np.flatnonzero(mis == best_mis)
+    k = cand[np.argmax(score[:, cand].sum(axis=0))]
+    best = (float(S[k]), float(D[k]), float(R[k]))
+    acc = np.flatnonzero(mis <= best_mis + tolerance)
+    P0 = np.array(mechanism_axes(*best))
+    Pa, Ba, Ta = mechanism_axes(S[acc], D[acc], R[acc])
+    kag = kagan_matrix(np.vstack((P0[0], Pa)), np.vstack((P0[1], Ba)), np.vstack((P0[2], Ta)))[0, 1:]
+    return PolarityFit(best, best_mis, len(pol), np.column_stack((S[acc], D[acc], R[acc])),
+                       np.flatnonzero(score[:, k] < 0), float(kag.max()) if len(kag) else 0.0,
+                       (strike_step, dip_step, rake_step))

@@ -406,3 +406,13 @@ def test_azimuth_length_import_and_validation():
     assert d.subset([0, 1]).length.tolist() == d.length[:2].tolist()
     with pytest.raises(ValueError):
         AzimuthSet([10.0, 20.0], [5.0, 0.0])
+
+
+def test_header_detection_with_text_columns():
+    from openstereo.core.io import parse_table
+    t = parse_table("ST01 64.4 74.2 D\nST02 230.4 61.3 C\n")
+    assert t.header is None and len(t.rows) == 2  # station names are not a header
+    t2 = parse_table("station azimuth takeoff pol\nST01 64.4 74.2 D\nST02 230.4 61.3 C\n")
+    assert t2.header == ["station", "azimuth", "takeoff", "pol"] and len(t2.rows) == 2
+    t3 = parse_table("dipdir dip trend plunge sense\n120 40 100 38 N\n")
+    assert t3.header is not None and len(t3.rows) == 1

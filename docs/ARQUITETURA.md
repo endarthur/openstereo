@@ -332,6 +332,33 @@ diedro extensional, isto é, 100 − P %).
   de compressão/T pintados), por classe ou cor única, ordenação e páginas;
   diagrama de Kaverina com campos das classes.
 
+### 7.8 Sismologia: segunda etapa
+
+* **Vavryčuk (2014)**: inversão conjunta iterativa (Michael 1984 + escolha do
+  plano mais instável, I da eq. 16; tensão escalada σ1 = 1, σ2 = 1 − 2R,
+  σ3 = −1); 1.ª iteração com planos sorteados (semente explícita). Atrito fixo
+  0,6 por padrão. A busca de μ (0,2–1,2, maior instabilidade média) é opcional:
+  em testes sintéticos (falhas a 30° de σ1) ela escolhia μ baixo com escolha de
+  planos oscilante e errada; por isso só aceita execuções convergidas e não é o
+  padrão. Planos escolhidos podem ser aplicados ao dataset (plano de falha por
+  evento). Validação: 93 % dos planos corretos (máximo possível 92,5 % com o
+  tensor verdadeiro), σ1 < 5°.
+* **Kagan (1991)** em matriz (einsum) e agrupamento hierárquico por ligação
+  média com limiar; vista de comparação entre agências (mesmo evento).
+* **Hudson et al. (1989)**: (T, k) e (u, v) como no RFOC (Kim & Lees);
+  decomposição ISO = k, CLVD = 2|ε|, DC = 1 − 2|ε| da parte desviadora.
+* **Regime do World Stress Map** (Zoback 1992): NF/NS/SS/TS/TF/U e SHmax.
+* Importação de tabelas strike/dip/rake (opcionalmente magnitude).
+* Seleção por clique/laço nos diagramas e beach balls → "Subset".
+* Exportação para GMT meca (-Sa e -Sm).
+* **Polaridades de primeira chegada**: busca em grade de duplos-casais (como o
+  FPFIT); melhor solução = menor número de polaridades erradas e, entre as
+  empatadas, a que deixa as estações mais longe dos planos nodais; conjunto
+  aceitável (erros ≤ melhor + tolerância) e seu ângulo de Kagan máximo.
+* Corrigido: a leitura de tabelas tomava como cabeçalho a primeira linha de
+  dados quando a 1.ª coluna era texto (ex.: nome da estação). Agora só é
+  cabeçalho se tiver texto numa coluna numérica.
+
 ## 8. Próximos passos sugeridos
 
 1. Instaladores Windows (`.exe`/MSIX) e macOS (`.app` assinado) no CI.
