@@ -3,8 +3,10 @@
 A plugin adds features to OpenStereo without changing the program: new
 kinds of data, new layers on the stereonet and in the 3-D view, import
 formats, plot tabs, menu entries, context-menu actions and sections of the
-Statistics report. Seismology (focal mechanisms) and paleomagnetism are
-themselves plugins, in `src/openstereo/plugins/`. The base program keeps
+Statistics report. Seismology (focal mechanisms), paleomagnetism and direct
+toppling are themselves plugins, in `src/openstereo/plugins/`
+(`toppling.py` is a good model of a one-file plugin with a context-menu
+action, a dialog and a report section). The base program keeps
 the stereonets, rose and fabric diagrams, the 3-D view, statistics, fault
 analysis, paleostress and slope stability.
 

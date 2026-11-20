@@ -1,0 +1,108 @@
+"""Direct toppling plugin (plugins/toppling.py): the zones of Hudson &
+Harrison (1997) as in Rocscience Dips, checked on hand-made lines and planes."""
+import numpy as np
+import pytest
+from matplotlib.figure import Figure
+
+from openstereo.core.datasets import PlaneSet
+from openstereo.core.orientation import line_to_vector, plane_to_pole
+from openstereo.core.slope import SlopeParameters
+from openstereo.project import Layer, Project
+from openstereo_plugins.toppling import DirectTopplingStyle, direct_toppling, toppling_zones
+
+# slope face dipping south 70 deg: "into the slope" is north (000)
+P = SlopeParameters(face_dipdir=180.0, face_dip=70.0, friction=30.0, lateral_limit=20.0)
+
+
+@pytest.mark.parametrize("trend, plunge, zone", [
+    (0, 75, 2),     # into the slope, inside the friction cone (plunge >= 60)
+    (10, 61, 2),
+    (0, 40, 1),     # between the slope cone (plunge 20) and the friction cone (60)
+    (350, 25, 1),
+    (0, 19, 0),     # flatter than 90 - slope dip: outside the curved limit
+    (25, 40, 0),    # outside the lateral limits, outside the friction cone
+    (45, 75, 3),    # outside the lateral limits but near vertical: oblique toppling
+    (300, 70, 3),
+    (100, 75, 0),   # dips out of the slope (more than 90 deg from 000)
+    (180, 75, 0),
+    (0, 90, 2),     # vertical
+])
+def test_line_zones(trend, plunge, zone):
+    assert toppling_zones(line_to_vector(trend, plunge), P)[0] == zone
+    # lines are axes: the upward end of the same line is in the same zone
+    assert toppling_zones(-line_to_vector(trend, plunge), P)[0] == zone
+
+
+def test_zone_boundaries_and_vertical_face():
+    eps = 1e-6
+    assert toppling_zones(line_to_vector(20 - eps, 40), P)[0] == 1
+    assert toppling_zones(line_to_vector(20 + 1e-3, 40), P)[0] == 0
+    assert toppling_zones(line_to_vector(0, 20 + eps), P)[0] == 1
+    assert toppling_zones(line_to_vector(0, 60 + eps), P)[0] == 2
+    vertical = SlopeParameters(180.0, 90.0, 30.0, 20.0)  # zone 1 reaches the primitive (Dips)
+    assert toppling_zones(line_to_vector(0, 1), vertical)[0] == 1
+    # friction angle larger than the slope dip: zone 1 is empty, zone 2 ends at the slope cone
+    steep_phi = SlopeParameters(180.0, 40.0, 60.0, 20.0)
+    assert toppling_zones(line_to_vector(0, 55), steep_phi)[0] == 2
+    assert toppling_zones(line_to_vector(0, 45), steep_phi)[0] == 0
+
+
+def _planes_with_intersection(trend, plunge):
+    """Two planes whose intersection is the line trend/plunge."""
+    line = line_to_vector(trend, plunge)
+    h = np.array([1.0, 0.3, 0.0])
+    n1 = np.cross(line, h)
+    n2 = np.cross(line, n1)  # also contains the line, at 90 deg to the first plane
+    from openstereo.core.orientation import pole_to_plane
+    dd, d = pole_to_plane(np.array([n1 / np.linalg.norm(n1), n2 / np.linalg.norm(n2)]))
+    return dd, d
+
+
+def test_intersections_and_base_planes():
+    dd, d = _planes_with_intersection(0.0, 75.0)
+    res = direct_toppling(dd, d, P, 1000, 0)
+    assert len(res.lines) == 1 and res.line_zone[0] == 2
+    t = np.degrees(np.arctan2(res.lines[0, 0], res.lines[0, 1])) % 360
+    assert abs((t + 180) % 360 - 180) < 1e-6 and abs(np.degrees(np.arcsin(-res.lines[0, 2])) - 75) < 1e-6
+    # base planes: dipping out of the slope (180) at 10 deg -> non-sliding (zone 2);
+    # at 45 deg -> sliding (zone 1); dipping into the slope -> not counted; vertical -> no
+    res = direct_toppling([180, 180, 0, 180, 120], [10, 45, 10, 89, 10], P, 1000, 0)
+    assert list(res.pole_zone) == [2, 1, 0, 0, 3]
+    c = res.counts()
+    assert c[2][2] == 1 and c[1][2] == 1 and c[3][2] == 1 and abs(c[1][3] - 20.0) < 1e-12
+
+
+def test_pair_sampling_is_seeded():
+    rng = np.random.default_rng(3)
+    dd, d = rng.uniform(0, 360, 60), rng.uniform(5, 89, 60)
+    a = direct_toppling(dd, d, P, 500, 7)
+    b = direct_toppling(dd, d, P, 500, 7)
+    full = direct_toppling(dd, d, P, 10**6, 7)
+    assert a.sampled and not full.sampled and len(full.lines) == 60 * 59 // 2
+    assert np.array_equal(a.pairs, b.pairs) and len(a.lines) == 500
+    # every tested pair gives the same zone as in the full analysis
+    key = {tuple(p): z for p, z in zip(full.pairs, full.line_zone)}
+    assert all(key[tuple(p)] == z for p, z in zip(a.pairs, a.line_zone))
+
+
+def test_layer_draw_report_and_project(tmp_path):
+    rng = np.random.default_rng(11)
+    p = Project()
+    item = p.add("joints", PlaneSet(rng.uniform(0, 360, 40), rng.uniform(5, 89, 40)))
+    st = DirectTopplingStyle(face_dipdir=180, face_dip=70, friction=30, lateral_limit=20)
+    item.layers.append(Layer("direct_toppling", st, True))
+    from openstereo.plotting.stereonet import StereonetRenderer
+    r = StereonetRenderer(Figure())
+    r.draw(p)
+    assert r.errors == []
+    labels = [t.get_text() for t in r.ax.get_legend().get_texts()]
+    assert any("direct toppling" in t for t in labels) and any("base planes, zone 1" in t for t in labels)
+    from openstereo.report import item_report
+    html = item_report(item)
+    assert "Direct toppling (Hudson &amp; Harrison 1997)" in html and "Primary critical zone" in html
+    path = tmp_path / "t.osproj"
+    p.save(path)
+    lyr = Project.load(path).items[0].layer("direct_toppling")
+    assert lyr is not None and lyr.style.face_dip == 70
+    # poles drawn are those of the planes (sanity of the vectors used)
+    assert np.allclose(item.data.vectors, plane_to_pole(item.data.dipdir, item.data.dip))

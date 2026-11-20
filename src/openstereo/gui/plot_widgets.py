@@ -97,17 +97,36 @@ PlotPanel = _PlotPanel  # public name: base class for the plot panels of plugins
 
 # ====================================================================== stereonet
 class StereonetPanel(_PlotPanel):
-    MODES = (
-        ("info", "Info", "Hover: read attitude under the cursor; click: pick nearest measurement"),
-        ("rotate", "Rotate", "Drag to rotate the sphere (Shift+drag: spin about the view axis)"),
-        ("lasso", "Lasso", "Freehand selection of the current dataset (Shift: add, Ctrl: remove)"),
-        ("polygon", "Polygon", "Polygon selection: click vertices, close on the first one"),
-        ("cone", "Cone", "Drag from a centre to select measurements inside a cone (small circle)"),
-        ("measure", "Measure", "Drag between two points: angle and the plane containing both"),
-        ("set", "Set window", "Drag between opposite corners to add a set window to the current dataset "
-                              "(drag outside the circle to wrap it; Shift: add the window to the selected set)"),
-        ("digitize", "Digitize", "Click to add measurements to a digitized dataset (planes: click the pole); "
-                                 "right-click removes the last one"),
+    # toolbar, in this order: (key, icon, text, tooltip); a key in MODES is a
+    # mouse mode (checkable), the others are actions; None separates groups
+    MODES = ("info", "rotate", "measure", "digitize", "lasso", "polygon", "cone", "set")
+    TOOLS = (
+        ("info", "info", "Info", "Info: hover to read the attitude under the cursor; click to pick the "
+                                 "nearest measurement"),
+        ("rotate", "rotate", "Rotate", "Rotate the sphere: drag (Shift+drag spins about the view axis)"),
+        ("center", "center", "Centre on…", "Centre on…: rotate so that a given line plots at the centre"),
+        ("reset", "reset", "Reset rotation", "Reset rotation: remove the display rotation"),
+        None,
+        ("measure", "measure", "Measure", "Measure: drag between two points for the angle and the plane "
+                                          "containing both"),
+        ("digitize", "digitize", "Digitize", "Digitize: click to add measurements to a digitized dataset "
+                                             "(planes: click the pole); right-click removes the last one"),
+        None,
+        ("lasso", "lasso", "Lasso", "Lasso selection: freehand selection of the current dataset "
+                                    "(Shift: add, Ctrl: remove)"),
+        ("polygon", "polygon", "Polygon", "Polygon selection: click the vertices, close on the first one "
+                                          "(Shift: add, Ctrl: remove)"),
+        ("cone", "cone", "Cone", "Cone selection: drag from a centre to select the measurements inside a "
+                                 "small circle (Shift: add, Ctrl: remove)"),
+        ("set", "setwindow", "Set window", "Set window: drag between opposite corners to add a set window to "
+                                           "the current dataset (drag outside the circle to wrap it; Shift: add "
+                                           "the window to the selected set)"),
+        None,
+        ("subset", "subset", "Subset", "Subset: new dataset from the selected measurements"),
+        ("invert", "invert", "Invert", "Invert selection"),
+        ("clear", "clear", "Clear", "Clear selection"),
+        None,
+        ("export", "export", "Export…", "Export the stereonet as an image (PNG, SVG, PDF, EPS, TIFF)"),
     )
 
     def __init__(self, controller, parent=None):
@@ -119,31 +138,48 @@ class StereonetPanel(_PlotPanel):
         self._overlay = []
         self._measure = None
         self._drag_pending = False
+        self.toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+        self._icon_actions = []
         group = QActionGroup(self)
-        for key, label, tip in self.MODES:
-            a = QAction(label, self, checkable=True)
+        slots = {"center": self.center_on, "reset": self.reset_rotation,
+                 "subset": lambda: self.ctl.subset_from_selection(True), "invert": self.ctl.invert_selection,
+                 "clear": self.ctl.clear_selection, "export": lambda: export_figure(self, self.canvas.figure)}
+        for tool in self.TOOLS:
+            if tool is None:
+                self.toolbar.addSeparator()
+                continue
+            key, icon_name, text, tip = tool
+            a = QAction(text, self)
             a.setToolTip(tip)
             a.setStatusTip(tip)
             a.setData(key)
-            a.setChecked(key == "info")
-            group.addAction(a)
+            if key in self.MODES:
+                a.setCheckable(True)
+                a.setChecked(key == "info")
+                group.addAction(a)
+            else:
+                a.triggered.connect(slots[key])
             self.toolbar.addAction(a)
+            self._icon_actions.append((a, icon_name))
         group.triggered.connect(lambda a: self.set_mode(a.data()))
-        self.toolbar.addSeparator()
-        self.toolbar.addAction("Reset view", self.reset_rotation).setToolTip("Remove the display rotation")
-        self.toolbar.addAction("Centre on…", self.center_on).setToolTip("Rotate so that a given line plots at the centre")
-        self.toolbar.addSeparator()
-        self.toolbar.addAction("Subset", lambda: self.ctl.subset_from_selection(True)).setToolTip(
-            "New dataset from the selected measurements")
-        self.toolbar.addAction("Invert", self.ctl.invert_selection).setToolTip("Invert selection")
-        self.toolbar.addAction("Clear", self.ctl.clear_selection).setToolTip("Clear selection")
-        self.toolbar.addSeparator()
-        self.toolbar.addAction("Export…", lambda: export_figure(self, self.canvas.figure))
+        self._update_icons()
         c = self.canvas
         c.mpl_connect("motion_notify_event", self._on_motion)
         c.mpl_connect("button_press_event", self._on_press)
         c.mpl_connect("button_release_event", self._on_release)
         self.ctl.current_changed.connect(self._reset_selector)
+
+    def _update_icons(self):
+        from .icons import icon
+        color = self.palette().color(self.foregroundRole())
+        for a, name in self._icon_actions:
+            a.setIcon(icon(name, color))
+
+    def changeEvent(self, e):
+        super().changeEvent(e)
+        from PySide6.QtCore import QEvent
+        if e.type() == QEvent.Type.PaletteChange and getattr(self, "_icon_actions", None):
+            self._update_icons()  # light/dark theme changed
 
     # ------------------------------------------------------------ drawing
     def redraw(self):
@@ -183,7 +219,10 @@ class StereonetPanel(_PlotPanel):
             self._measure = None
             self.redraw()
         self._reset_selector()
-        tips = dict((k, t) for k, _, t in self.MODES)
+        for a, _ in self._icon_actions:  # keep the toolbar in step when the mode is set from code
+            if a.data() == mode and not a.isChecked():
+                a.setChecked(True)
+        tips = {t[0]: t[3] for t in self.TOOLS if t is not None}
         self.ctl.status.emit(tips[mode])
 
     def _reset_selector(self):

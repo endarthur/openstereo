@@ -56,10 +56,10 @@ from .orientation import normalize, to_lower_hemisphere, vector_to_line
 
 __all__ = ["METHODS", "DihedraResult", "compressional", "right_dihedra_analysis"]
 
-METHODS = {
+METHODS = {  # in chronological order
     "angelier_mechler": "Angelier & Mechler (1977)",
-    "delvaux": "Delvaux & Sperner (2003) improved",
     "lisle": "Lisle (1988) right trihedra",
+    "delvaux": "Delvaux & Sperner (2003) improved",
 }
 
 

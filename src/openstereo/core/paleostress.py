@@ -62,14 +62,14 @@ from .orientation import angle_between_vectors, normalize, to_lower_hemisphere, 
 __all__ = ["METHODS", "StressResult", "invert", "stress_regime", "shmax_azimuth", "mohr_points",
            "dilation_tendency", "BootstrapResult", "bootstrap"]
 
-METHODS = {
-    "angelier": "Angelier (1990) direct inversion",
-    "mostafa": "Mostafa (2005) iterative Angelier",
+METHODS = {  # in chronological order (as listed in the interface)
+    "turner": "Turner (1953) PTN",
+    "spang": "Spang (1972) NDA",
     "michael": "Michael (1984)",
+    "angelier": "Angelier (1990) direct inversion",
     "fry": "Fry (1999)",
     "shan": "Shan et al. (2004)",
-    "spang": "Spang (1972) NDA",
-    "turner": "Turner (1953) PTN",
+    "mostafa": "Mostafa (2005) iterative Angelier",
     "vavrycuk": "Vavryčuk (2014) joint, focal mechanisms",
 }
 

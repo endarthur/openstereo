@@ -20,7 +20,7 @@ Flexural toppling (Goodman & Bray 1976)
     |a_j - (a_f + 180)| <= lateral limit (dips into the slope)
 
 where a_f / psi_f are the dip direction / dip of the slope face and phi the
-friction angle. Direct toppling is not implemented yet.
+friction angle. Direct toppling is the plugin plugins/toppling.py.
 """
 from __future__ import annotations
 

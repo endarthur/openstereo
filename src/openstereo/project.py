@@ -101,8 +101,8 @@ class ContourStyle:
 class DihedraStyle:
     method: str = opt("angelier_mechler", "Method", "choice", choices={
         "angelier_mechler": "Angelier & Mechler (1977) counting",
-        "delvaux": "Delvaux & Sperner (2003) improved (Win-Tensor)",
-        "lisle": "Lisle (1988) right trihedra"})
+        "lisle": "Lisle (1988) right trihedra",
+        "delvaux": "Delvaux & Sperner (2003) improved (Win-Tensor)"})
     reject: str = opt("none", "Reject incompatible faults (Delvaux)", "choice", choices={
         "none": "no", "2": "CD > mean + 2 s.d.", "1": "CD > mean + 1 s.d."})
     field_threshold: float = opt(100.0, "σ1/σ3 field threshold % (Lisle)", "float", min=51.0, max=100.0, step=1.0)
@@ -223,11 +223,10 @@ class PTStyle:
 
 @dataclass
 class PaleostressStyle:
-    method: str = opt("angelier", "Inversion method", "choice", choices={
-        "angelier": "Angelier (1990) direct inversion", "mostafa": "Mostafa (2005) iterative",
-        "michael": "Michael (1984)", "fry": "Fry (1999)", "shan": "Shan et al. (2004)",
-        "spang": "Spang (1972) NDA", "turner": "Turner (1953) PTN",
-        "vavrycuk": "Vavryčuk (2014) joint inversion, focal mechanisms"})
+    method: str = opt("angelier", "Inversion method", "choice", choices={  # chronological
+        "turner": "Turner (1953) PTN", "spang": "Spang (1972) NDA", "michael": "Michael (1984)",
+        "angelier": "Angelier (1990) direct inversion", "fry": "Fry (1999)", "shan": "Shan et al. (2004)",
+        "mostafa": "Mostafa (2005) iterative", "vavrycuk": "Vavryčuk (2014) joint inversion, focal mechanisms"})
     alpha_deg: float = opt(30.0, "Angle σ1 to fault plane (Spang, Turner)", "float", min=10.0, max=80.0, step=1.0)
     pt_weighting: str = opt("exact", "P/T construction (Spang, Turner)", "choice", choices={
         "exact": "exact angle", "sg2ps": "linear weights (as SG2PS)"})

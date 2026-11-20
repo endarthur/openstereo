@@ -35,13 +35,16 @@ GIS-like layer interface and interactive stereonets.
   adjustable transparency.
 * Plugins: Python files in a plugins folder add data types, layers,
   import formats, plot tabs and menu entries (see [docs/PLUGINS.md](docs/PLUGINS.md)).
-  Two come with the program:
+  Three come with the program:
   * Seismology: focal mechanisms (GCMT NDK, ISC CSV), beach balls, Kaverina and
     Hudson diagrams, rupture classes (Álvarez-Gómez 2019), Kagan angle and clusters,
     CLVD ratio, first-motion polarity fit, GMT export; nodal planes usable by every fault tool.
   * Paleomagnetism: directions and anisotropy tensors (AMS), MagIC import, Fisher
     statistics, tilt correction, VGPs, fold and reversal tests, Hext/Jelinek and
     bootstrap ellipses, Pj-T and Flinn diagrams.
+  * Direct toppling (single-file plugin, `plugins/toppling.py`): kinematic analysis of
+    Hudson & Harrison (1997) as in Dips - critical intersections (zones 1-2) and
+    oblique toppling (zone 3), sliding and non-sliding base planes.
 * Slope stability: kinematic analysis for planar sliding, wedge sliding and
   flexural toppling (Markland test; Wyllie & Mah 2004).
 * Fault-slip analysis: Angelier and slip-linear (Hoeppner) plots, P/T axes,
@@ -109,7 +112,7 @@ src/openstereo/
   plugin_loader.py  finds and loads plugins (openstereo_plugins.<name>)
   plotting/      matplotlib renderers (stereonet, rose, fabric, 3-D) - no Qt
   gui/           PySide6 interface
-  plugins/       built-in plugins: seismology/, paleomag/ (science, plots, interface, sample data)
+  plugins/       built-in plugins: seismology/, paleomag/ (folders), toppling.py (one file)
 docs/PLUGINS.md  how to write a plugin (example: docs/plugin_example/beta_diagram.py)
 packaging/linux, packaging/windows  portable bundles (python-build-standalone + pinned wheels)
 ```

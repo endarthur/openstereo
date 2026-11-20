@@ -419,7 +419,14 @@ O programa-base tem as redes estereográficas, roseta, diagramas de fábrica,
 3D, estatística, falhas, paleotensão e taludes. Sismologia (mecanismos focais)
 e paleomagnetismo/ASM são **plug-ins** (`src/openstereo/plugins/seismology/`
 e `paleomag/`): ciência, desenho, interface e dados de exemplo ficam dentro de
-cada um, e o núcleo não sabe que eles existem. Guia para quem escreve
+cada um, e o núcleo não sabe que eles existem. O tombamento direto
+(`plugins/toppling.py`, um arquivo só) foi o primeiro recurso novo feito
+direto como plug-in: critérios de Hudson & Harrison (1997) como no Dips
+(zonas 1 e 2 entre os limites laterais, acima de 90° − mergulho do talude,
+separadas pelo cone de atrito; zona 3 oblíqua dentro do cone de atrito;
+planos de base pelos polos, deslizantes na zona 1). Validado com retas e
+planos construídos para cada zona e fronteira (`tests/test_toppling.py`);
+não há resultado de referência externo. Guia para quem escreve
 plug-ins: `docs/PLUGINS.md`.
 
 * **Registros** (`registry.py`, sem Qt): tipos de dado, tipos de camada (com o
