@@ -285,22 +285,6 @@ class PaleostressStyle:
 
 
 @dataclass
-class SlopeStyle:
-    face_dipdir: float = opt(180.0, "Slope dip direction", "float", min=0.0, max=360.0, step=1.0)
-    face_dip: float = opt(60.0, "Slope dip", "float", min=1.0, max=90.0, step=1.0)
-    friction: float = opt(30.0, "Friction angle", "float", min=0.0, max=89.0, step=1.0)
-    lateral_limit: float = opt(20.0, "Lateral limits (+/- deg)", "float", min=1.0, max=90.0, step=1.0)
-    max_pairs: int = opt(200_000, "Max. plane pairs for wedges", "int", min=100, max=5_000_000)
-    seed: int = opt(0, "Random seed (pair sampling)", "int", min=0, max=2**31 - 1)
-    show_planar: bool = opt(True, "Planar sliding", "bool")
-    show_wedge: bool = opt(True, "Wedge sliding", "bool")
-    face_color: str = opt("#000000", "Slope face colour", "color")
-    planar_color: str = opt("#d62728", "Planar critical colour", "color")
-    wedge_color: str = opt("#9467bd", "Wedge critical colour", "color")
-    size: float = opt(5.0, "Critical marker size", "float", min=1.0, max=20.0, step=0.5)
-
-
-@dataclass
 class TraverseSettings:
     """Sampling traverse of a dataset, for the Terzaghi (1965) weighting."""
     kind: str = opt("none", "Traverse", "choice", choices={
@@ -359,7 +343,6 @@ for _kind, _label, _style, _target, _z in (
     ("pt_axes", "P/T axes", PTStyle, "stereonet", 350),
     ("dihedra", "Right dihedra", DihedraStyle, "stereonet", 100),
     ("paleostress", "Paleostress inversion", PaleostressStyle, "stereonet", 400),
-    ("slope", "Kinematic analysis (slope)", SlopeStyle, "stereonet", 250),
     ("set_window", "Set window", SetWindowStyle, "stereonet", 450),
     ("rose", "Rose diagram", RoseStyle, "rose", 300),
     ("fabric", "Fabric diagrams", FabricStyle, "fabric", 300),
@@ -555,7 +538,7 @@ def default_layers(kind: str, n: int, color: str) -> list[Layer]:
 def apply_color(item: DatasetItem, color: str) -> None:
     """Use one colour for every layer of a dataset (points, lines, rose,
     fabric, arrows: the styles that declare DATASET_COLOR). Analysis layers
-    with semantic colours (eigenvectors, stress axes, slope criteria, density
+    with semantic colours (eigenvectors, stress axes, density
     colour maps) are left unchanged."""
     for lyr in item.layers:
         for name in getattr(lyr.style, "DATASET_COLOR", ()):

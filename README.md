@@ -42,12 +42,10 @@ GIS-like layer interface and interactive stereonets.
   * Paleomagnetism: directions and anisotropy tensors (AMS), MagIC import, Fisher
     statistics, tilt correction, VGPs, fold and reversal tests, Hext/Jelinek and
     bootstrap ellipses, Pj-T and Flinn diagrams.
-  * Toppling (single-file plugin, `plugins/toppling.py`): flexural toppling
-    (Goodman & Bray 1976) and direct toppling (Hudson & Harrison 1997, as in Dips) -
-    critical intersections (zones 1-2), oblique toppling (zone 3), sliding and
-    non-sliding base planes.
-* Slope stability: kinematic analysis for planar and wedge sliding (Markland
-  test; Wyllie & Mah 2004); toppling in the Toppling plugin.
+  * Kinematic analysis (slope stability): planar and wedge sliding (Markland test;
+    Wyllie & Mah 2004), flexural toppling (Goodman & Bray 1976) and direct toppling
+    (Hudson & Harrison 1997, as in Dips: critical intersections in zones 1-2, oblique
+    toppling in zone 3, sliding and non-sliding base planes), on one layer.
 * Fault-slip analysis: Angelier and slip-linear (Hoeppner) plots, P/T axes,
   right dihedra (Angelier & Mechler 1977; Delvaux & Sperner 2003 improved
   right dihedron with R estimate and counting-deviation rejection; Lisle 1988 right trihedra) and paleostress inversion with
@@ -101,7 +99,6 @@ src/openstereo/
     stats.py        eigen analysis, Fisher statistics
     density.py      density on a Fibonacci grid (cached, rotation-independent)
     faults.py       sense of slip, P/T, right dihedra, Michael inversion
-    slope.py        kinematic analysis
     circular.py     rose-diagram statistics
     transforms.py   rotation and merging of datasets
     datasets.py     immutable datasets with cached derived quantities
@@ -113,7 +110,7 @@ src/openstereo/
   plugin_loader.py  finds and loads plugins (openstereo_plugins.<name>)
   plotting/      matplotlib renderers (stereonet, rose, fabric, 3-D) - no Qt
   gui/           PySide6 interface
-  plugins/       built-in plugins: seismology/, paleomag/ (folders), toppling.py (one file)
+  plugins/       built-in plugins: seismology/, paleomag/, kinematics/
 docs/PLUGINS.md  how to write a plugin (example: docs/plugin_example/beta_diagram.py)
 packaging/linux, packaging/windows  portable bundles (python-build-standalone + pinned wheels)
 ```

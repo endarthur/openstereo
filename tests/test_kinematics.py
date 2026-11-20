@@ -1,15 +1,18 @@
-"""Toppling plugin (plugins/toppling.py): flexural toppling (Goodman & Bray
-1976) and the direct-toppling zones of Hudson & Harrison (1997) as in
-Rocscience Dips, checked on hand-made lines and planes."""
+"""Kinematic-analysis plugin (plugins/kinematics): planar and wedge sliding,
+flexural toppling (Goodman & Bray 1976) and the direct-toppling zones of
+Hudson & Harrison (1997) as in Rocscience Dips, checked on hand-made lines
+and planes."""
 import numpy as np
 import pytest
 from matplotlib.figure import Figure
 
 from openstereo.core.datasets import PlaneSet
 from openstereo.core.orientation import line_to_vector, plane_to_pole
-from openstereo.core.slope import SlopeParameters
+from openstereo.core.orientation import vector_to_line
 from openstereo.project import Layer, Project
-from openstereo_plugins.toppling import TopplingStyle, direct_toppling, flexural_toppling, toppling_zones
+from openstereo_plugins.kinematics import SlopeStyle
+from openstereo_plugins.kinematics.analysis import (SlopeParameters, direct_toppling, flexural_toppling,
+                                                    kinematic_analysis, toppling_zones)
 
 # slope face dipping south 70 deg: "into the slope" is north (000)
 P = SlopeParameters(face_dipdir=180.0, face_dip=70.0, friction=30.0, lateral_limit=20.0)
@@ -90,29 +93,47 @@ def test_layer_draw_report_and_project(tmp_path):
     rng = np.random.default_rng(11)
     p = Project()
     item = p.add("joints", PlaneSet(rng.uniform(0, 360, 40), rng.uniform(5, 89, 40)))
-    st = TopplingStyle(face_dipdir=180, face_dip=70, friction=30, lateral_limit=20)
-    item.layers.append(Layer("toppling", st, True))
+    st = SlopeStyle(face_dipdir=180, face_dip=70, friction=30, lateral_limit=20)
+    item.layers.append(Layer("slope", st, True))
     from openstereo.plotting.stereonet import StereonetRenderer
     r = StereonetRenderer(Figure())
     r.draw(p)
     assert r.errors == []
     labels = [t.get_text() for t in r.ax.get_legend().get_texts()]
-    assert any(": toppling, slope 180/70" in t for t in labels) and any("base planes, zone 1" in t for t in labels)
-    assert any("flexural toppling (poles)" in t for t in labels)
+    assert any(": slope 180/70" in t for t in labels) and any("base planes zone 1" in t for t in labels)
+    for what in ("planar sliding", "wedge sliding", "flexural toppling", "direct toppling, intersections zone 2"):
+        assert any(what in t for t in labels), what
     from openstereo.report import item_report
     html = item_report(item)
-    assert "Direct toppling (Hudson &amp; Harrison 1997)" in html and "Primary critical zone" in html
-    assert "Flexural toppling (Goodman &amp; Bray 1976)" in html
+    assert "Direct toppling (Hudson &amp; Harrison 1997)" in html and "primary zone (1 + 2)" in html
+    assert "Flexural toppling (Goodman &amp; Bray 1976)" in html and "Planar sliding" in html
     path = tmp_path / "t.osproj"
     p.save(path)
-    lyr = Project.load(path).items[0].layer("toppling")
+    lyr = Project.load(path).items[0].layer("slope")
     assert lyr is not None and lyr.style.face_dip == 70
     # poles drawn are those of the planes (sanity of the vectors used)
     assert np.allclose(item.data.vectors, plane_to_pole(item.data.dipdir, item.data.dip))
 
 
+def test_kinematic_planar():
+    p = SlopeParameters(face_dipdir=90, face_dip=60, friction=30, lateral_limit=20)
+    dd = np.array([90.0, 90.0, 90.0, 150.0, 270.0, 270.0])
+    d = np.array([45.0, 20.0, 70.0, 45.0, 80.0, 40.0])
+    r = kinematic_analysis(dd, d, p, max_pairs=1000, rng=np.random.default_rng(0))
+    assert r.planar.tolist() == [True, False, False, False, False, False]
+
+
+def test_kinematic_wedge():
+    p = SlopeParameters(face_dipdir=180, face_dip=70, friction=30, lateral_limit=20)
+    # symmetric wedge plunging 45 towards 180
+    r = kinematic_analysis(np.array([135.0, 225.0]), np.array([55.0, 55.0]), p, 10, np.random.default_rng(0))
+    assert len(r.wedge_pairs) == 1
+    t, pl = vector_to_line(r.wedge_lines[0])
+    assert np.isclose(t, 180.0) and 30 < pl < 70
+
+
 def test_flexural_toppling():
-    # moved from the base kinematic analysis (test_core): same planes, same result
+    # same planes and result as the flexural test of the base program before the plugin
     p = SlopeParameters(face_dipdir=90, face_dip=60, friction=30, lateral_limit=20)
     dd = np.array([90.0, 90.0, 90.0, 150.0, 270.0, 270.0])
     d = np.array([45.0, 20.0, 70.0, 45.0, 80.0, 40.0])
@@ -122,9 +143,24 @@ def test_flexural_toppling():
     assert flexural_toppling([270.0], [60.0], p).tolist() == [False]  # strict inequality at the slip limit
 
 
-def test_menu_and_context_actions(tmp_path):
+def test_menu_context_and_old_projects(tmp_path):
+    import json
     from openstereo import registry as R
-    assert [a.text for a in R.MENU_ACTIONS if a.plugin == "toppling"] == ["Toppling analysis (flexural, direct)…"]
+    assert [a.text for a in R.MENU_ACTIONS if a.plugin == "kinematics"] == ["Kinematic analysis (slope stability)…"]
     p = Project()
     item = p.add("x", PlaneSet([10, 20], [30, 40]))
-    assert "Add toppling analysis (slope)…" in [a.text for a in R.context_actions(item, None)]
+    assert "Add kinematic analysis (slope)…" in [a.text for a in R.context_actions(item, None)]
+    # a project saved by the base program (before the plugin): same layer kind and style, all tests now on
+    old = {"kind": "slope", "visible": True, "style_type": "SlopeStyle",
+           "style": {"face_dipdir": 120.0, "face_dip": 65.0, "friction": 32.0, "lateral_limit": 25.0,
+                     "max_pairs": 1000, "seed": 3, "show_planar": True, "show_wedge": False,
+                     "show_toppling": False, "toppling_color": "#00ff00", "size": 6.0}}
+    d = p.to_dict()
+    d["items"][0]["layers"].append(old)
+    path = tmp_path / "old.osproj"
+    path.write_text(json.dumps(d))
+    lyr = Project.load(path).items[0].layer("slope")
+    st = lyr.style
+    assert (st.face_dipdir, st.friction, st.show_wedge, st.show_toppling, st.toppling_color) == \
+        (120.0, 32.0, False, False, "#00ff00")
+    assert st.show_direct  # new test, on by default

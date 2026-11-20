@@ -83,11 +83,11 @@ Rodar a suíte inteira antes de cada entrega; ela não pode quebrar.
 * `report.py` — relatório HTML (aba Statistics).
 * **Plug-ins** (guia: `docs/PLUGINS.md`): `registry.py` (registros, sem Qt) e
   `plugin_loader.py`. O programa-base é redes, roseta, fábrica, 3D,
-  estatística, falhas, paleotensão e taludes; **sismologia e paleomag são
-  plug-ins** em `src/openstereo/plugins/seismology/` e `paleomag/` (ciência,
-  desenho, GUI e dados de exemplo dentro de cada um); tombamento (flexural e
-  direto) é o plug-in de um arquivo `plugins/toppling.py` — a análise
-  cinemática do programa-base faz só deslizamento planar e em cunha. O núcleo não importa
+  estatística, falhas e paleotensão; **sismologia, paleomag e análise
+  cinemática de taludes são plug-ins** em `src/openstereo/plugins/seismology/`,
+  `paleomag/` e `kinematics/` (ciência, desenho, GUI e dados de exemplo dentro
+  de cada um; a análise cinemática faz planar, cunha, tombamento flexural e
+  direto numa camada `slope`, tudo ligado por padrão). O núcleo não importa
   nada dos plug-ins nem testa `kind` deles: o que for específico entra por um
   registro. Funcionalidade nova e opcional → de preferência um plug-in.
   Plug-ins são importados como `openstereo_plugins.<nome>`; os pacotes levam a

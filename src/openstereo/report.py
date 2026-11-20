@@ -10,7 +10,6 @@ from . import registry as R
 from .core.orientation import vector_to_line
 from .core.dihedra import METHODS as DMETHODS
 from .core.paleostress import METHODS, dilation_tendency
-from .core.slope import SlopeParameters, kinematic_analysis
 from .plotting.rose import rose_values
 from .project import GRID_DETAIL, Project
 
@@ -202,16 +201,6 @@ def item_report(item) -> str:
         rows.append(_row(f"Circular mean of {what} ({wlabel})",
                          f"{cs.mean:05.1f}° ({'axial' if axial else 'vector'}), "
                          f"R̄ = {cs.mean_resultant:.3f}, circular s.d. = {cs.circular_std:.1f}°"))
-    for lyr in item.layers:
-        if lyr.kind == "slope" and d.kind == "planes":
-            st = lyr.style
-            p = SlopeParameters(st.face_dipdir, st.face_dip, st.friction, st.lateral_limit)
-            res = kinematic_analysis(d.dipdir, d.dip, p, st.max_pairs, np.random.default_rng(st.seed))
-            rows.append(_row("Kinematic analysis", f"slope {st.face_dipdir:05.1f}/{st.face_dip:04.1f}, "
-                             f"φ = {st.friction:g}°, lateral limits ±{st.lateral_limit:g}°"))
-            for k, (c, tot, pct) in res.summary().items():
-                note = " (random sample of pairs)" if k.startswith("Wedge") and res.pairs_sampled else ""
-                rows.append(_row(f"  · {k}", f"{c} / {tot} ({pct:.1f} %){note}"))
     tv = item.traverse
     if tv.kind != "none" and d.kind in ("planes", "faults"):
         where = (f"trend/plunge {tv.trend:05.1f}/{tv.plunge:04.1f}" if tv.kind == "linear"

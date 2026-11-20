@@ -1,4 +1,4 @@
-"""Dialogs: data import (file or pasted text), rotation, merge, slope analysis."""
+"""Dialogs: data import (file or pasted text), rotation, merge."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -196,27 +196,6 @@ class RotateDialog(QDialog):
 
     def values(self):
         return self.trend.value(), self.plunge.value(), self.angle.value()
-
-
-class SlopeDialog(QDialog):
-    def __init__(self, item_name: str, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle(f"Kinematic analysis — {item_name}")
-        form = QFormLayout(self)
-        form.addRow(QLabel("Markland-type kinematic tests (planar and wedge sliding; toppling:\n"
-                           "Toppling plugin). All values can be edited later in Properties."))
-        self.dipdir = _spin(0, 360, 180)
-        self.dip = _spin(1, 90, 60)
-        self.friction = _spin(0, 89, 30)
-        self.lateral = _spin(1, 90, 20)
-        form.addRow("Slope face dip direction", self.dipdir)
-        form.addRow("Slope face dip", self.dip)
-        form.addRow("Friction angle φ", self.friction)
-        form.addRow("Lateral limits (±)", self.lateral)
-        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        bb.accepted.connect(self.accept)
-        bb.rejected.connect(self.reject)
-        form.addRow(bb)
 
 
 class MergeDialog(QDialog):

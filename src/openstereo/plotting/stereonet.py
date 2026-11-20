@@ -26,10 +26,9 @@ from ..core.geometry import (
     project_polylines,
     small_circle_points,
 )
-from ..core.orientation import line_to_vector, plane_to_pole, to_lower_hemisphere, vector_to_line
+from ..core.orientation import to_lower_hemisphere, vector_to_line
 from ..core.density import fibonacci_hemisphere
 from ..core.projection import View
-from ..core.slope import SlopeParameters, kinematic_analysis
 from ..project import GRID_DETAIL, Project
 
 __all__ = ["StereonetRenderer", "view_from_settings", "contour_levels", "tendency_levels"]
@@ -310,8 +309,6 @@ class StereonetRenderer:
         elif k == "paleostress":
             h_p, cs = self._paleostress(item, layer, view, z, fs)
             handles += h_p
-        elif k == "slope":
-            handles += self._slope(item, layer, view, z, fs)
         elif k == "set_window":
             handles += self._set_window(item, layer, view, z)
         else:
@@ -706,54 +703,3 @@ class StereonetRenderer:
         handles.append(Line2D([], [], color=st.color, marker=r"$\rightarrow$", ls="none", ms=10,
                               label=f"{item.name} ({layer.label.lower()})"))
         return handles
-
-    def _slope(self, item, layer, view: View, z, fs):
-        ax = self.ax
-        st = layer.style
-        d = item.data
-        p = SlopeParameters(st.face_dipdir, st.face_dip, st.friction, st.lateral_limit)
-        res = kinematic_analysis(d.dipdir, d.dip, p, st.max_pairs, np.random.default_rng(st.seed))
-        h = []
-        face = plane_to_pole(st.face_dipdir, st.face_dip)
-        X, Y = lower_great_circles(face[None], view)
-        (hh,) = ax.plot(X, Y, color=st.face_color, lw=1.8, zorder=z, label=f"Slope {st.face_dipdir:03.0f}/{st.face_dip:02.0f}")
-        h.append(hh)
-        vertical = np.array([0.0, 0.0, -1.0])
-        if st.show_planar:
-            # daylight envelope: poles of planes whose dip vector lies on the face
-            gc = great_circle_points(face[None], 721)[0]
-            gc = gc[gc[:, 2] < -1e-9]
-            trend, plunge = vector_to_line(gc)
-            env = line_to_vector(trend + 180.0, 90.0 - plunge)
-            order = np.argsort((trend - st.face_dipdir + 180.0) % 360.0)
-            X, Y = project_polylines(env[order][None], view, axial=False)
-            ax.plot(X, Y, color=st.planar_color, lw=1.0, ls="--", zorder=z)
-            X, Y = project_polylines(small_circle_points(vertical, st.friction), view, axial=True)
-            ax.plot(X, Y, color=st.planar_color, lw=0.8, ls=":", zorder=z)
-            self._lateral_lines(st.face_dipdir + 180.0, st.lateral_limit, st.planar_color, view, z)
-            crit = res.planar
-            X, Y = view.project_axes(d.vectors[crit])
-            (hh,) = ax.plot(X, Y, ls="none", marker="o", ms=st.size, mfc=st.planar_color, mec="black",
-                            mew=0.3, zorder=z + 0.5, clip_on=False,
-                            label=f"Planar: {crit.sum()}/{len(crit)} ({100 * crit.mean():.1f}%)")
-            h.append(hh)
-        if st.show_wedge:
-            X, Y = project_polylines(small_circle_points(vertical, 90.0 - st.friction), view, axial=True)
-            ax.plot(X, Y, color=st.wedge_color, lw=0.8, ls=":", zorder=z)
-            X, Y = view.project_axes(res.wedge_lines) if len(res.wedge_lines) else ([], [])
-            lab = (f"Wedge: {len(res.wedge_pairs)}/{res.n_pairs_tested} intersections "
-                   f"({100 * len(res.wedge_pairs) / max(1, res.n_pairs_tested):.1f}%)"
-                   + (" [sampled]" if res.pairs_sampled else ""))
-            (hh,) = ax.plot(X, Y, ls="none", marker="^", ms=st.size * 0.8, mfc=st.wedge_color, mec="none",
-                            alpha=0.6, zorder=z + 0.4, clip_on=False, label=lab)
-            h.append(hh)
-        return h
-
-    def _lateral_lines(self, azimuth, limit, color, view, z):
-        t = np.radians(np.linspace(0.0, 90.0, 91))
-        curves = []
-        for az in (azimuth - limit, azimuth + limit):
-            hdir = line_to_vector(az, 0.0)
-            curves.append(np.cos(t)[:, None] * hdir[None] + np.sin(t)[:, None] * np.array([0, 0, -1.0])[None])
-        X, Y = project_polylines(np.array(curves), view, axial=False)
-        self.ax.plot(X, Y, color=color, lw=0.8, ls=":", zorder=z)

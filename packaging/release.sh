@@ -10,7 +10,8 @@
 #      pyproject.toml if they have another one (normally they already have it:
 #      the previous delivery moved the code to it);
 #   2. the whole test suite (python -m pytest -q) must pass;
-#   3. commit of all changes with the message given (skipped if nothing changed);
+#   3. commit of all changes with the message given (skipped if nothing changed;
+#      if a later step fails, run the script again: the commit is not repeated);
 #   4. packaging/linux/build_bundle.sh (and packaging/windows/build_bundle.sh);
 #   5. tag v<version> (stops if it already exists);
 #   6. ../historico-zips/openstereo-<version>-src.zip from the tag and the
@@ -27,6 +28,9 @@ V="$1"
 MSG="$2"
 WINDOWS=0
 [ "${3:-}" = "--windows" ] && WINDOWS=1
+
+STEP="start"
+trap 'echo; echo "*** release.sh STOPPED at step: $STEP (see the messages above). Nothing after this step was done." >&2' ERR
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
@@ -60,10 +64,10 @@ if [ "$(current)" != "$V" ] || ! grep -q "^version = \"$V\"" pyproject.toml; the
   setversion "$V"
 fi
 
-echo "==> tests"
+STEP="tests"; echo "==> tests"
 python -m pytest -q
 
-echo "==> commit"
+STEP="commit"; echo "==> commit"
 git add -A
 if git diff --cached --quiet; then
   echo "    nothing to commit"
@@ -72,14 +76,14 @@ else
   git log -1 --oneline
 fi
 
-echo "==> Linux package"
+STEP="Linux package"; echo "==> Linux package"
 bash packaging/linux/build_bundle.sh
 if [ "$WINDOWS" = 1 ]; then
-  echo "==> Windows package"
+  STEP="Windows package"; echo "==> Windows package"
   bash packaging/windows/build_bundle.sh
 fi
 
-echo "==> tag v$V, source zip, packages to releases/"
+STEP="tag, source zip, releases"; echo "==> tag v$V, source zip, packages to releases/"
 git tag "v$V"
 git archive --format=zip --prefix=openstereo/ -o "$ZIPS/openstereo-$V-src.zip" "v$V"
 mv -n "dist/OpenStereo-$V-linux-x86_64.tar.xz" "$RELEASES/"
@@ -87,7 +91,7 @@ if [ "$WINDOWS" = 1 ]; then
   mv -n "dist/OpenStereo-$V-windows-x86_64.zip" "$RELEASES/"
 fi
 
-echo "==> next version $NEXT"
+STEP="next version"; echo "==> next version $NEXT"
 setversion "$NEXT"
 git commit -q -am "Bump version to $NEXT"
 

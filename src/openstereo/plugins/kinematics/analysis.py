@@ -1,0 +1,227 @@
+"""Kinematic analysis of rock slopes (Markland test and its extensions):
+planar sliding, wedge sliding, flexural toppling and direct toppling.
+No Qt, no matplotlib.
+
+Sliding criteria follow Wyllie & Mah (2004) *Rock Slope Engineering*, 4th
+ed., and Hoek & Bray (1981):
+
+Planar sliding (for each discontinuity with dip direction a_j, dip psi_j)
+    psi_j > phi                         (steeper than the friction angle)
+    psi_j < psi_f                       (daylights in the slope face)
+    |a_j - a_f| <= lateral limit        (roughly parallel to the face)
+
+Wedge sliding (for each pair of discontinuities, line of intersection
+with trend a_i, plunge psi_i)
+    psi_i > phi
+    psi_i < apparent dip of the face along a_i:
+             tan(psi_app) = tan(psi_f) * cos(a_i - a_f)
+    |a_i - a_f| < 90                    (intersection points out of the face)
+
+Flexural toppling (Goodman & Bray 1976), for each plane:
+    (90 - psi_j) + phi < psi_f
+    |a_j - (a_f + 180)| <= lateral limit (dips into the slope)
+On the net: poles beyond the slip limit (a small circle of radius
+90 - (psi_f - phi) about the vertical), within the lateral limits about
+the slope dip direction.
+
+Direct toppling (Hudson & Harrison 1997, Engineering Rock Mechanics: An
+Introduction to the Principles, Pergamon; as in Rocscience Dips). For a line
+(lower hemisphere) with trend a and plunge p, let d = |a - (a_f + 180)|
+(0-180), its angle to the direction *into* the slope.
+  Intersections of every pair of planes (the axes of possible blocks):
+    zone 1   d <= L  and  90 - psi_f <= p < 90 - phi
+    zone 2   d <= L  and  p >= 90 - psi_f  and  p >= 90 - phi
+             (inside the friction cone: steeper, the greater risk)
+    zone 3   L < d <= 90  and  p >= 90 - phi   (oblique toppling of
+             near-vertical intersections outside the lateral limits)
+    Zones 1 + 2 are the primary critical zone; zone 3 the secondary one. The
+    curved limit p >= 90 - psi_f keeps the angle between the face and the
+    blocks <= 90 deg.
+  Base planes (poles, same zones): planes dipping out of the slope that
+  undercut the blocks. Poles in zone 1 are release planes that can also
+  slide (dip between phi and psi_f); poles in zones 2 and 3 (inside the
+  friction cone) are release planes only. Planes dipping into the slope are
+  not counted.
+  Percentages: critical intersections / all intersections tested; base
+  planes / all planes.
+
+where a_f / psi_f are the dip direction / dip of the slope face, phi the
+friction angle and L the lateral limit. With more plane pairs than
+``max_pairs``, a random sample of pairs (seeded) is tested, for wedges and
+for direct toppling.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from openstereo.core.geometry import plane_intersection
+from openstereo.core.orientation import plane_to_pole, to_lower_hemisphere, vector_to_line
+
+__all__ = ["SlopeParameters", "KinematicResult", "kinematic_analysis", "angular_difference", "flexural_toppling",
+           "toppling_zones", "direct_toppling", "DirectTopplingResult", "ZONE_NAMES"]
+
+ZONE_NAMES = {1: "zone 1", 2: "zone 2 (inside friction cone)", 3: "zone 3 (oblique)"}
+
+
+def angular_difference(a, b) -> np.ndarray:
+    """Smallest absolute difference between azimuths (deg, 0..180)."""
+    d = (np.asarray(a, float) - np.asarray(b, float)) % 360.0
+    return np.minimum(d, 360.0 - d)
+
+
+@dataclass(frozen=True)
+class SlopeParameters:
+    face_dipdir: float
+    face_dip: float
+    friction: float
+    lateral_limit: float
+
+    def __post_init__(self):
+        if not 0 < self.face_dip <= 90:
+            raise ValueError("slope face dip must be in (0, 90]")
+        if not 0 <= self.friction < 90:
+            raise ValueError("friction angle must be in [0, 90)")
+        if not 0 < self.lateral_limit <= 90:
+            raise ValueError("lateral limit must be in (0, 90]")
+
+
+@dataclass(frozen=True)
+class KinematicResult:
+    params: SlopeParameters
+    n_planes: int
+    planar: np.ndarray  # bool per plane
+    wedge_pairs: np.ndarray  # (k, 2) indices of critical pairs
+    wedge_lines: np.ndarray  # (k, 3) critical intersection lines
+    n_pairs_tested: int
+    pairs_sampled: bool
+
+    def summary(self) -> dict[str, tuple[int, int, float]]:
+        n = self.n_planes
+        return {
+            "Planar sliding": (int(self.planar.sum()), n, 100.0 * self.planar.mean()),
+            "Wedge sliding": (
+                len(self.wedge_pairs),
+                self.n_pairs_tested,
+                100.0 * len(self.wedge_pairs) / max(1, self.n_pairs_tested),
+            ),
+        }
+
+
+def kinematic_analysis(
+    dipdir: np.ndarray,
+    dip: np.ndarray,
+    params: SlopeParameters,
+    max_pairs: int,
+    rng: np.random.Generator,
+) -> KinematicResult:
+    """Run the planar and wedge sliding tests.
+
+    ``max_pairs`` limits the number of plane pairs tested for wedges; when
+    the dataset has more pairs, a random sample (from ``rng``) is used and
+    ``pairs_sampled`` is set.
+    """
+    dipdir = np.asarray(dipdir, float)
+    dip = np.asarray(dip, float)
+    p = params
+    planar = (dip > p.friction) & (dip < p.face_dip) & (
+        angular_difference(dipdir, p.face_dipdir) <= p.lateral_limit
+    )
+
+    n = len(dip)
+    i, j = np.triu_indices(n, k=1)
+    sampled = False
+    if len(i) > max_pairs:
+        pick = rng.choice(len(i), size=max_pairs, replace=False)
+        i, j = i[pick], j[pick]
+        sampled = True
+    poles = plane_to_pole(dipdir, dip)
+    c = np.cross(poles[i], poles[j])
+    ok = np.linalg.norm(c, axis=1) > 1e-8  # parallel planes do not form wedges
+    i, j = i[ok], j[ok]
+    if len(i):
+        lines = plane_intersection(poles[i], poles[j])
+        trend, plunge = vector_to_line(lines)
+        rel = angular_difference(trend, p.face_dipdir)
+        app = np.degrees(np.arctan(np.tan(np.radians(p.face_dip)) * np.cos(np.radians(rel))))
+        crit = (plunge > p.friction) & (rel < 90.0) & (plunge < app)
+    else:
+        lines = np.zeros((0, 3))
+        crit = np.zeros(0, bool)
+    return KinematicResult(
+        p,
+        n,
+        planar,
+        np.stack((i[crit], j[crit]), axis=1),
+        lines[crit],
+        int(ok.sum()),
+        sampled,
+    )
+
+
+def flexural_toppling(dipdir, dip, params: SlopeParameters) -> np.ndarray:
+    """Planes (dip direction / dip, deg) that can fail by flexural toppling."""
+    dipdir = np.asarray(dipdir, float)
+    dip = np.asarray(dip, float)
+    return ((90.0 - dip) + params.friction < params.face_dip) & (
+        angular_difference(dipdir, params.face_dipdir + 180.0) <= params.lateral_limit)
+
+
+def toppling_zones(vectors: np.ndarray, params: SlopeParameters) -> np.ndarray:
+    """Zone (0 = not critical, 1, 2, 3) of lines given as unit vectors; the
+    zones of the module docstring. Upward vectors are taken as their
+    lower-hemisphere equivalents (lines are axes)."""
+    v = to_lower_hemisphere(np.atleast_2d(np.asarray(vectors, float)))
+    trend, plunge = vector_to_line(v)
+    d = angular_difference(trend, params.face_dipdir + 180.0)
+    vertical = plunge >= 90.0 - 1e-9  # a vertical line has no trend: it is inside the limits
+    d = np.where(vertical, 0.0, d)
+    within = d <= params.lateral_limit
+    into = d <= 90.0
+    slope_cone = plunge >= 90.0 - params.face_dip
+    friction_cone = plunge >= 90.0 - params.friction
+    zone = np.zeros(len(v), int)
+    zone[within & slope_cone & ~friction_cone] = 1
+    zone[within & slope_cone & friction_cone] = 2
+    zone[into & ~within & friction_cone] = 3
+    return zone
+
+
+@dataclass(frozen=True)
+class DirectTopplingResult:
+    params: SlopeParameters
+    n_planes: int
+    pole_zone: np.ndarray  # (n,) zone of each plane as a base plane
+    pairs: np.ndarray  # (k, 2) plane indices of the intersections tested
+    lines: np.ndarray  # (k, 3) intersection lines (lower hemisphere)
+    line_zone: np.ndarray  # (k,) zone of each intersection
+    sampled: bool  # True when a random sample of the pairs was tested
+
+    def counts(self) -> dict:
+        k, n = len(self.lines), self.n_planes
+        out = {}
+        for z in (1, 2, 3):
+            ni, nb = int((self.line_zone == z).sum()), int((self.pole_zone == z).sum())
+            out[z] = (ni, 100.0 * ni / max(1, k), nb, 100.0 * nb / max(1, n))
+        return out
+
+
+def direct_toppling(dipdir, dip, params: SlopeParameters, max_pairs: int, seed: int) -> DirectTopplingResult:
+    """Direct-toppling analysis of a set of planes (dip direction / dip, deg)."""
+    dipdir = np.asarray(dipdir, float)
+    dip = np.asarray(dip, float)
+    poles = plane_to_pole(dipdir, dip)
+    n = len(poles)
+    i, j = np.triu_indices(n, k=1)
+    sampled = len(i) > max_pairs
+    if sampled:
+        pick = np.random.default_rng(seed).choice(len(i), size=max_pairs, replace=False)
+        i, j = i[pick], j[pick]
+    c = np.cross(poles[i], poles[j])
+    norm = np.linalg.norm(c, axis=1)
+    ok = norm > 1e-8  # parallel planes have no intersection
+    i, j = i[ok], j[ok]
+    lines = to_lower_hemisphere(c[ok] / norm[ok, None]) if ok.any() else np.zeros((0, 3))
+    return DirectTopplingResult(params, n, toppling_zones(poles, params), np.stack((i, j), axis=1), lines,
+                                toppling_zones(lines, params) if len(lines) else np.zeros(0, int), sampled)

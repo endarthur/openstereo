@@ -84,11 +84,20 @@ cp "$HERE/README-bundle.txt" "$B/README.txt"
 cp "$REPO/LICENSE" "$B/" 2>/dev/null || true
 
 echo "==> smoke test (offscreen)"
-QT_QPA_PLATFORM=offscreen OPENSTEREO_PLUGIN_PATH="$B/plugins" "$B/python/bin/python3" -I -c \
-  "import openstereo.gui.main_window as m; from PySide6.QtWidgets import QApplication; a=QApplication([]); w=m.MainWindow()
-bad = [(i.name, i.status) for i in w.plugins if i.status != 'loaded']
-assert not bad and {'focal', 'paleomag'} <= set(w.panels), (bad, list(w.panels))
+# isolated from the user's settings (disabled plugins) and plugin folder: only the
+# bundled plugins, with a throw-away configuration
+SMOKE="$(mktemp -d)"
+QT_QPA_PLATFORM=offscreen XDG_CONFIG_HOME="$SMOKE" XDG_DATA_HOME="$SMOKE" OPENSTEREO_PLUGIN_PATH="$B/plugins" \
+  "$B/python/bin/python3" -I -c "
+import openstereo.gui.main_window as m
+from PySide6.QtWidgets import QApplication
+a = QApplication([])
+w = m.MainWindow()
+bad = [(i.name, i.status, i.error) for i in w.plugins if i.status != 'loaded']
+assert not bad, 'plugins not loaded: ' + repr(bad)
+assert {'focal', 'paleomag'} <= set(w.panels), list(w.panels)
 print('GUI ok, plugins:', ', '.join(i.name for i in w.plugins))"
+rm -rf "$SMOKE"
 
 echo "==> archive"
 tar -C "$WORK" -cJf "$DIST/$NAME.tar.xz" "$NAME"

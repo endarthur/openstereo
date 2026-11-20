@@ -25,9 +25,9 @@ from PySide6.QtWidgets import (
 from .. import __version__
 from ..core.io import read_table
 from ..core.transforms import merge_datasets, rotate_dataset
-from ..project import GRID_DETAIL, Layer, PaleostressStyle, RoseStyle, SlopeStyle
+from ..project import GRID_DETAIL, Layer, PaleostressStyle, RoseStyle
 from .controller import ProjectController
-from .dialogs import ImportDialog, MergeDialog, PasteDialog, RotateDialog, SlopeDialog, default_name
+from .dialogs import ImportDialog, MergeDialog, PasteDialog, RotateDialog, default_name
 from .layer_tree import LayerTree
 from .. import registry as R
 from .plot_widgets import FabricPanel, PaleostressPanel, ReportPanel, RosePanel, StereonetPanel, View3DPanel
@@ -157,7 +157,6 @@ class MainWindow(QMainWindow):
         self._plugin_actions(m, "Data", separator=True)
 
         m = mb.addMenu("&Analysis")
-        self._act(m, "Kinematic analysis (slope stability)…", lambda: self._tree_action("slope"))
         self._act(m, "Paleostress (show fault layers)…", self.paleostress)
         self._plugin_actions(m, "Analysis", separator=True)
 
@@ -318,16 +317,6 @@ class MainWindow(QMainWindow):
             name, ok = QInputDialog.getText(self, "Rename", "Name:", text=item.name)
             if ok and name:
                 self.ctl.rename(item, name)
-        elif action == "slope":
-            if item.kind != "planes":
-                QMessageBox.information(self, "Kinematic analysis", "Kinematic analysis needs a dataset of planes.")
-                return
-            dlg = SlopeDialog(item.name, self)
-            if dlg.exec():
-                st = SlopeStyle(face_dipdir=dlg.dipdir.value(), face_dip=dlg.dip.value(),
-                                friction=dlg.friction.value(), lateral_limit=dlg.lateral.value())
-                self.ctl.add_layer(item, Layer("slope", st, True))
-                self.show_panel("stereonet")
         elif action == "rotate":
             dlg = RotateDialog(item.name, self)
             if dlg.exec():

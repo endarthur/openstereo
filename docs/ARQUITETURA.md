@@ -416,17 +416,19 @@ diedro extensional, isto é, 100 − P %).
 ## 8. Plug-ins
 
 O programa-base tem as redes estereográficas, roseta, diagramas de fábrica,
-3D, estatística, falhas, paleotensão e taludes. Sismologia (mecanismos focais)
-e paleomagnetismo/ASM são **plug-ins** (`src/openstereo/plugins/seismology/`
-e `paleomag/`): ciência, desenho, interface e dados de exemplo ficam dentro de
-cada um, e o núcleo não sabe que eles existem. O tombamento
-(`plugins/toppling.py`, um arquivo só: flexural, que saiu da análise
-cinemática do programa-base, e direto) foi o primeiro recurso novo feito
-direto como plug-in. Tombamento direto: critérios de Hudson & Harrison (1997) como no Dips
+3D, estatística, falhas e paleotensão. Sismologia (mecanismos focais),
+paleomagnetismo/ASM e a análise cinemática de taludes são **plug-ins**
+(`src/openstereo/plugins/seismology/`, `paleomag/` e `kinematics/`): ciência,
+desenho, interface e dados de exemplo ficam dentro de cada um, e o núcleo não
+sabe que eles existem. A análise cinemática (deslizamento planar e em cunha,
+tombamento flexural e direto, numa camada só, tudo ligado por padrão) mantém
+o tipo de camada `slope` e o estilo `SlopeStyle` de antes, então projetos
+antigos abrem com ela. O tombamento direto foi o primeiro recurso novo feito
+direto como plug-in: critérios de Hudson & Harrison (1997) como no Dips
 (zonas 1 e 2 entre os limites laterais, acima de 90° − mergulho do talude,
 separadas pelo cone de atrito; zona 3 oblíqua dentro do cone de atrito;
 planos de base pelos polos, deslizantes na zona 1). Validado com retas e
-planos construídos para cada zona e fronteira (`tests/test_toppling.py`);
+planos construídos para cada zona e fronteira (`tests/test_kinematics.py`);
 não há resultado de referência externo. Guia para quem escreve
 plug-ins: `docs/PLUGINS.md`.
 

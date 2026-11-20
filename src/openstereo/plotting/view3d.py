@@ -415,9 +415,6 @@ class Sphere3DRenderer:
             labs = [f"{SIGMA_LABELS[i]} {t:05.1f}/{p:04.1f}" for i, (t, p) in enumerate(res.attitudes)]
             return self._arrows(res.axes, [st.color1, st.color2, st.color3], labs, lw=3.0,
                                 name=f"{name} [{st.method}]")
-        if k == "slope":
-            self.errors.append(f"{name}: the kinematic analysis is shown on the stereonet only")
-            return []
         if k == "set_window":
             return []  # set windows are stereonet tools (members keep their dataset colour in 3-D)
         raise ValueError(f"layer kind {k!r} has no 3-D representation")

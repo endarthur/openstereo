@@ -16,7 +16,8 @@ from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from openstereo.core.io import read_table  # noqa: E402
 from openstereo.importers import ImportSpec, build_dataset  # noqa: E402
-from openstereo.project import Layer, SlopeStyle  # noqa: E402
+from openstereo.project import Layer  # noqa: E402
+from openstereo_plugins.kinematics import SlopeStyle  # noqa: E402
 
 from conftest import PMAG_DATA, SEIS_DATA  # noqa: E402
 from openstereo_plugins.paleomag import gui as pm  # noqa: E402

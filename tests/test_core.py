@@ -18,7 +18,6 @@ from openstereo.core.orientation import (
     vector_to_line,
 )
 from openstereo.core.projection import View
-from openstereo.core.slope import SlopeParameters, kinematic_analysis
 from openstereo.core.stats import eigen_stats, fisher_stats
 
 DATA = Path(__file__).resolve().parents[1] / "sample_data"
@@ -288,25 +287,6 @@ def test_right_dihedra_single_fault_quadrants():
     nodes = np.array([[0.0, 0.0, -1.0], [1.0, 0.0, 0.0]])
     vals = right_dihedra(n, s, nodes)
     assert vals[0] == 100.0 and vals[1] == 0.0  # P vertical, T horizontal E-W
-
-
-# --------------------------------------------------------------- slope
-def test_kinematic_planar():
-    p = SlopeParameters(face_dipdir=90, face_dip=60, friction=30, lateral_limit=20)
-    dd = np.array([90.0, 90.0, 90.0, 150.0, 270.0, 270.0])
-    d = np.array([45.0, 20.0, 70.0, 45.0, 80.0, 40.0])
-    r = kinematic_analysis(dd, d, p, max_pairs=1000, rng=np.random.default_rng(0))
-    assert r.planar.tolist() == [True, False, False, False, False, False]
-    assert not hasattr(r, "toppling")  # toppling is the Toppling plugin (tests/test_toppling.py)
-
-
-def test_kinematic_wedge():
-    p = SlopeParameters(face_dipdir=180, face_dip=70, friction=30, lateral_limit=20)
-    # symmetric wedge plunging 45 towards 180
-    r = kinematic_analysis(np.array([135.0, 225.0]), np.array([55.0, 55.0]), p, 10, np.random.default_rng(0))
-    assert len(r.wedge_pairs) == 1
-    t, pl = vector_to_line(r.wedge_lines[0])
-    assert np.isclose(t, 180.0) and 30 < pl < 70
 
 
 # --------------------------------------------------------------- circular & io
