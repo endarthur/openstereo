@@ -5,7 +5,6 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QMenu,
-    QToolBar,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
@@ -46,16 +45,16 @@ class LayerTree(QTreeWidget):
         lay = QVBoxLayout(w)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
-        bar = QToolBar()
-        for text, tip, slot in (
-            ("Expand", "Expand all", self.expandAll),
-            ("Collapse", "Collapse all", self.collapseAll),
-            ("Show all", "Show all datasets", lambda: self.set_all_visible(True)),
-            ("Hide all", "Hide all datasets", lambda: self.set_all_visible(False)),
-            ("Invert", "Invert the visibility of every dataset", self.toggle_all_visible),
+        from .icons import IconToolbar
+        bar = IconToolbar()
+        for icon_name, text, tip, slot in (
+            ("expand", "Expand", "Expand all", self.expandAll),
+            ("collapse", "Collapse", "Collapse all", self.collapseAll),
+            ("show", "Show all", "Show all datasets", lambda: self.set_all_visible(True)),
+            ("hide", "Hide all", "Hide all datasets", lambda: self.set_all_visible(False)),
+            ("toggle_visibility", "Invert", "Invert the visibility of every dataset", self.toggle_all_visible),
         ):
-            a = bar.addAction(text, slot)
-            a.setToolTip(tip)
+            bar.add_tool(icon_name, text, tip, slot)
         lay.addWidget(bar)
         lay.addWidget(self, 1)
         return w

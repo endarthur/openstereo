@@ -294,10 +294,8 @@ class SlopeStyle:
     seed: int = opt(0, "Random seed (pair sampling)", "int", min=0, max=2**31 - 1)
     show_planar: bool = opt(True, "Planar sliding", "bool")
     show_wedge: bool = opt(True, "Wedge sliding", "bool")
-    show_toppling: bool = opt(True, "Flexural toppling", "bool")
     face_color: str = opt("#000000", "Slope face colour", "color")
     planar_color: str = opt("#d62728", "Planar critical colour", "color")
-    toppling_color: str = opt("#ff7f0e", "Toppling critical colour", "color")
     wedge_color: str = opt("#9467bd", "Wedge critical colour", "color")
     size: float = opt(5.0, "Critical marker size", "float", min=1.0, max=20.0, step=0.5)
 

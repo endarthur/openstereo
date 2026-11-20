@@ -15,12 +15,9 @@ with trend a_i, plunge psi_i)
              tan(psi_app) = tan(psi_f) * cos(a_i - a_f)
     |a_i - a_f| < 90                    (intersection points out of the face)
 
-Flexural toppling (Goodman & Bray 1976)
-    (90 - psi_j) + phi < psi_f
-    |a_j - (a_f + 180)| <= lateral limit (dips into the slope)
-
 where a_f / psi_f are the dip direction / dip of the slope face and phi the
-friction angle. Direct toppling is the plugin plugins/toppling.py.
+friction angle. Toppling (flexural and direct) is the plugin
+plugins/toppling.py.
 """
 from __future__ import annotations
 
@@ -61,7 +58,6 @@ class KinematicResult:
     params: SlopeParameters
     n_planes: int
     planar: np.ndarray  # bool per plane
-    toppling: np.ndarray  # bool per plane
     wedge_pairs: np.ndarray  # (k, 2) indices of critical pairs
     wedge_lines: np.ndarray  # (k, 3) critical intersection lines
     n_pairs_tested: int
@@ -71,7 +67,6 @@ class KinematicResult:
         n = self.n_planes
         return {
             "Planar sliding": (int(self.planar.sum()), n, 100.0 * self.planar.mean()),
-            "Flexural toppling": (int(self.toppling.sum()), n, 100.0 * self.toppling.mean()),
             "Wedge sliding": (
                 len(self.wedge_pairs),
                 self.n_pairs_tested,
@@ -87,7 +82,7 @@ def kinematic_analysis(
     max_pairs: int,
     rng: np.random.Generator,
 ) -> KinematicResult:
-    """Run the planar, wedge and flexural-toppling tests.
+    """Run the planar and wedge sliding tests.
 
     ``max_pairs`` limits the number of plane pairs tested for wedges; when
     the dataset has more pairs, a random sample (from ``rng``) is used and
@@ -98,9 +93,6 @@ def kinematic_analysis(
     p = params
     planar = (dip > p.friction) & (dip < p.face_dip) & (
         angular_difference(dipdir, p.face_dipdir) <= p.lateral_limit
-    )
-    toppling = ((90.0 - dip) + p.friction < p.face_dip) & (
-        angular_difference(dipdir, p.face_dipdir + 180.0) <= p.lateral_limit
     )
 
     n = len(dip)
@@ -127,7 +119,6 @@ def kinematic_analysis(
         p,
         n,
         planar,
-        toppling,
         np.stack((i[crit], j[crit]), axis=1),
         lines[crit],
         int(ok.sum()),

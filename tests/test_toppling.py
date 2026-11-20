@@ -1,5 +1,6 @@
-"""Direct toppling plugin (plugins/toppling.py): the zones of Hudson &
-Harrison (1997) as in Rocscience Dips, checked on hand-made lines and planes."""
+"""Toppling plugin (plugins/toppling.py): flexural toppling (Goodman & Bray
+1976) and the direct-toppling zones of Hudson & Harrison (1997) as in
+Rocscience Dips, checked on hand-made lines and planes."""
 import numpy as np
 import pytest
 from matplotlib.figure import Figure
@@ -8,7 +9,7 @@ from openstereo.core.datasets import PlaneSet
 from openstereo.core.orientation import line_to_vector, plane_to_pole
 from openstereo.core.slope import SlopeParameters
 from openstereo.project import Layer, Project
-from openstereo_plugins.toppling import DirectTopplingStyle, direct_toppling, toppling_zones
+from openstereo_plugins.toppling import TopplingStyle, direct_toppling, flexural_toppling, toppling_zones
 
 # slope face dipping south 70 deg: "into the slope" is north (000)
 P = SlopeParameters(face_dipdir=180.0, face_dip=70.0, friction=30.0, lateral_limit=20.0)
@@ -89,20 +90,41 @@ def test_layer_draw_report_and_project(tmp_path):
     rng = np.random.default_rng(11)
     p = Project()
     item = p.add("joints", PlaneSet(rng.uniform(0, 360, 40), rng.uniform(5, 89, 40)))
-    st = DirectTopplingStyle(face_dipdir=180, face_dip=70, friction=30, lateral_limit=20)
-    item.layers.append(Layer("direct_toppling", st, True))
+    st = TopplingStyle(face_dipdir=180, face_dip=70, friction=30, lateral_limit=20)
+    item.layers.append(Layer("toppling", st, True))
     from openstereo.plotting.stereonet import StereonetRenderer
     r = StereonetRenderer(Figure())
     r.draw(p)
     assert r.errors == []
     labels = [t.get_text() for t in r.ax.get_legend().get_texts()]
-    assert any("direct toppling" in t for t in labels) and any("base planes, zone 1" in t for t in labels)
+    assert any(": toppling, slope 180/70" in t for t in labels) and any("base planes, zone 1" in t for t in labels)
+    assert any("flexural toppling (poles)" in t for t in labels)
     from openstereo.report import item_report
     html = item_report(item)
     assert "Direct toppling (Hudson &amp; Harrison 1997)" in html and "Primary critical zone" in html
+    assert "Flexural toppling (Goodman &amp; Bray 1976)" in html
     path = tmp_path / "t.osproj"
     p.save(path)
-    lyr = Project.load(path).items[0].layer("direct_toppling")
+    lyr = Project.load(path).items[0].layer("toppling")
     assert lyr is not None and lyr.style.face_dip == 70
     # poles drawn are those of the planes (sanity of the vectors used)
     assert np.allclose(item.data.vectors, plane_to_pole(item.data.dipdir, item.data.dip))
+
+
+def test_flexural_toppling():
+    # moved from the base kinematic analysis (test_core): same planes, same result
+    p = SlopeParameters(face_dipdir=90, face_dip=60, friction=30, lateral_limit=20)
+    dd = np.array([90.0, 90.0, 90.0, 150.0, 270.0, 270.0])
+    d = np.array([45.0, 20.0, 70.0, 45.0, 80.0, 40.0])
+    # toppling needs dip > 90 - 60 + 30 = 60 into the slope (dip direction 270 +/- 20)
+    assert flexural_toppling(dd, d, p).tolist() == [False, False, False, False, True, False]
+    assert flexural_toppling([290.0, 291.0], [61.0, 61.0], p).tolist() == [True, False]
+    assert flexural_toppling([270.0], [60.0], p).tolist() == [False]  # strict inequality at the slip limit
+
+
+def test_menu_and_context_actions(tmp_path):
+    from openstereo import registry as R
+    assert [a.text for a in R.MENU_ACTIONS if a.plugin == "toppling"] == ["Toppling analysis (flexural, direct)…"]
+    p = Project()
+    item = p.add("x", PlaneSet([10, 20], [30, 40]))
+    assert "Add toppling analysis (slope)…" in [a.text for a in R.context_actions(item, None)]

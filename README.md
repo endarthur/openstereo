@@ -42,11 +42,12 @@ GIS-like layer interface and interactive stereonets.
   * Paleomagnetism: directions and anisotropy tensors (AMS), MagIC import, Fisher
     statistics, tilt correction, VGPs, fold and reversal tests, Hext/Jelinek and
     bootstrap ellipses, Pj-T and Flinn diagrams.
-  * Direct toppling (single-file plugin, `plugins/toppling.py`): kinematic analysis of
-    Hudson & Harrison (1997) as in Dips - critical intersections (zones 1-2) and
-    oblique toppling (zone 3), sliding and non-sliding base planes.
-* Slope stability: kinematic analysis for planar sliding, wedge sliding and
-  flexural toppling (Markland test; Wyllie & Mah 2004).
+  * Toppling (single-file plugin, `plugins/toppling.py`): flexural toppling
+    (Goodman & Bray 1976) and direct toppling (Hudson & Harrison 1997, as in Dips) -
+    critical intersections (zones 1-2), oblique toppling (zone 3), sliding and
+    non-sliding base planes.
+* Slope stability: kinematic analysis for planar and wedge sliding (Markland
+  test; Wyllie & Mah 2004); toppling in the Toppling plugin.
 * Fault-slip analysis: Angelier and slip-linear (Hoeppner) plots, P/T axes,
   right dihedra (Angelier & Mechler 1977; Delvaux & Sperner 2003 improved
   right dihedron with R estimate and counting-deviation rejection; Lisle 1988 right trihedra) and paleostress inversion with

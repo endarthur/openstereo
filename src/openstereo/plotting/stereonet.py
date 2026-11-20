@@ -737,17 +737,6 @@ class StereonetRenderer:
                             mew=0.3, zorder=z + 0.5, clip_on=False,
                             label=f"Planar: {crit.sum()}/{len(crit)} ({100 * crit.mean():.1f}%)")
             h.append(hh)
-        if st.show_toppling:
-            X, Y = project_polylines(small_circle_points(vertical, 90.0 - (st.face_dip - st.friction)), view,
-                                     axial=True) if st.face_dip > st.friction else (np.array([]), np.array([]))
-            ax.plot(X, Y, color=st.toppling_color, lw=0.8, ls="-.", zorder=z)
-            self._lateral_lines(st.face_dipdir, st.lateral_limit, st.toppling_color, view, z)
-            crit = res.toppling
-            X, Y = view.project_axes(d.vectors[crit])
-            (hh,) = ax.plot(X, Y, ls="none", marker="s", ms=st.size, mfc=st.toppling_color, mec="black",
-                            mew=0.3, zorder=z + 0.5, clip_on=False,
-                            label=f"Flexural toppling: {crit.sum()}/{len(crit)} ({100 * crit.mean():.1f}%)")
-            h.append(hh)
         if st.show_wedge:
             X, Y = project_polylines(small_circle_points(vertical, 90.0 - st.friction), view, axial=True)
             ax.plot(X, Y, color=st.wedge_color, lw=0.8, ls=":", zorder=z)

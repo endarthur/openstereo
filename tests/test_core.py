@@ -291,14 +291,13 @@ def test_right_dihedra_single_fault_quadrants():
 
 
 # --------------------------------------------------------------- slope
-def test_kinematic_planar_and_toppling():
+def test_kinematic_planar():
     p = SlopeParameters(face_dipdir=90, face_dip=60, friction=30, lateral_limit=20)
     dd = np.array([90.0, 90.0, 90.0, 150.0, 270.0, 270.0])
     d = np.array([45.0, 20.0, 70.0, 45.0, 80.0, 40.0])
     r = kinematic_analysis(dd, d, p, max_pairs=1000, rng=np.random.default_rng(0))
     assert r.planar.tolist() == [True, False, False, False, False, False]
-    # toppling needs dip > 90 - 60 + 30 = 60 into the slope
-    assert r.toppling.tolist() == [False, False, False, False, True, False]
+    assert not hasattr(r, "toppling")  # toppling is the Toppling plugin (tests/test_toppling.py)
 
 
 def test_kinematic_wedge():

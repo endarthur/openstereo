@@ -203,8 +203,8 @@ class SlopeDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle(f"Kinematic analysis — {item_name}")
         form = QFormLayout(self)
-        form.addRow(QLabel("Markland-type kinematic tests (planar sliding, wedge sliding,\n"
-                           "flexural toppling). All values can be edited later in Properties."))
+        form.addRow(QLabel("Markland-type kinematic tests (planar and wedge sliding; toppling:\n"
+                           "Toppling plugin). All values can be edited later in Properties."))
         self.dipdir = _spin(0, 360, 180)
         self.dip = _spin(1, 90, 60)
         self.friction = _spin(0, 89, 30)

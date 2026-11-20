@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QComboBox, QLabel
 
-from openstereo.gui.plot_widgets import PlotPanel, export_figure
+from openstereo.gui.plot_widgets import EXPORT_TIP, PlotPanel, export_figure
 
 
 class FocalPanel(PlotPanel):
@@ -60,11 +60,12 @@ class FocalPanel(PlotPanel):
                   self.cluster_deg, self.sort_combo, self.cols, self.page):
             self.toolbar.addWidget(w)
         self.toolbar.addSeparator()
-        self.toolbar.addAction("Export…", lambda: export_figure(self, self.canvas.figure))
-        self.toolbar.addAction("Lasso", self._lasso).setToolTip(
-            "Freehand selection in the Kaverina / Hudson diagrams (Shift: add, Ctrl: remove)")
-        self.toolbar.addAction("Subset", lambda: self.ctl.subset_from_selection(True)).setToolTip(
-            "New dataset from the selected events")
+        self.toolbar.add_tool("lasso", "Lasso", "Lasso selection in the Kaverina / Hudson diagrams "
+                                                "(Shift: add, Ctrl: remove)", self._lasso)
+        self.toolbar.add_tool("subset", "Subset", "Subset: new dataset from the selected events",
+                              lambda: self.ctl.subset_from_selection(True))
+        self.toolbar.addSeparator()
+        self.toolbar.add_tool("export", "Export…", EXPORT_TIP, lambda: export_figure(self, self.canvas.figure))
         self.ctl.current_changed.connect(self._on_changed)
         self.ctl.selection_changed.connect(self._on_changed)
         self.canvas.mpl_connect("button_press_event", self._on_click)

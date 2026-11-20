@@ -7,21 +7,18 @@ from matplotlib.figure import Figure
 from matplotlib.path import Path as MplPath
 from matplotlib.widgets import LassoSelector, PolygonSelector
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QAction, QActionGroup, QGuiApplication
+from PySide6.QtGui import QActionGroup, QGuiApplication
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
     QFileDialog,
-    QHBoxLayout,
     QInputDialog,
     QLabel,
     QMessageBox,
     QScrollArea,
     QSplitter,
-    QPushButton,
     QTextBrowser,
-    QToolBar,
     QVBoxLayout,
     QWidget,
 )
@@ -35,7 +32,9 @@ from ..plotting.stereonet import StereonetRenderer
 from ..plotting.paleostress_plot import PaleostressRenderer, paleostress_targets
 from ..plotting.view3d import Sphere3DRenderer
 from ..report import project_report
+from .icons import IconToolbar
 
+EXPORT_TIP = "Export the figure as an image (PNG, SVG, PDF, EPS, TIFF)"
 EXPORT_FILTER = "PNG image (*.png);;SVG vector (*.svg);;PDF (*.pdf);;EPS (*.eps);;TIFF (*.tif)"
 
 
@@ -69,8 +68,7 @@ class _PlotPanel(QWidget):
         super().__init__(parent)
         self.ctl = controller
         self.canvas = _Canvas()
-        self.toolbar = QToolBar()
-        self.toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        self.toolbar = IconToolbar()  # add_tool(icon, text, tooltip, slot): icon buttons that follow the theme
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.addWidget(self.toolbar)
@@ -138,7 +136,6 @@ class StereonetPanel(_PlotPanel):
         self._overlay = []
         self._measure = None
         self._drag_pending = False
-        self.toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         self._icon_actions = []
         group = QActionGroup(self)
         slots = {"center": self.center_on, "reset": self.reset_rotation,
@@ -149,37 +146,18 @@ class StereonetPanel(_PlotPanel):
                 self.toolbar.addSeparator()
                 continue
             key, icon_name, text, tip = tool
-            a = QAction(text, self)
-            a.setToolTip(tip)
-            a.setStatusTip(tip)
+            a = self.toolbar.add_tool(icon_name, text, tip, slots.get(key), checkable=key in self.MODES)
             a.setData(key)
             if key in self.MODES:
-                a.setCheckable(True)
                 a.setChecked(key == "info")
                 group.addAction(a)
-            else:
-                a.triggered.connect(slots[key])
-            self.toolbar.addAction(a)
             self._icon_actions.append((a, icon_name))
         group.triggered.connect(lambda a: self.set_mode(a.data()))
-        self._update_icons()
         c = self.canvas
         c.mpl_connect("motion_notify_event", self._on_motion)
         c.mpl_connect("button_press_event", self._on_press)
         c.mpl_connect("button_release_event", self._on_release)
         self.ctl.current_changed.connect(self._reset_selector)
-
-    def _update_icons(self):
-        from .icons import icon
-        color = self.palette().color(self.foregroundRole())
-        for a, name in self._icon_actions:
-            a.setIcon(icon(name, color))
-
-    def changeEvent(self, e):
-        super().changeEvent(e)
-        from PySide6.QtCore import QEvent
-        if e.type() == QEvent.Type.PaletteChange and getattr(self, "_icon_actions", None):
-            self._update_icons()  # light/dark theme changed
 
     # ------------------------------------------------------------ drawing
     def redraw(self):
@@ -516,7 +494,7 @@ class RosePanel(_PlotPanel):
     def __init__(self, controller, parent=None):
         super().__init__(controller, parent)
         self.renderer = RoseRenderer(self.canvas.figure)
-        self.toolbar.addAction("Export…", lambda: export_figure(self, self.canvas.figure))
+        self.toolbar.add_tool("export", "Export…", EXPORT_TIP, lambda: export_figure(self, self.canvas.figure))
 
     def redraw(self):
         self._dirty = False
@@ -528,7 +506,7 @@ class FabricPanel(_PlotPanel):
     def __init__(self, controller, parent=None):
         super().__init__(controller, parent)
         self.renderer = FabricRenderer(self.canvas.figure)
-        self.toolbar.addAction("Export…", lambda: export_figure(self, self.canvas.figure))
+        self.toolbar.add_tool("export", "Export…", EXPORT_TIP, lambda: export_figure(self, self.canvas.figure))
 
     def redraw(self):
         self._dirty = False
@@ -540,7 +518,10 @@ class View3DPanel(_PlotPanel):
     """Rotatable 3-D view (drag with the left mouse button; right button or
     wheel to zoom). Settings are in the panel on the right."""
 
-    VIEWS = {"Top": (90.0, -90.0), "Oblique": (28.0, -60.0), "From S": (0.0, -90.0), "From E": (0.0, 0.0)}
+    VIEWS = {"Top": (90.0, -90.0, "view_top", "Camera: from above"),
+             "Oblique": (28.0, -60.0, "view_oblique", "Camera: oblique view"),
+             "From S": (0.0, -90.0, "view_south", "Camera: horizontal view from the south"),
+             "From E": (0.0, 0.0, "view_east", "Camera: horizontal view from the east")}
 
     def __init__(self, controller, parent=None):
         super().__init__(controller, parent)
@@ -548,11 +529,10 @@ class View3DPanel(_PlotPanel):
 
         self._build_form = build_form
         self.renderer = Sphere3DRenderer(self.canvas.figure)
-        for name, (elev, azim) in self.VIEWS.items():
-            self.toolbar.addAction(name, lambda e=elev, a=azim: self.set_camera(e, a)).setToolTip(
-                f"Camera: {name.lower()}")
+        for name, (elev, azim, icon_name, tip) in self.VIEWS.items():
+            self.toolbar.add_tool(icon_name, name, tip, lambda e=elev, a=azim: self.set_camera(e, a))
         self.toolbar.addSeparator()
-        self.toolbar.addAction("Export…", lambda: export_figure(self, self.canvas.figure))
+        self.toolbar.add_tool("export", "Export…", EXPORT_TIP, lambda: export_figure(self, self.canvas.figure))
         # settings panel on the right
         lay = self.layout()
         lay.removeWidget(self.canvas)
@@ -635,7 +615,7 @@ class PaleostressPanel(_PlotPanel):
         self.toolbar.addWidget(QLabel("  Method: "))
         self.toolbar.addWidget(self.method_combo)
         self.toolbar.addSeparator()
-        self.toolbar.addAction("Export…", lambda: export_figure(self, self.canvas.figure))
+        self.toolbar.add_tool("export", "Export…", EXPORT_TIP, lambda: export_figure(self, self.canvas.figure))
         self.ctl.current_changed.connect(self._on_changed)
         self._targets: list = []
 
@@ -720,22 +700,19 @@ class ReportPanel(QWidget):
         super().__init__(parent)
         self.ctl = controller
         self.browser = QTextBrowser()
-        bar = QHBoxLayout()
-        b1 = QPushButton("Copy")
-        b1.clicked.connect(lambda: QApplication.clipboard().setText(self.browser.toPlainText()))
-        b2 = QPushButton("Save HTML…")
-        b2.clicked.connect(self._save)
+        bar = IconToolbar()
+        bar.add_tool("copy", "Copy", "Copy the report as text",
+                     lambda: QApplication.clipboard().setText(self.browser.toPlainText()))
+        bar.add_tool("save", "Save HTML…", "Save the report as an HTML file", self._save)
+        bar.addSeparator()
         self.only_current = QCheckBox("Only the dataset selected in Layers")
         self.only_current.toggled.connect(lambda _v: self.refresh())
         self.ctl.current_changed.connect(self._on_changed)
-        bar.addWidget(b1)
-        bar.addWidget(b2)
-        bar.addSpacing(12)
         bar.addWidget(self.only_current)
-        bar.addStretch(1)
+        self.toolbar = bar
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(4, 4, 4, 4)
-        lay.addLayout(bar)
+        lay.setContentsMargins(0, 0, 4, 4)
+        lay.addWidget(bar)
         lay.addWidget(self.browser, 1)
         self._dirty = True
         self.ctl.changed.connect(self._on_changed)

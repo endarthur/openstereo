@@ -1,9 +1,19 @@
-"""Direct toppling: kinematic analysis of rock slopes for the toppling of
-blocks bounded by two intersecting joint sets and a base plane.
+"""Toppling: kinematic analysis of rock slopes for flexural toppling and
+for direct toppling (blocks bounded by two intersecting joint sets and a
+base plane). Planar and wedge sliding are in the base program (Analysis >
+Kinematic analysis).
 
-Criteria of Hudson & Harrison (1997, Engineering Rock Mechanics: An
-Introduction to the Principles, Pergamon), as in the "Direct Toppling" mode
-of Rocscience Dips. The slope face has dip direction a_f and dip psi_f; phi
+Flexural toppling (Goodman & Bray 1976; Wyllie & Mah 2004), for each plane
+with dip direction a_j and dip psi_j:
+    (90 - psi_j) + phi < psi_f
+    |a_j - (a_f + 180)| <= L            (dips into the slope)
+On the net: poles beyond the slip limit (a small circle of radius
+90 - (psi_f - phi) about the vertical) and within the lateral limits about
+the slope dip direction.
+
+Direct toppling: criteria of Hudson & Harrison (1997, Engineering Rock
+Mechanics: An Introduction to the Principles, Pergamon), as in the "Direct
+Toppling" mode of Rocscience Dips. The slope face has dip direction a_f and dip psi_f; phi
 is the friction angle and L the lateral limit. For a line (lower hemisphere)
 with trend a and plunge p, let d = |a - (a_f + 180)| (0-180): its angle to
 the direction *into* the slope.
@@ -38,17 +48,26 @@ from openstereo.core.orientation import plane_to_pole, to_lower_hemisphere, vect
 from openstereo.core.slope import SlopeParameters, angular_difference
 from openstereo.project import opt
 
-NAME = "Direct toppling"
+NAME = "Toppling"
 VERSION = "1.0"
 API_VERSION = 1
-DESCRIPTION = ("Kinematic analysis of direct toppling (Hudson & Harrison 1997): critical intersections of "
-               "plane pairs and base planes, with the primary and oblique-toppling zones.")
+DESCRIPTION = ("Kinematic analysis of flexural toppling (Goodman & Bray 1976) and direct toppling "
+               "(Hudson & Harrison 1997): critical poles, critical intersections of plane pairs and base planes, "
+               "with the primary and oblique-toppling zones.")
 
 ZONE_NAMES = {1: "zone 1", 2: "zone 2 (inside friction cone)", 3: "zone 3 (oblique)"}
 SHORT = {1: "zone 1", 2: "zone 2", 3: "zone 3, oblique"}
 
 
 # ---------------------------------------------------------------- science (no Qt, no matplotlib)
+def flexural_toppling(dipdir, dip, params: SlopeParameters) -> np.ndarray:
+    """Planes (dip direction / dip, deg) that can fail by flexural toppling."""
+    dipdir = np.asarray(dipdir, float)
+    dip = np.asarray(dip, float)
+    return ((90.0 - dip) + params.friction < params.face_dip) & (
+        angular_difference(dipdir, params.face_dipdir + 180.0) <= params.lateral_limit)
+
+
 def toppling_zones(vectors: np.ndarray, params: SlopeParameters) -> np.ndarray:
     """Zone (0 = not critical, 1, 2, 3) of lines given as unit vectors; the
     zones of the module docstring. Upward vectors are taken as their
@@ -110,11 +129,13 @@ def direct_toppling(dipdir, dip, params: SlopeParameters, max_pairs: int, seed: 
 
 # ---------------------------------------------------------------- style (fields generate the Properties panel)
 @dataclass
-class DirectTopplingStyle:
+class TopplingStyle:
     face_dipdir: float = opt(180.0, "Slope dip direction", "float", min=0.0, max=360.0, step=1.0)
     face_dip: float = opt(70.0, "Slope dip", "float", min=1.0, max=90.0, step=1.0)
     friction: float = opt(30.0, "Friction angle", "float", min=0.0, max=89.0, step=1.0)
     lateral_limit: float = opt(20.0, "Lateral limits (+/- deg)", "float", min=1.0, max=90.0, step=1.0)
+    flexural: bool = opt(True, "Flexural toppling (poles)", "bool")
+    direct: bool = opt(True, "Direct toppling (intersections, base planes)", "bool")
     max_pairs: int = opt(200_000, "Max. plane pairs (intersections)", "int", min=100, max=5_000_000)
     seed: int = opt(0, "Random seed (pair sampling)", "int", min=0, max=2**31 - 1)
     intersections: bool = opt(True, "Critical intersections", "bool")
@@ -122,6 +143,7 @@ class DirectTopplingStyle:
     base_planes: bool = opt(True, "Base planes (poles)", "bool")
     oblique: bool = opt(True, "Oblique toppling (zone 3)", "bool")
     face_color: str = opt("#000000", "Slope face colour", "color")
+    flexural_color: str = opt("#31a354", "Flexural toppling colour", "color")
     zone1_color: str = opt("#fd8d3c", "Zone 1 colour", "color")
     zone2_color: str = opt("#d62728", "Zone 2 colour", "color")
     zone3_color: str = opt("#9e9ac8", "Zone 3 colour", "color")
@@ -161,18 +183,49 @@ def _boundaries(st) -> list:
     return out
 
 
+def _flexural_limits(st) -> list:
+    """Slip limit (poles plunging less than psi_f - phi) and the lateral
+    limits about the slope dip direction, for the poles of flexural toppling."""
+    down = np.array([0.0, 0.0, -1.0])
+    out = []
+    for az in (st.face_dipdir - st.lateral_limit, st.face_dipdir + st.lateral_limit):
+        p = np.radians(np.linspace(0.0, 90.0, 91))
+        h = np.array([np.sin(np.radians(az)), np.cos(np.radians(az)), 0.0])
+        out.append(np.cos(p)[:, None] * h[None] + np.sin(p)[:, None] * down[None])
+    if st.face_dip > st.friction:
+        plunge = np.radians(st.face_dip - st.friction)
+        a = np.radians(np.linspace(0.0, 360.0, 361))
+        out.append(np.column_stack((np.cos(plunge) * np.sin(a), np.cos(plunge) * np.cos(a),
+                                    np.full(len(a), -np.sin(plunge)))))
+    return out
+
+
 def draw(renderer, item, layer, view, z, fs):
     from matplotlib.lines import Line2D
 
     from openstereo.core.geometry import lower_great_circles, project_polylines
     st, ax, d = layer.style, renderer.ax, item.data
-    res = st.analysis(d)
+    st.params()  # validates the values
     face = plane_to_pole(st.face_dipdir, st.face_dip)
     X, Y = lower_great_circles(face[None], view)
     (h,) = ax.plot(X, Y, color=st.face_color, lw=1.8, zorder=z,
-                   label=f"{item.name}: direct toppling, slope {st.face_dipdir:03.0f}/{st.face_dip:02.0f}, "
+                   label=f"{item.name}: toppling, slope {st.face_dipdir:03.0f}/{st.face_dip:02.0f}, "
                          f"φ {st.friction:g}°, ±{st.lateral_limit:g}°")
     handles = [h]
+    if st.flexural:
+        for poly in _flexural_limits(st):
+            X, Y = project_polylines(poly[None], view, axial=False)
+            ax.plot(X, Y, color=st.flexural_color, lw=0.8, ls="-.", zorder=z)
+        crit = flexural_toppling(d.dipdir, d.dip, st.params())
+        X, Y = view.project_axes(d.vectors[crit]) if crit.any() else ([], [])
+        ax.plot(X, Y, ls="none", marker="D", ms=st.size + 1, mfc=st.flexural_color, mec="black", mew=0.4,
+                zorder=z + 120, clip_on=False)
+        handles.append(Line2D([], [], ls="none", marker="D", ms=st.size + 2, mfc=st.flexural_color, mec="black",
+                              label=f"   flexural toppling (poles): {int(crit.sum())}/{len(crit)} "
+                                    f"({100 * crit.mean():.1f}%)"))
+    if not st.direct:
+        return handles
+    res = st.analysis(d)
     for poly in _boundaries(st):
         X, Y = project_polylines(poly[None], view, axial=False)
         ax.plot(X, Y, color=st.limits_color, lw=0.8, ls="--", zorder=z)
@@ -207,16 +260,24 @@ def draw(renderer, item, layer, view, z, fs):
 
 
 def draw3d(renderer, item, layer):
-    raise ValueError("the direct toppling analysis is shown on the stereonet only")
+    raise ValueError("the toppling analysis is shown on the stereonet only")
 
 
 # ---------------------------------------------------------------- report
 def report_rows(item) -> list:
     rows = []
     for lyr in item.layers:
-        if lyr.kind != "direct_toppling" or not lyr.visible:
+        if lyr.kind != "toppling" or not lyr.visible:
             continue
         st = lyr.style
+        if st.flexural:
+            crit = flexural_toppling(item.data.dipdir, item.data.dip, st.params())
+            rows.append(("Flexural toppling (Goodman & Bray 1976)",
+                         f"slope {st.face_dipdir:05.1f}/{st.face_dip:04.1f}, friction {st.friction:g}°, lateral "
+                         f"limits ±{st.lateral_limit:g}°: {int(crit.sum())} / {len(crit)} planes "
+                         f"({100 * crit.mean():.1f} %)"))
+        if not st.direct:
+            continue
         res = st.analysis(item.data)
         rows.append(("Direct toppling (Hudson & Harrison 1997)",
                      f"slope {st.face_dipdir:05.1f}/{st.face_dip:04.1f}, friction {st.friction:g}°, lateral limits "
@@ -235,13 +296,19 @@ def report_rows(item) -> list:
 
 # ---------------------------------------------------------------- interface
 def add_analysis(window, item, layer=None, values=None):
-    """Context menu: add a direct-toppling layer; ``values`` = (dip direction,
-    dip, friction, lateral limit) skips the dialog (scripts, tests)."""
+    """Context menu: add a toppling layer; ``values`` = (dip direction, dip,
+    friction, lateral limit) skips the dialog (scripts, tests)."""
     from openstereo.project import Layer
     if values is None:
+        from PySide6.QtWidgets import QLabel
+
         from openstereo.gui.dialogs import SlopeDialog
         dlg = SlopeDialog(item.name, window)
-        dlg.setWindowTitle(f"Direct toppling — {item.name}")
+        dlg.setWindowTitle(f"Toppling analysis — {item.name}")
+        first = dlg.layout().itemAt(0).widget()
+        if isinstance(first, QLabel):
+            first.setText("Flexural toppling (Goodman & Bray 1976) and direct toppling (Hudson &\n"
+                          "Harrison 1997). All values can be edited later in Properties.")
         dlg.dip.setValue(70)
         slope = item.layer("slope")  # same slope as an existing kinematic analysis
         if slope is not None:
@@ -253,21 +320,32 @@ def add_analysis(window, item, layer=None, values=None):
         if not dlg.exec():
             return None
         values = (dlg.dipdir.value(), dlg.dip.value(), dlg.friction.value(), dlg.lateral.value())
-    st = DirectTopplingStyle(face_dipdir=values[0], face_dip=values[1], friction=values[2], lateral_limit=values[3])
+    st = TopplingStyle(face_dipdir=values[0], face_dip=values[1], friction=values[2], lateral_limit=values[3])
     st.params()  # validates the values
-    lyr = Layer("direct_toppling", st, True)
+    lyr = Layer("toppling", st, True)
     window.ctl.add_layer(item, lyr)
     window.show_panel("stereonet")
     return lyr
 
 
+def menu_analysis(window):
+    """Analysis menu: toppling analysis of the dataset selected in Layers."""
+    item = window.ctl.current_item
+    if item is None or item.kind != "planes":
+        from PySide6.QtWidgets import QMessageBox
+        QMessageBox.information(window, "Toppling", "Select a dataset of planes in the Layers panel first.")
+        return None
+    return add_analysis(window, item)
+
+
 def register(api):
     from openstereo.core.datasets import PlaneSet
-    api.layer_type("direct_toppling", "Direct toppling (slope)", DirectTopplingStyle, target="stereonet",
+    api.layer_type("toppling", "Toppling (slope)", TopplingStyle, target="stereonet",
                    zbase=250, draw=draw, draw3d=draw3d)
     api.report_section(report_rows, classes=[PlaneSet])
-    api.context_action("add", "Add direct toppling analysis (slope)…",
+    api.menu_action("Analysis", "Toppling analysis (flexural, direct)…", menu_analysis, order=10)
+    api.context_action("add", "Add toppling analysis (slope)…",
                        lambda item, layer: layer is None and item.kind == "planes", add_analysis, order=5)
     api.context_action("remove", "Remove this analysis",
-                       lambda item, layer: layer is not None and layer.kind == "direct_toppling",
+                       lambda item, layer: layer is not None and layer.kind == "toppling",
                        lambda w, item, layer: w.ctl.remove_layer(item, layer), order=5)

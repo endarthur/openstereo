@@ -83,8 +83,9 @@ Rodar a suíte inteira antes de cada entrega; ela não pode quebrar.
   `plugin_loader.py`. O programa-base é redes, roseta, fábrica, 3D,
   estatística, falhas, paleotensão e taludes; **sismologia e paleomag são
   plug-ins** em `src/openstereo/plugins/seismology/` e `paleomag/` (ciência,
-  desenho, GUI e dados de exemplo dentro de cada um); tombamento direto é o
-  plug-in de um arquivo `plugins/toppling.py`. O núcleo não importa
+  desenho, GUI e dados de exemplo dentro de cada um); tombamento (flexural e
+  direto) é o plug-in de um arquivo `plugins/toppling.py` — a análise
+  cinemática do programa-base faz só deslizamento planar e em cunha. O núcleo não importa
   nada dos plug-ins nem testa `kind` deles: o que for específico entra por um
   registro. Funcionalidade nova e opcional → de preferência um plug-in.
   Plug-ins são importados como `openstereo_plugins.<nome>`; os pacotes levam a
@@ -138,5 +139,6 @@ shell.
   PmagPy (paleomag/AMS).
 * Mudanças visíveis: conferir com captura de tela offscreen antes de entregar.
 * Listas de métodos na interface em ordem cronológica (paleotensão, diedros).
-* Barra da rede: ícones SVG em `gui/icons.py` (cor do texto do tema, tooltips
-  com a descrição); ordem definida em `StereonetPanel.TOOLS`.
+* Barras de ferramentas: só ícones (`gui/icons.py`: SVGs na cor do texto do
+  tema; `IconToolbar.add_tool` com tooltip descritivo), em todos os painéis,
+  inclusive os de plug-ins; ordem da rede em `StereonetPanel.TOOLS`.

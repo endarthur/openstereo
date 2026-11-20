@@ -6,8 +6,9 @@ themes; pixmaps are made at several sizes so they stay sharp on HiDPI screens.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QByteArray, QRectF, Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
+from PySide6.QtCore import QByteArray, QEvent, QRectF, Qt
+from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPixmap
+from PySide6.QtWidgets import QToolBar
 
 CURRENT = "#010203"
 _S = f'fill="none" stroke="{CURRENT}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"'
@@ -60,6 +61,32 @@ SVG = {
     # export the figure: arrow out of a tray
     "export": f'<path d="M4 14 L4 20 L20 20 L20 14" {_S}/><line x1="12" y1="15" x2="12" y2="3.5" {_S}/>'
               f'<path d="M7.5 8 L12 3.5 L16.5 8" {_S}/>',
+    # 3-D camera: from above (net seen from the top)
+    "view_top": f'<circle cx="12" cy="12" r="8.5" {_S}/><line x1="12" y1="5" x2="12" y2="19" {_S}/>'
+                f'<line x1="5" y1="12" x2="19" y2="12" {_S}/><circle cx="12" cy="12" r="1.5" {_F}/>',
+    # 3-D camera: oblique (sphere with a tilted equator)
+    "view_oblique": f'<circle cx="12" cy="12" r="8.5" {_S}/><ellipse cx="12" cy="12" rx="8.5" ry="3.2" '
+                    f'transform="rotate(-20 12 12)" {_S}/><circle cx="12" cy="12" r="1.3" {_F}/>',
+    # 3-D camera: horizontal view from the south / from the east (letter = side of the viewer)
+    "view_south": f'<path d="M3.5 12 A8.5 8.5 0 0 1 20.5 12" {_S}/><line x1="2" y1="12" x2="22" y2="12" {_S}/>'
+                  f'<text x="12" y="21.5" font-family="sans-serif" font-size="8" font-weight="bold" '
+                  f'text-anchor="middle" {_F}>S</text>',
+    "view_east": f'<path d="M3.5 12 A8.5 8.5 0 0 1 20.5 12" {_S}/><line x1="2" y1="12" x2="22" y2="12" {_S}/>'
+                 f'<text x="12" y="21.5" font-family="sans-serif" font-size="8" font-weight="bold" '
+                 f'text-anchor="middle" {_F}>E</text>',
+    # copy text: two sheets
+    "copy": f'<rect x="8" y="8" width="11" height="13" rx="1.5" {_S}/><path d="M5 16 L5 4.5 Q5 3 6.5 3 L15 3" {_S}/>',
+    # save: floppy disk
+    "save": f'<path d="M4 4 L17 4 L20 7 L20 20 L4 20 Z" {_S}/><rect x="8" y="4" width="7" height="5" {_S}/>'
+            f'<rect x="7" y="13" width="10" height="7" {_S}/>',
+    # layers: expand / collapse all, show / hide all, invert visibility
+    "expand": f'<path d="M7 5 L12 10 L17 5 M7 13 L12 18 L17 13" {_S}/>',
+    "collapse": f'<path d="M7 11 L12 6 L17 11 M7 19 L12 14 L17 19" {_S}/>',
+    "show": f'<path d="M2 12 Q12 3 22 12 Q12 21 2 12 Z" {_S}/><circle cx="12" cy="12" r="3.2" {_F}/>',
+    "hide": f'<path d="M2 12 Q12 3 22 12 Q12 21 2 12 Z" {_S}/><circle cx="12" cy="12" r="3.2" {_S}/>'
+            f'<line x1="4" y1="20" x2="20" y2="4" {_S}/>',
+    "toggle_visibility": f'<path d="M2 12 Q12 3 22 12 Q12 21 2 12 Z" {_S}/><path d="M12 8.8 A3.2 3.2 0 0 1 12 15.2 Z" '
+                         f'{_F}/><circle cx="12" cy="12" r="3.2" {_S}/>',
 }
 
 
@@ -84,3 +111,44 @@ def icon(name: str, color: QColor | str) -> QIcon:
         p.end()
         ic.addPixmap(pm)
     return ic
+
+
+
+class IconToolbar(QToolBar):
+    """Toolbar of icon-only buttons whose icons follow the palette
+    (recoloured when the light/dark theme changes). Plot panels, including
+    those of plugins, add buttons with :meth:`add_tool`."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+        self._icons: list = []
+
+    def add_tool(self, icon_name: str, text: str, tooltip: str, slot=None, checkable: bool = False) -> QAction:
+        """Button with icon ``icon_name`` (a key of SVG); ``text`` is its name (menus,
+        accessibility), ``tooltip`` the longer description shown on hover."""
+        if icon_name not in SVG:
+            raise KeyError(f"unknown icon {icon_name!r}; available: {sorted(SVG)}")
+        a = QAction(text, self)
+        a.setToolTip(tooltip)
+        a.setStatusTip(tooltip)
+        a.setCheckable(checkable)
+        if slot is not None:
+            a.triggered.connect(lambda _checked=False: slot())
+        a.setIcon(icon(icon_name, self._color()))
+        self.addAction(a)
+        self._icons.append((a, icon_name))
+        return a
+
+    def _color(self) -> QColor:
+        return self.palette().color(self.foregroundRole())
+
+    def recolor(self) -> None:
+        c = self._color()
+        for a, name in self._icons:
+            a.setIcon(icon(name, c))
+
+    def changeEvent(self, e):
+        super().changeEvent(e)
+        if e.type() == QEvent.Type.PaletteChange and self._icons:
+            self.recolor()

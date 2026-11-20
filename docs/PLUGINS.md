@@ -3,7 +3,7 @@
 A plugin adds features to OpenStereo without changing the program: new
 kinds of data, new layers on the stereonet and in the 3-D view, import
 formats, plot tabs, menu entries, context-menu actions and sections of the
-Statistics report. Seismology (focal mechanisms), paleomagnetism and direct
+Statistics report. Seismology (focal mechanisms), paleomagnetism and
 toppling are themselves plugins, in `src/openstereo/plugins/`
 (`toppling.py` is a good model of a one-file plugin with a context-menu
 action, a dialog and a report section). The base program keeps
@@ -81,7 +81,7 @@ The fields are documented in `src/openstereo/registry.py`.
 | `api.file_reader(name, sniff, open, filter, priority)` | a file format recognised by File → Open data |
 | `api.table_handler(name, sniff, open)` | a text table that is handled without the import dialog |
 | `api.report_section(rows, classes, first)` | rows in the Statistics report: `rows(item)` returns `[(label, html), ...]` |
-| `api.panel(key, title, factory, order)` | a plot tab; `factory(controller)` returns a widget, usually a subclass of `openstereo.gui.plot_widgets.PlotPanel` |
+| `api.panel(key, title, factory, order)` | a plot tab; `factory(controller)` returns a widget, usually a subclass of `openstereo.gui.plot_widgets.PlotPanel`, whose `toolbar.add_tool(icon, text, tooltip, slot)` adds icon buttons (icons in `openstereo.gui.icons.SVG`) |
 | `api.menu_action(menu, text, callback, shortcut, order)` | an entry in the File, Data, Analysis or View menu; `callback(window)` |
 | `api.context_action(key, text, when, callback, order)` | an entry in the layer-tree context menu: shown when `when(item, layer)` is true (`layer` is `None` on a dataset row); `callback(window, item, layer)` |
 | `api.sample_folder(title, path)` | example files, listed under Help → Sample data |

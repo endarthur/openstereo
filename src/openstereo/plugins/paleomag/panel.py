@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QComboBox, QLabel
 
-from openstereo.gui.plot_widgets import PlotPanel, export_figure
+from openstereo.gui.plot_widgets import EXPORT_TIP, PlotPanel, export_figure
 
 
 class PaleomagPanel(PlotPanel):
@@ -19,7 +19,7 @@ class PaleomagPanel(PlotPanel):
         self.toolbar.addWidget(QLabel(" Dataset / analysis: "))
         self.toolbar.addWidget(self.combo)
         self.toolbar.addSeparator()
-        self.toolbar.addAction("Export…", lambda: export_figure(self, self.canvas.figure))
+        self.toolbar.add_tool("export", "Export…", EXPORT_TIP, lambda: export_figure(self, self.canvas.figure))
         self.ctl.current_changed.connect(self._on_changed)
         self._targets: list = []
 
