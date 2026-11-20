@@ -256,26 +256,39 @@ class FaultSet:
             cache[key] = _paleostress.invert(n, s, known, method, **params)
         return cache[key]
 
+    @staticmethod
+    def _bootstrap_key(method, n_boot, seed, params):
+        return (method, n_boot, seed, tuple(sorted(params.items())))
+
     def paleostress_bootstrap(self, method: str, n_boot: int, seed: int, *, compute: bool = True,
-                              progress=None, **params) -> _paleostress.BootstrapResult | None:
+                              **params) -> _paleostress.BootstrapResult | None:
         """Bootstrap of a stress inversion (cached per method, parameters, size
         and seed). With ``compute=False`` only a cached result is returned
         (None if not computed yet) - used by the plots, while the GUI computes
-        it in a background thread."""
+        it in a background process (:meth:`bootstrap_job` / :meth:`store_bootstrap`)."""
         cache = self.__dict__.setdefault("_bootstrap_cache", {})
-        key = (method, n_boot, seed, tuple(sorted(params.items())))
+        key = self._bootstrap_key(method, n_boot, seed, params)
         if key not in cache:
             if not compute:
                 return None
             n, s, known, _ = self.kinematics
             try:
-                cache[key] = _paleostress.bootstrap(n, s, known, method, n_boot=n_boot, seed=seed,
-                                                    progress=progress, **params)
+                cache[key] = _paleostress.bootstrap(n, s, known, method, n_boot=n_boot, seed=seed, **params)
             except ValueError as exc:
                 cache[key] = exc  # remembered so that a failed bootstrap is not restarted
         if isinstance(cache[key], ValueError):
             raise cache[key]
         return cache[key]
+
+    def bootstrap_job(self, method: str, n_boot: int, seed: int, **params) -> tuple:
+        """(key, picklable arguments of core.paleostress.bootstrap) for a worker process."""
+        n, s, known, _ = self.kinematics
+        return (self._bootstrap_key(method, n_boot, seed, params),
+                (n, s, known, method), dict(n_boot=n_boot, seed=seed, **params))
+
+    def store_bootstrap(self, key, result) -> None:
+        """Store a result (or ValueError) computed elsewhere."""
+        self.__dict__.setdefault("_bootstrap_cache", {})[key] = result
 
     def subset(self, index) -> "FaultSet":
         index = np.asarray(index)

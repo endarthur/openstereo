@@ -7,7 +7,10 @@ loop iteration cause a single redraw.
 """
 from __future__ import annotations
 
-import queue
+import os
+import pickle
+import subprocess
+import sys
 import threading
 from pathlib import Path
 
@@ -37,53 +40,81 @@ class ProjectController(QObject):
         self._timer.setSingleShot(True)
         self._timer.setInterval(0)
         self._timer.timeout.connect(self.changed.emit)
-        # bootstrap jobs run one at a time in a daemon thread so the GUI stays responsive
-        self._jobs: queue.Queue = queue.Queue()
+        # bootstrap jobs run one at a time in a separate low-priority process
+        # (one CPU thread, no GIL shared with the interface)
+        self._queue: list = []
+        self._results: list = []
         self._job_keys: set = set()
-        self._worker: threading.Thread | None = None
+        self._thread: threading.Thread | None = None
+        self._proc: subprocess.Popen | None = None
+        self._closing = False
         self._bootstrap_done.connect(self._on_bootstrap_done)
 
     # ------------------------------------------------------------ background bootstrap
     def request_bootstrap(self, item: DatasetItem, layer: Layer):
         st = layer.style
-        kw = st.bootstrap_kwargs()
-        key = (id(item.data), st.method, tuple(sorted(kw.items())))
-        if key in self._job_keys:
+        key, args, kwargs = item.data.bootstrap_job(st.method, **st.bootstrap_kwargs())
+        jkey = (id(item.data), key)
+        if jkey in self._job_keys:
             return
-        self._job_keys.add(key)
-        self._jobs.put((key, item.name, item.data, st.method, kw))
-        if self._worker is None or not self._worker.is_alive():
-            self._worker = threading.Thread(target=self._work, name="bootstrap", daemon=True)
-            self._worker.start()
+        self._job_keys.add(jkey)
+        self.status.emit(f"Bootstrap of {item.name} ({st.n_boot} replicates) running in the background…")
+        self._queue.append((item.data, key, jkey, item.name, pickle.dumps((args, kwargs))))
+        if self._thread is None or not self._thread.is_alive():
+            self._thread = threading.Thread(target=self._run_jobs, name="bootstrap", daemon=True)
+            self._thread.start()
+
+    def _run_jobs(self):
+        """Thread: runs queued jobs one at a time, each in its own worker process
+        (the thread only waits on the process, so it does not compete with the GUI)."""
+        env = dict(os.environ)
+        env.update({k: "1" for k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+                                     "VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS")})
+        env["PYTHONPATH"] = os.pathsep.join(p for p in sys.path if p and os.path.isdir(p))
+        env["PYTHONNOUSERSITE"] = "1"
+        while self._queue and not self._closing:
+            data, key, jkey, name, payload = self._queue.pop(0)
+            try:
+                proc = subprocess.Popen([sys.executable, "-m", "openstereo.core.bootstrap_worker"],
+                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                        env=env)
+                self._proc = proc
+                out, err = proc.communicate(payload)
+                if proc.returncode != 0:
+                    res = ValueError(f"worker process failed (exit {proc.returncode}): "
+                                     f"{err.decode(errors='replace').strip()[-400:]}")
+                else:
+                    res = pickle.loads(out)
+            except OSError as exc:  # could not start the worker: reported
+                res = ValueError(f"could not start the worker process: {exc}")
+            finally:
+                self._proc = None
+            if self._closing:
+                return
+            self._results.append((data, key, jkey, name, res))
+            self._bootstrap_done.emit("")
 
     def bootstrap_busy(self) -> bool:
         return bool(self._job_keys)
 
-    def _work(self):
-        while True:
-            try:
-                key, name, data, method, kw = self._jobs.get(timeout=0.5)
-            except queue.Empty:
-                return
-            step = max(1, kw["n_boot"] // 20)
-
-            def progress(i, n, name=name):
-                if i % step == 0 or i == n:
-                    self.status.emit(f"Bootstrap of {name}: {i}/{n}")
-            try:
-                data.paleostress_bootstrap(method, progress=progress, **kw)
-                msg = ""
-            except ValueError as exc:  # e.g. every replicate failed (cached; plots show it too)
-                msg = f"Bootstrap of {name} failed: {exc}"
-            self._job_keys.discard(key)
-            self._bootstrap_done.emit(msg)
-
-    def _on_bootstrap_done(self, msg: str):
-        if msg:
-            self.error.emit(msg)
-        else:
-            self.status.emit("Bootstrap finished")
+    def _on_bootstrap_done(self, _msg: str):
+        while self._results:
+            data, key, jkey, name, res = self._results.pop(0)
+            data.store_bootstrap(key, res)
+            self._job_keys.discard(jkey)
+            if isinstance(res, ValueError):
+                self.error.emit(f"Bootstrap of {name} failed: {res}")
+            else:
+                self.status.emit(f"Bootstrap of {name} finished ({len(res.axes)} replicates)")
         self.notify(modified=False)
+
+    def shutdown(self):
+        """Stop the background work (called when the window closes)."""
+        self._closing = True
+        self._queue.clear()
+        proc = self._proc
+        if proc is not None and proc.poll() is None:
+            proc.kill()
 
     # ------------------------------------------------------------ notifications
     def notify(self, modified: bool = True):

@@ -426,6 +426,14 @@ def bootstrap(n_all: np.ndarray, s_all: np.ndarray, known: np.ndarray, method: s
     return BootstrapResult(method, n_boot, seed, np.array(axes), np.array(phis), failed, first_error)
 
 
+def bootstrap_or_error(args, kwargs):
+    """Worker-process entry: the result, or the ValueError (pickled back)."""
+    try:
+        return bootstrap(*args, **kwargs)
+    except ValueError as exc:
+        return exc
+
+
 def mohr_points(result: StressResult, n: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Normalised (sigma_n, tau) of each fault: sigma3 = 0, sigma1 = 1,
     compression positive (the usual Mohr-diagram convention)."""

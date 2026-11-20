@@ -443,4 +443,5 @@ University of São Paulo, Brazil</p>
             e.ignore()
             return
         self.settings.setValue("geometry", self.saveGeometry())
+        self.ctl.shutdown()
         super().closeEvent(e)

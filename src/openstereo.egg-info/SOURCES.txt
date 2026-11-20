@@ -13,6 +13,7 @@ src/openstereo.egg-info/entry_points.txt
 src/openstereo.egg-info/requires.txt
 src/openstereo.egg-info/top_level.txt
 src/openstereo/core/__init__.py
+src/openstereo/core/bootstrap_worker.py
 src/openstereo/core/circular.py
 src/openstereo/core/datasets.py
 src/openstereo/core/density.py
