@@ -9,10 +9,10 @@ from __future__ import annotations
 import numpy as np
 from matplotlib.patches import Circle
 
-from ..core.focal import (FMC_CLASSES, dc_tensor, decomposition, fclvd, fmc_class, hudson_tk, hudson_uv,
+from .focal import (FMC_CLASSES, dc_tensor, decomposition, fclvd, fmc_class, hudson_tk, hudson_uv,
                           kagan_clusters, kagan_matrix, kaverina_xy)
-from ..core.projection import EqualArea
-from ..project import Project
+from openstereo.core.projection import EqualArea
+from openstereo.project import Project
 
 __all__ = ["CLASS_COLORS", "FocalRenderer", "draw_beachball", "focal_targets"]
 
@@ -204,7 +204,7 @@ class FocalRenderer:
         counts = {c: d.classes.count(c) for c in FMC_CLASSES}
         lines = ["Álvarez-Gómez (2019) classes:"]
         lines += [f"{c:5s} {FMC_CLASSES[c]:24s} {counts[c]:4d}" for c in FMC_CLASSES]
-        from ..core.focal import WSM_REGIMES
+        from .focal import WSM_REGIMES
         reg = [r for r, _ in d.wsm]
         lines += ["", "World Stress Map regimes (Zoback 1992):"]
         lines += [f"{c:5s} {WSM_REGIMES[c]:24s} {reg.count(c):4d}" for c in WSM_REGIMES]

@@ -38,9 +38,9 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .distributions import f_ppf
-from .orientation import normalize, plane_upward_normal
-from .stats import eigen_stats, fisher_stats
+from openstereo.core.distributions import f_ppf
+from openstereo.core.orientation import normalize, plane_upward_normal
+from openstereo.core.stats import eigen_stats, fisher_stats
 
 __all__ = [
     "di_to_vector", "vector_to_di", "PmagFisher", "fisher_mean", "angle_deg", "tilt_correct",

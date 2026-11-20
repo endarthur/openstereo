@@ -68,9 +68,12 @@ for f in "$TMPD"/x/usr/lib/x86_64-linux-gnu/*.so.*; do
 done
 rm -rf "$TMPD"
 
+echo "==> plugins (visible folder next to the launcher)"
+mv "$B/python/lib/python3.12/site-packages/openstereo/plugins" "$B/plugins"
+
 echo "==> pruning"
 python3 "$HERE/prune_bundle.py" "$B/python"
-"$PY" -m compileall -q -j 0 "$B/python/lib" >/dev/null
+"$PY" -m compileall -q -j 0 "$B/python/lib" "$B/plugins" >/dev/null
 
 echo "==> launcher, desktop entry, samples"
 install -m 755 "$HERE/openstereo.sh" "$B/openstereo"
@@ -81,8 +84,11 @@ cp "$HERE/README-bundle.txt" "$B/README.txt"
 cp "$REPO/LICENSE" "$B/" 2>/dev/null || true
 
 echo "==> smoke test (offscreen)"
-QT_QPA_PLATFORM=offscreen "$B/python/bin/python3" -I -c \
-  "import openstereo.gui.main_window as m; from PySide6.QtWidgets import QApplication; a=QApplication([]); w=m.MainWindow(); print('GUI ok')"
+QT_QPA_PLATFORM=offscreen OPENSTEREO_PLUGIN_PATH="$B/plugins" "$B/python/bin/python3" -I -c \
+  "import openstereo.gui.main_window as m; from PySide6.QtWidgets import QApplication; a=QApplication([]); w=m.MainWindow()
+bad = [(i.name, i.status) for i in w.plugins if i.status != 'loaded']
+assert not bad and {'focal', 'paleomag'} <= set(w.panels), (bad, list(w.panels))
+print('GUI ok, plugins:', ', '.join(i.name for i in w.plugins))"
 
 echo "==> archive"
 tar -C "$WORK" -cJf "$DIST/$NAME.tar.xz" "$NAME"

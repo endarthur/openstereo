@@ -15,6 +15,10 @@ If the window does not open, run from a terminal to see the message.
 On Wayland you can force X11 with:  QT_QPA_PLATFORM=xcb ./openstereo
 For Qt plugin problems:             QT_DEBUG_PLUGINS=1 ./openstereo
 
+Plugins: the plugins folder holds the optional parts (seismology,
+paleomagnetism). Add a plugin by copying its .py file (or folder) there or
+to ~/.local/share/OpenStereo/plugins; see Help -> Plugins.
+
 To remove: delete this folder (and ~/.local/share/applications/openstereo.desktop).
 
 Mouse cursor too small? On X11 OpenStereo uses the size of the cursor your

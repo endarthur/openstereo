@@ -163,6 +163,12 @@ class LayerTree(QTreeWidget):
         self.ctl.reorder(uids)
         self.rebuild()
 
+    def _plugin_actions(self, m, item, layer):
+        """Context-menu entries of plugins (registry.ContextAction) for this row."""
+        from .. import registry as R
+        for a in R.context_actions(item, layer):
+            m.addAction(a.text, lambda key=a.key: self.request_action.emit(f"plugin:{key}"))
+
     def _menu(self, pos):
         twi = self.itemAt(pos)
         m = QMenu(self)
@@ -184,31 +190,6 @@ class LayerTree(QTreeWidget):
                     m.addAction("Add set window", lambda: self.request_action.emit("add_set"))
                     if any(lyr.kind == "set_window" for lyr in item.layers):
                         m.addAction("Datasets from sets", lambda: self.request_action.emit("sets_to_datasets"))
-                if getattr(item.data, "is_focal", False):
-                    m.addAction("Swap nodal planes (fault <-> auxiliary)",
-                                lambda: self.request_action.emit("swap_plane"))
-                    m.addAction("Datasets from Kagan clusters…", lambda: self.request_action.emit("kagan_clusters"))
-                    m.addAction("Export for GMT (meca)…", lambda: self.request_action.emit("gmt_meca"))
-                if item.kind == "directions":
-                    d = item.data
-                    emit = self.request_action.emit
-                    if d.coords == "geographic":
-                        m.addAction("Set bedding for all directions…", lambda: emit("pm_bedding"))
-                        if d.has_bedding:
-                            m.addAction("Tilt correction (new dataset)", lambda: emit("pm_tilt"))
-                            m.addAction("Fold test", lambda: emit("pm_add_fold"))
-                    if d.coords != "vgp":
-                        m.addAction("Set site location for all directions…", lambda: emit("pm_site"))
-                        m.addAction("Virtual geomagnetic poles (new dataset)…", lambda: emit("pm_vgp"))
-                        m.addAction("Reversal test", lambda: emit("pm_add_reversal"))
-                        m.addAction("Split by polarity (two datasets)", lambda: emit("pm_split"))
-                    else:
-                        m.addAction("Vandamme (1994) cut-off (new dataset)", lambda: emit("pm_vandamme"))
-                if item.kind == "ams":
-                    if item.data.coords == "geographic" and item.data.has_bedding:
-                        m.addAction("Tilt correction (new dataset)", lambda: self.request_action.emit("ams_tilt"))
-                    if item.data.groups:
-                        m.addAction("Datasets by sample / site", lambda: self.request_action.emit("ams_groups"))
                 if item.kind == "faults":
                     m.addAction("Add paleostress inversion (another method)",
                                 lambda: self.request_action.emit("add_paleostress"))
@@ -216,9 +197,10 @@ class LayerTree(QTreeWidget):
                                 lambda: self.request_action.emit("split_cd"))
                 if item.kind in ("planes", "lines", "faults", "azimuths"):
                     m.addAction("Add rose diagram (half rose)", lambda: self.request_action.emit("add_rose"))
-                if not (item.kind == "directions" and item.data.coords != "geographic") and not (
-                        item.kind == "ams" and item.data.coords != "geographic"):
+                t = item.data_type
+                if t.can_correct_declination is None or t.can_correct_declination(item.data):
                     m.addAction("Correct magnetic declination…", lambda: self.request_action.emit("declination"))
+                self._plugin_actions(m, item, None)
                 m.addAction("Export data…", lambda: self.request_action.emit("export_data"))
                 m.addSeparator()
                 m.addAction("Remove dataset", lambda: self.request_action.emit("remove"))
@@ -227,16 +209,12 @@ class LayerTree(QTreeWidget):
             elif layer.kind == "set_window":
                 m.addAction("Remove this set window", lambda: self.ctl.remove_layer(item, layer))
                 m.addAction("Datasets from sets", lambda: self.request_action.emit("sets_to_datasets"))
-            elif (layer.kind == "paleostress" and layer.style.method == "vavrycuk"
-                  and getattr(item.data, "is_focal", False)):
-                m.addAction("Use the nodal planes chosen by this inversion as fault planes",
-                            lambda: self.request_action.emit("apply_vavrycuk"))
-                if sum(lyr.kind == "paleostress" for lyr in item.layers) > 1:
-                    m.addAction("Remove this inversion", lambda: self.ctl.remove_layer(item, layer))
             elif layer.kind == "paleostress" and sum(lyr.kind == "paleostress" for lyr in item.layers) > 1:
                 m.addAction("Remove this inversion", lambda: self.ctl.remove_layer(item, layer))
             elif layer.kind == "rose" and sum(lyr.kind == "rose" for lyr in item.layers) > 1:
                 m.addAction("Remove this rose diagram", lambda: self.ctl.remove_layer(item, layer))
+            if layer is not None:
+                self._plugin_actions(m, item, layer)
         m.addSeparator()
         m.addAction("Subset from selection", lambda: self.ctl.subset_from_selection(True))
         m.addAction("Subset from unselected", lambda: self.ctl.subset_from_selection(False))

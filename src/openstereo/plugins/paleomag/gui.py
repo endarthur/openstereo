@@ -1,0 +1,193 @@
+"""Interface of the paleomagnetism plugin: MagIC import and the
+context-menu operations on direction and anisotropy datasets. Every function
+takes the main window first; the optional ``settings`` answer the dialogs
+(scripts and tests)."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+from PySide6.QtWidgets import QFileDialog, QLabel, QMessageBox
+
+from openstereo.gui.dialogs import default_name
+
+
+def import_magic(window, path: str | None = None, settings: dict | None = None):
+    """Import directions or anisotropy tensors from a MagIC table.
+    ``settings``: {'content': 'directions'|'anisotropy', 'tilt_correction': 0|100|..,
+    'exclude_bad': bool, 'aniso_type': str|None} (skips the dialog)."""
+    from .pmag_io import (MAGIC_TILT_LABELS, ams_from_magic, directions_from_magic,
+                                magic_tilt_corrections, read_magic, _aniso_s)
+    if path is None:
+        start = window.settings.value("last_dir", str(Path.home()))
+        path, _ = QFileDialog.getOpenFileName(window, "Import MagIC table", start,
+                                              "MagIC tables (*.txt *.tsv *.magic);;All files (*)")
+        if not path:
+            return None
+    try:
+        table = read_magic(path)
+    except (OSError, ValueError) as exc:
+        QMessageBox.warning(window, "MagIC", str(exc))
+        return None
+    has_dir = any(r.get("dir_dec") and r.get("dir_inc") for r in table.rows)
+    has_aniso = any(_aniso_s(r) is not None for r in table.rows)
+    if not (has_dir or has_aniso):
+        QMessageBox.warning(window, "MagIC", f"{Path(path).name}: no directions (dir_dec/dir_inc) or anisotropy "
+                                           "tensors (aniso_s) in this table.")
+        return None
+    if settings is None:
+        from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout
+        dlg = QDialog(window)
+        dlg.setWindowTitle(f"Import MagIC {table.name}")
+        form = QFormLayout(dlg)
+        content = QComboBox()
+        if has_dir:
+            content.addItem("Paleomagnetic directions", "directions")
+        if has_aniso:
+            content.addItem("Anisotropy tensors (AMS, AARM, ATRM)", "anisotropy")
+        tilt = QComboBox()
+        types = QComboBox()
+
+        def fill():
+            tilt.clear()
+            prefix = "dir" if content.currentData() == "directions" else "aniso"
+            for tc in magic_tilt_corrections(table, prefix):
+                lab = MAGIC_TILT_LABELS.get(tc, "not declared" if tc != tc else f"{tc:g} % unfolding")
+                tilt.addItem(lab, tc)
+            g = tilt.findData(0.0)
+            tilt.setCurrentIndex(g if g >= 0 else 0)
+            types.clear()
+            types.setEnabled(prefix == "aniso")
+            if prefix == "aniso":
+                for t in sorted({(r.get("aniso_type") or "AMS") for r in table.rows if _aniso_s(r) is not None}):
+                    types.addItem(t, t)
+
+        content.currentIndexChanged.connect(lambda _i: fill())
+        fill()
+        bad = QCheckBox("Skip records flagged bad (result_quality = b)")
+        bad.setChecked(True)
+        form.addRow(f"{len(table.rows)} records, level: {table.level}", QLabel(""))
+        form.addRow("Import", content)
+        form.addRow("Coordinate system", tilt)
+        form.addRow("Anisotropy type", types)
+        form.addRow(bad)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(dlg.accept)
+        bb.rejected.connect(dlg.reject)
+        form.addRow(bb)
+        if not dlg.exec():
+            return None
+        settings = {"content": content.currentData(), "tilt_correction": tilt.currentData(),
+                    "exclude_bad": bad.isChecked(), "aniso_type": types.currentData()}
+    tc = float(settings["tilt_correction"])
+    try:
+        if settings["content"] == "directions":
+            data, notes = directions_from_magic(table, tc, exclude_bad=settings.get("exclude_bad", True))
+        else:
+            data, notes = ams_from_magic(table, tc, aniso_type=settings.get("aniso_type"),
+                                         exclude_bad=settings.get("exclude_bad", True))
+    except ValueError as exc:
+        QMessageBox.warning(window, "MagIC", str(exc))
+        return None
+    name = default_name(Path(path))
+    if settings["content"] == "directions" and data.coords != "geographic":
+        name += f" [{data.coords}]"
+    item = window.ctl.add_item(name, data, {"path": str(path), "magic_table": table.name, "tilt_correction": tc,
+                                          "notes": notes})
+    msg = f"{len(data)} {'directions' if data.kind == 'directions' else 'tensors'} from {Path(path).name}"
+    window.statusBar().showMessage(msg + ("; " + "; ".join(notes) if notes else ""), 12000)
+    window.show_panel("stereonet")
+    return item
+
+def paleomag_action(window, item, action: str, settings: list | None = None):
+    """Context-menu operations on direction and anisotropy datasets."""
+    from openstereo.core.datasets import replace_data
+    from openstereo.project import Layer
+    from .styles import FoldTestStyle, ReversalStyle
+    d = item.data
+    src = dict(item.source)
+    src["parent"] = item.name
+    try:
+        if action == "pm_bedding":
+            v = window.ask_numbers(f"Bedding of all of {item.name}",
+                                  [("Bedding dip direction", 0, 360, 0, 1), ("Bedding dip", 0, 180, 0, 1)], settings)
+            if v is None:
+                return None
+            n = len(d)
+            item.data = replace_data(d, bed_dipdir=np.full(n, v[0]), bed_dip=np.full(n, v[1]))
+            item.source.setdefault("edits", []).append(f"bedding {v[0]:g}/{v[1]:g} set for all rows")
+            if (item.data.coords == "geographic" and item.layer("pm_fold") is None):
+                window.ctl.add_layer(item, Layer("pm_fold", FoldTestStyle(), False))
+            window.ctl.notify_structure()
+            return item
+        if action == "pm_site":
+            v = window.ask_numbers(f"Site of all of {item.name}",
+                                  [("Site latitude (N +)", -90, 90, 0, 4), ("Site longitude (E +)", -360, 360, 0, 4)],
+                                  settings)
+            if v is None:
+                return None
+            n = len(d)
+            item.data = replace_data(d, site_lat=np.full(n, v[0]), site_lon=np.full(n, v[1]))
+            item.source.setdefault("edits", []).append(f"site {v[0]:g}°N {v[1]:g}°E set for all rows")
+            window.ctl.notify_structure()
+            return item
+        if action in ("pm_tilt", "ams_tilt"):
+            new = d.tilt_corrected()
+            src["operation"] = f"tilt correction of '{item.name}'"
+            return window.ctl.add_item(f"{item.name} [tilt-corrected]", new, src)
+        if action == "pm_vgp":
+            if not d.has_sites:
+                v = window.ask_numbers(f"Site of {item.name} (VGPs)",
+                                      [("Site latitude (N +)", -90, 90, 0, 4),
+                                       ("Site longitude (E +)", -360, 360, 0, 4)], settings)
+                if v is None:
+                    return None
+                d = replace_data(d, site_lat=np.full(len(d), v[0]), site_lon=np.full(len(d), v[1]))
+            new = d.vgp_set()
+            src["operation"] = f"VGPs of '{item.name}' ({d.coords} directions)"
+            it = window.ctl.add_item(f"{item.name} [VGPs]", new, src)
+            return it
+        if action == "pm_vandamme":
+            from .paleomag import vandamme_cutoff
+            keep, A, asd = vandamme_cutoff(d.inc, d.dec)
+            made = window.ctl.split_item(item, [("Vandamme", np.flatnonzero(keep))],
+                                       f"Vandamme (1994) cut-off: A = {A:.1f}°, ASD = {asd:.1f}°, "
+                                       f"{int((~keep).sum())} VGP(s) rejected")
+            window.statusBar().showMessage(f"Vandamme cut-off {A:.1f}° (ASD {asd:.1f}°): {int((~keep).sum())} of "
+                                         f"{len(d)} VGPs rejected", 12000)
+            return made[0] if made else None
+        if action == "pm_split":
+            m = d.polarity_mask()
+            return window.ctl.split_item(item, [("mode 1", np.flatnonzero(m)), ("mode 2", np.flatnonzero(~m))],
+                                       "split by polarity (angle to the principal direction)")
+        if action == "pm_add_fold":
+            lyr = item.layer("pm_fold") or Layer("pm_fold", FoldTestStyle(), True)
+            if lyr not in item.layers:
+                window.ctl.add_layer(item, lyr)
+            elif not lyr.visible:
+                lyr.visible = True  # checked = included in the Statistics report
+                window.ctl.notify_structure()
+            window.ctl.set_current(item, lyr)
+            window.show_panel("paleomag")
+            return lyr
+        if action == "pm_add_reversal":
+            lyr = item.layer("pm_reversal") or Layer("pm_reversal", ReversalStyle(), True)
+            if lyr not in item.layers:
+                window.ctl.add_layer(item, lyr)
+            elif not lyr.visible:
+                lyr.visible = True  # checked = included in the Statistics report
+                window.ctl.notify_structure()
+            window.ctl.set_current(item, lyr)
+            window.show_panel("paleomag")
+            return lyr
+        if action == "ams_groups":
+            if not d.groups:
+                raise ValueError("these specimens have no sample/site names")
+            names = list(dict.fromkeys(d.groups))
+            return window.ctl.split_item(item, [(g, [i for i, x in enumerate(d.groups) if x == g]) for g in names],
+                                       "split by sample/site")
+    except ValueError as exc:
+        QMessageBox.warning(window, "Paleomagnetism", str(exc))
+        return None
+    raise ValueError(f"unknown paleomagnetic action {action!r}")
+

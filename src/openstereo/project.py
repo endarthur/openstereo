@@ -17,9 +17,11 @@ import itertools
 import json
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
+from typing import ClassVar
 
 import numpy as np
 
+from . import registry as R
 from .core.datasets import AzimuthSet, FaultSet, LineSet, PlaneSet, SmallCircleSet
 
 FILE_VERSION = 1
@@ -42,6 +44,7 @@ GRID_DETAIL = {"crude": 500, "low": 1000, "medium": 2000, "high": 4000, "very hi
 # ------------------------------------------------------------------ styles
 @dataclass
 class PointStyle:
+    DATASET_COLOR: ClassVar[tuple] = ("color",)  # fields that follow the dataset colour
     marker: str = opt("o", "Marker", "choice", choices=MARKERS)
     size: float = opt(4.0, "Size", "float", min=0.5, max=30.0, step=0.5)
     color: str = opt("#1f4e79", "Fill colour", "color")
@@ -52,6 +55,7 @@ class PointStyle:
 
 @dataclass
 class LineStyle:
+    DATASET_COLOR: ClassVar[tuple] = ("color",)  # fields that follow the dataset colour
     color: str = opt("#404040", "Colour", "color")
     width: float = opt(0.7, "Width", "float", min=0.1, max=10.0, step=0.1)
     linestyle: str = opt("-", "Line style", "choice", choices=LINESTYLES)
@@ -156,6 +160,7 @@ class FisherStyle:
 
 @dataclass
 class RoseStyle:
+    DATASET_COLOR: ClassVar[tuple] = ("facecolor", "edgecolor")  # fields that follow the dataset colour
     quantity: str = opt("auto", "Azimuth of", "choice", choices={
         "auto": "automatic", "strike": "strike (planes)", "dipdir": "dip direction (planes)",
         "trend": "trend (lines)"})
@@ -179,6 +184,7 @@ class RoseStyle:
 
 @dataclass
 class FabricStyle:
+    DATASET_COLOR: ClassVar[tuple] = ("color",)  # fields that follow the dataset colour
     marker: str = opt("o", "Marker", "choice", choices=MARKERS)
     size: float = opt(7.0, "Size", "float", min=1.0, max=30.0, step=0.5)
     color: str = opt("#1f4e79", "Colour", "color")
@@ -187,6 +193,7 @@ class FabricStyle:
 
 @dataclass
 class SmallCircleStyle:
+    DATASET_COLOR: ClassVar[tuple] = ("color",)  # fields that follow the dataset colour
     color: str = opt("#7f2704", "Colour", "color")
     width: float = opt(1.0, "Width", "float", min=0.1, max=10.0, step=0.1)
     linestyle: str = opt("-", "Line style", "choice", choices=LINESTYLES)
@@ -197,6 +204,7 @@ class SmallCircleStyle:
 
 @dataclass
 class ArrowStyle:
+    DATASET_COLOR: ClassVar[tuple] = ("color",)  # fields that follow the dataset colour
     color: str = opt("#000000", "Colour", "color")
     length: float = opt(0.08, "Arrow length", "float", min=0.01, max=0.3, step=0.01)
     width: float = opt(0.8, "Line width", "float", min=0.1, max=5.0, step=0.1)
@@ -332,141 +340,36 @@ class SetWindowStyle:
         return SetWindow(self.set_name.strip() or "Set", self.trend1, self.plunge1, self.trend2, self.plunge2)
 
 
-# ------------------------------------------------------------------ paleomagnetism
-@dataclass
-class DirectionStyle:
-    marker: str = opt("o", "Marker", "choice", choices=MARKERS)
-    size: float = opt(5.0, "Size", "float", min=0.5, max=30.0, step=0.5)
-    color: str = opt("#1f4e79", "Colour", "color")
-    edgecolor: str = opt("#000000", "Edge colour", "color")
-    edgewidth: float = opt(0.6, "Edge width", "float", min=0.0, max=5.0, step=0.1)
-    open_upper: bool = opt(True, "Upward (negative inclination) as open symbols (faded for + and x)", "bool")
-    color_by_polarity: bool = opt(False, "Colour by polarity mode", "bool")
-    mode2_color: str = opt("#b2182b", "Mode 2 colour", "color")
-    labels: bool = opt(False, "Site / specimen names", "bool")
+# ------------------------------------------------------------------ layer registry
+# The base layer kinds. Plugins add theirs with PluginAPI.layer_type; all of
+# them live in registry.LAYER_TYPES (LAYER_KINDS is the same dictionary).
+LAYER_KINDS = R.LAYER_TYPES
+STYLE_TYPES = R.STYLE_TYPES
+DEFAULT_LAYERS = R.DEFAULT_LAYERS
 
+for _kind, _label, _style, _target, _z in (
+    ("poles", "Poles", PointStyle, "stereonet", 300),
+    ("points", "Lines", PointStyle, "stereonet", 300),
+    ("great_circles", "Great circles", LineStyle, "stereonet", 200),
+    ("contours", "Density contours", ContourStyle, "stereonet", 100),
+    ("eigen", "Eigenvectors", EigenStyle, "stereonet", 400),
+    ("fisher", "Fisher mean", FisherStyle, "stereonet", 400),
+    ("small_circles", "Small circles", SmallCircleStyle, "stereonet", 200),
+    ("fault_planes", "Fault planes", LineStyle, "stereonet", 200),
+    ("slickenlines", "Slickenlines", PointStyle, "stereonet", 300),
+    ("angelier", "Angelier plot (arrows)", ArrowStyle, "stereonet", 300),
+    ("slip_linear", "Slip-linear plot (Hoeppner)", ArrowStyle, "stereonet", 300),
+    ("pt_axes", "P/T axes", PTStyle, "stereonet", 350),
+    ("dihedra", "Right dihedra", DihedraStyle, "stereonet", 100),
+    ("paleostress", "Paleostress inversion", PaleostressStyle, "stereonet", 400),
+    ("slope", "Kinematic analysis (slope)", SlopeStyle, "stereonet", 250),
+    ("set_window", "Set window", SetWindowStyle, "stereonet", 450),
+    ("rose", "Rose diagram", RoseStyle, "rose", 300),
+    ("fabric", "Fabric diagrams", FabricStyle, "fabric", 300),
+):
+    R.register_layer_type(R.LayerType(_kind, _label, _style, _target, _z))
 
-@dataclass
-class PmagMeanStyle:
-    polarity: str = opt("split", "Polarity", "choice", choices={
-        "all": "one mean of all directions", "split": "one mean per polarity mode",
-        "common": "common polarity (mode 2 inverted)"})
-    confidence: float = opt(0.95, "Confidence level", "float", min=0.5, max=0.999, step=0.01)
-    marker: str = opt("*", "Marker", "choice", choices=MARKERS)
-    size: float = opt(13.0, "Size", "float", min=1.0, max=30.0, step=0.5)
-    color: str = opt("#d62728", "Colour", "color")
-    cone: bool = opt(True, "Cone of confidence (α95)", "bool")
-    cone_width: float = opt(1.2, "Cone width", "float", min=0.1, max=5.0, step=0.1)
-
-
-@dataclass
-class FoldTestStyle:
-    n_boot: int = opt(1000, "Bootstrap pseudo-samples", "int", min=100, max=20000)
-    seed: int = opt(1, "Random seed", "int", min=0, max=2**31 - 1)
-    min_untilt: float = opt(-10.0, "Minimum untilting (%)", "float", min=-200.0, max=100.0, step=5.0)
-    max_untilt: float = opt(150.0, "Maximum untilting (%)", "float", min=100.0, max=300.0, step=5.0)
-    step: float = opt(1.0, "Untilting step (%)", "float", min=0.5, max=10.0, step=0.5)
-    confidence: float = opt(0.95, "Confidence level", "float", min=0.5, max=0.99, step=0.01)
-    curves: int = opt(25, "Pseudo-sample curves drawn", "int", min=0, max=200)
-    mcelhinny: bool = opt(True, "Also McElhinny (1964) precision-ratio test", "bool")
-
-    def test_kwargs(self) -> dict:
-        return {"n_boot": self.n_boot, "seed": self.seed, "min_untilt": self.min_untilt,
-                "max_untilt": self.max_untilt, "step": self.step, "confidence": self.confidence,
-                "n_examples": self.curves}
-
-
-@dataclass
-class ReversalStyle:
-    method: str = opt("both", "Test", "choice", choices={
-        "both": "Watson V_w (McFadden & McElhinny 1990) and bootstrap (Tauxe)",
-        "watson": "Watson V_w (McFadden & McElhinny 1990)", "bootstrap": "bootstrap (Tauxe 2010)"})
-    n_sim: int = opt(2000, "Simulations / bootstrap replicates", "int", min=100, max=50000)
-    seed: int = opt(1, "Random seed", "int", min=0, max=2**31 - 1)
-    confidence: float = opt(0.95, "Confidence of the mode means (α)", "float", min=0.5, max=0.999, step=0.01)
-    color1: str = opt("#1f4e79", "Mode 1 colour", "color")
-    color2: str = opt("#b2182b", "Mode 2 colour (inverted)", "color")
-
-    def test_kwargs(self) -> dict:
-        return {"method": self.method, "n_sim": self.n_sim, "seed": self.seed, "confidence": self.confidence}
-
-
-@dataclass
-class AMSAxesStyle:
-    show_k1: bool = opt(True, "k1 (maximum)", "bool")
-    show_k2: bool = opt(True, "k2 (intermediate)", "bool")
-    show_k3: bool = opt(True, "k3 (minimum)", "bool")
-    k1_marker: str = opt("s", "k1 marker", "choice", choices=MARKERS)
-    k2_marker: str = opt("^", "k2 marker", "choice", choices=MARKERS)
-    k3_marker: str = opt("o", "k3 marker", "choice", choices=MARKERS)
-    k1_color: str = opt("#d62728", "k1 colour", "color")
-    k2_color: str = opt("#2ca02c", "k2 colour", "color")
-    k3_color: str = opt("#1f77b4", "k3 colour", "color")
-    size: float = opt(5.0, "Size", "float", min=0.5, max=30.0, step=0.5)
-
-
-@dataclass
-class AMSMeanStyle:
-    method: str = opt("hext", "Confidence regions", "choice", choices={
-        "hext": "Hext (1963) / Jelinek (1978) ellipses",
-        "bootstrap": "bootstrap (Constable & Tauxe 1990), Kent ellipses"})
-    n_boot: int = opt(1000, "Bootstrap replicates", "int", min=100, max=20000)
-    seed: int = opt(1, "Random seed", "int", min=0, max=2**31 - 1)
-    ellipses: bool = opt(True, "95 % confidence ellipses", "bool")
-    cloud: bool = opt(False, "Bootstrap eigenvector clouds", "bool")
-    cloud_size: float = opt(1.5, "Cloud point size", "float", min=0.5, max=10.0, step=0.5)
-    size: float = opt(12.0, "Mean axis size", "float", min=2.0, max=30.0, step=0.5)
-    labels: bool = opt(True, "Labels", "bool")
-    k1_color: str = opt("#d62728", "k1 colour", "color")
-    k2_color: str = opt("#2ca02c", "k2 colour", "color")
-    k3_color: str = opt("#1f77b4", "k3 colour", "color")
-
-
-@dataclass
-class AMSShapeStyle:
-    diagram: str = opt("pj_t", "Diagram", "choice", choices={
-        "pj_t": "Pj - T (Jelinek 1981)", "flinn": "Flinn (L - F)", "both": "both"})
-    marker: str = opt("o", "Marker", "choice", choices=MARKERS)
-    size: float = opt(5.0, "Size", "float", min=1.0, max=30.0, step=0.5)
-    color: str = opt("#1f4e79", "Colour", "color")
-    mean: bool = opt(True, "Mean tensor", "bool")
-
-
-STYLE_TYPES = {cls.__name__: cls for cls in (SetWindowStyle, 
-    PointStyle, LineStyle, ContourStyle, DihedraStyle, EigenStyle, FisherStyle, RoseStyle,
-    FabricStyle, SmallCircleStyle, ArrowStyle, PTStyle, PaleostressStyle, SlopeStyle, DirectionStyle,
-    PmagMeanStyle, FoldTestStyle, ReversalStyle, AMSAxesStyle, AMSMeanStyle, AMSShapeStyle)}
-
-# layer kind -> (label, style class, target plot)
-LAYER_KINDS = {
-    "poles": ("Poles", PointStyle, "stereonet"),
-    "points": ("Lines", PointStyle, "stereonet"),
-    "great_circles": ("Great circles", LineStyle, "stereonet"),
-    "contours": ("Density contours", ContourStyle, "stereonet"),
-    "eigen": ("Eigenvectors", EigenStyle, "stereonet"),
-    "fisher": ("Fisher mean", FisherStyle, "stereonet"),
-    "small_circles": ("Small circles", SmallCircleStyle, "stereonet"),
-    "fault_planes": ("Fault planes", LineStyle, "stereonet"),
-    "slickenlines": ("Slickenlines", PointStyle, "stereonet"),
-    "angelier": ("Angelier plot (arrows)", ArrowStyle, "stereonet"),
-    "slip_linear": ("Slip-linear plot (Hoeppner)", ArrowStyle, "stereonet"),
-    "pt_axes": ("P/T axes", PTStyle, "stereonet"),
-    "dihedra": ("Right dihedra", DihedraStyle, "stereonet"),
-    "paleostress": ("Paleostress inversion", PaleostressStyle, "stereonet"),
-    "slope": ("Kinematic analysis (slope)", SlopeStyle, "stereonet"),
-    "set_window": ("Set window", SetWindowStyle, "stereonet"),
-    "rose": ("Rose diagram", RoseStyle, "rose"),
-    "fabric": ("Fabric diagrams", FabricStyle, "fabric"),
-    "pm_directions": ("Directions", DirectionStyle, "stereonet"),
-    "pm_mean": ("Fisher mean (α95)", PmagMeanStyle, "stereonet"),
-    "pm_fold": ("Fold test", FoldTestStyle, "paleomag"),
-    "pm_reversal": ("Reversal test", ReversalStyle, "paleomag"),
-    "ams_axes": ("Principal axes k1/k2/k3", AMSAxesStyle, "stereonet"),
-    "ams_mean": ("Mean tensor and confidence", AMSMeanStyle, "stereonet"),
-    "ams_shape": ("Shape diagrams (Pj-T, Flinn)", AMSShapeStyle, "paleomag"),
-}
-
-DEFAULT_LAYERS = {
+DEFAULT_LAYERS.update({
     "planes": [("poles", True), ("great_circles", False), ("contours", False), ("eigen", False),
                ("fisher", False), ("rose", True), ("fabric", True)],
     "lines": [("points", True), ("contours", False), ("eigen", False), ("fisher", False),
@@ -476,9 +379,7 @@ DEFAULT_LAYERS = {
     "faults": [("fault_planes", True), ("slickenlines", False), ("angelier", True),
                ("slip_linear", False), ("pt_axes", False), ("dihedra", False), ("paleostress", False),
                ("rose", False)],
-    "directions": [("pm_directions", True), ("pm_mean", True), ("pm_fold", False), ("pm_reversal", False)],
-    "ams": [("ams_axes", True), ("ams_mean", True), ("ams_shape", True)],
-}
+})
 
 PALETTE = ["#1f4e79", "#b2182b", "#1b7837", "#762a83", "#e08214", "#01665e", "#8c510a", "#4d4d4d"]
 
@@ -490,12 +391,19 @@ class Layer:
     visible: bool = True
 
     @property
+    def type(self) -> R.LayerType:
+        return R.layer_type(self.kind)
+
+    @property
     def label(self) -> str:
-        return LAYER_KINDS[self.kind][0]
+        return self.type.label
 
     @property
     def display_label(self) -> str:
         """Label shown in the layer tree and the property panel."""
+        t = self.type
+        if t.display_label is not None:
+            return t.display_label(self)
         if self.kind == "paleostress":
             from .core.paleostress import METHODS
             return f"Paleostress — {METHODS[self.style.method]}"
@@ -509,7 +417,7 @@ class Layer:
 
     @property
     def target(self) -> str:
-        return LAYER_KINDS[self.kind][2]
+        return self.type.target
 
     def to_dict(self) -> dict:
         return {"kind": self.kind, "visible": self.visible,
@@ -517,13 +425,18 @@ class Layer:
 
     @classmethod
     def from_dict(cls, d: dict) -> "Layer":
+        """Raises KeyError for a layer kind or style that no loaded plugin provides."""
         if d["kind"] == "stress":  # projects from versions up to 3.0.0a12: Michael inversion layer
             old = d["style"]
             style = PaleostressStyle(method="michael", size=old.get("size", 14.0),
                                      color1=old.get("color1", "#d62728"), color2=old.get("color2", "#2ca02c"),
                                      color3=old.get("color3", "#1f77b4"), labels=old.get("labels", True))
             return cls("paleostress", style, d["visible"])
-        style_cls = STYLE_TYPES[d["style_type"]]
+        R.layer_type(d["kind"])
+        try:
+            style_cls = STYLE_TYPES[d["style_type"]]
+        except KeyError:
+            raise KeyError(f"unknown layer style {d['style_type']!r}") from None
         known = {f.name for f in fields(style_cls)}
         style = style_cls(**{k: v for k, v in d["style"].items() if k in known})
         return cls(d["kind"], style, d["visible"])
@@ -535,13 +448,15 @@ _ids = itertools.count(1)
 @dataclass(eq=False)  # identity semantics
 class DatasetItem:
     name: str
-    data: object  # PlaneSet | LineSet | AzimuthSet | FaultSet | SmallCircleSet
+    data: object  # a dataset of a registered type (registry.DATASET_TYPES)
     layers: list[Layer]
     visible: bool = True
     source: dict = field(default_factory=dict)
     uid: int = field(default_factory=lambda: next(_ids))
     set_overlap: str = "last"  # policy for overlapping set windows (core.sets.OVERLAP)
     traverse: TraverseSettings = field(default_factory=TraverseSettings)
+    # layers saved by a plugin that is not loaded now: kept as read, written back on save
+    unavailable_layers: list = field(default_factory=list)
 
     def terzaghi_weights(self, force: bool = False) -> np.ndarray | None:
         """Terzaghi weights of the measurements, or None when the weighting is
@@ -558,6 +473,10 @@ class DatasetItem:
     @property
     def kind(self) -> str:
         return self.data.kind
+
+    @property
+    def data_type(self) -> R.DatasetType:
+        return R.dataset_type(self.data)
 
     def set_windows(self) -> list:
         return [lyr.style.window_def() for lyr in self.layers if lyr.kind == "set_window"]
@@ -603,68 +522,54 @@ class DatasetItem:
 
     def plot_xy(self, view, index=None):
         """Stereonet coordinates of the selectable rows (as drawn)."""
-        if self.kind == "directions":
-            v = self.data.vectors if index is None else self.data.vectors[index]
-            X, Y, _ = view.project_directions(v)
-            return X, Y
+        t = self.data_type
+        if t.plot_xy is not None:
+            return t.plot_xy(self.data, view, index)
         v = self.selection_vectors()
         return view.project_axes(v if index is None else v[index])
 
     def selection_vectors(self) -> np.ndarray | None:
         """Vectors used for interactive selection on the stereonet."""
-        d = self.data
-        if d.kind in ("planes", "lines", "small_circles"):
-            return d.vectors
-        if d.kind == "faults":
-            return d.planes.vectors
-        if d.kind == "directions":
-            return d.display_vectors  # where they plot (upward ones mirrored)
-        if d.kind == "ams":
-            return d.vectors  # k1 axes
-        return None
+        t = self.data_type
+        return None if t.selection_vectors is None else t.selection_vectors(self.data)
 
 
 def default_layers(kind: str, n: int, color: str) -> list[Layer]:
     layers = []
-    for lk, vis in DEFAULT_LAYERS[kind]:
-        style = LAYER_KINDS[lk][1]()
-        if isinstance(style, PointStyle):
+    for lk, vis in DEFAULT_LAYERS.get(kind, []):
+        style = LAYER_KINDS[lk].style()
+        if isinstance(style, (PointStyle, FabricStyle)):
             style.color = color
-        if isinstance(style, (FabricStyle, DirectionStyle, AMSShapeStyle)):
-            style.color = color
-        if isinstance(style, RoseStyle):
+        elif isinstance(style, RoseStyle):
             style.facecolor = color
             style.edgecolor = color
             style.alpha = 0.55
-        if isinstance(style, LineStyle) and lk == "great_circles":
-            style.color = color
-            style.alpha = 0.6
+        elif isinstance(style, LineStyle):
+            if lk == "great_circles":
+                style.color = color
+                style.alpha = 0.6
+        elif getattr(type(style), "_os_plugin", R.BASE) != R.BASE:
+            for name in getattr(style, "DATASET_COLOR", ()):  # plugin styles that follow the dataset colour
+                setattr(style, name, color)
         layers.append(Layer(lk, style, vis))
     return layers
 
 
 def apply_color(item: DatasetItem, color: str) -> None:
     """Use one colour for every layer of a dataset (points, lines, rose,
-    fabric, arrows). Analysis layers with semantic colours (eigenvectors,
-    stress axes, slope criteria, density colour maps) are left unchanged."""
+    fabric, arrows: the styles that declare DATASET_COLOR). Analysis layers
+    with semantic colours (eigenvectors, stress axes, slope criteria, density
+    colour maps) are left unchanged."""
     for lyr in item.layers:
-        st = lyr.style
-        if isinstance(st, (PointStyle, LineStyle, FabricStyle, SmallCircleStyle, ArrowStyle, DirectionStyle,
-                           AMSShapeStyle)):
-            st.color = color
-        elif isinstance(st, RoseStyle):
-            st.facecolor = color
-            st.edgecolor = color
+        for name in getattr(lyr.style, "DATASET_COLOR", ()):
+            setattr(lyr.style, name, color)
 
 
 def dataset_color(item: DatasetItem) -> str:
     for lyr in item.layers:
-        st = lyr.style
-        if isinstance(st, (PointStyle, LineStyle, FabricStyle, SmallCircleStyle, ArrowStyle, DirectionStyle,
-                           AMSShapeStyle)):
-            return st.color
-        if isinstance(st, RoseStyle):
-            return st.facecolor
+        names = getattr(lyr.style, "DATASET_COLOR", ())
+        if names:
+            return getattr(lyr.style, names[0])
     return "#000000"
 
 
@@ -716,23 +621,17 @@ class Project:
         self.view = ViewSettings()
         self.view3d = View3DSettings()
         self.path: Path | None = None
+        # datasets saved by a plugin that is not loaded now: kept as read
+        # (raw dictionaries), written back on save, listed by unavailable_note()
+        self.unavailable: list[dict] = []
 
     # ------------------------------------------------------------ items
     def add(self, name: str, data, source: dict | None = None) -> DatasetItem:
+        t = R.dataset_type(data)
         color = PALETTE[len(self.items) % len(PALETTE)]
         item = DatasetItem(name, data, default_layers(data.kind, len(data), color), source=source or {})
-        if data.kind == "directions" and not (data.coords == "geographic" and data.has_bedding):
-            # the fold test needs in-situ directions with bedding
-            item.layers = [lyr for lyr in item.layers if lyr.kind != "pm_fold"]
-        if data.kind == "directions" and data.coords == "vgp":
-            item.layers = [lyr for lyr in item.layers if lyr.kind != "pm_reversal"]
-            for lyr in item.layers:
-                if lyr.kind == "pm_mean":
-                    lyr.style.polarity = "common"
-        if getattr(data, "is_focal", False):
-            # earthquake catalogues: start with the P/T axes only (fault planes of many events clutter)
-            for lyr in item.layers:
-                lyr.visible = lyr.kind in ("pt_axes", "rose")
+        if t.setup_item is not None:
+            t.setup_item(item)
         self.items.append(item)
         return item
 
@@ -745,25 +644,42 @@ class Project:
                 return it
         raise KeyError(uid)
 
+    def unavailable_note(self) -> str:
+        """What could not be shown because a plugin is missing ('' if nothing)."""
+        parts = []
+        if self.unavailable:
+            parts.append(f"{len(self.unavailable)} dataset(s) of a type no loaded plugin provides "
+                         f"({', '.join(sorted({str(d['data'].get('kind')) for d in self.unavailable}))}): "
+                         + ", ".join(repr(d.get("name", "?")) for d in self.unavailable))
+        n = sum(len(it.unavailable_layers) for it in self.items)
+        if n:
+            kinds = sorted({str(x.get("kind")) for it in self.items for x in it.unavailable_layers})
+            parts.append(f"{n} layer(s) of a kind no loaded plugin provides ({', '.join(kinds)})")
+        if not parts:
+            return ""
+        return ("; ".join(parts) + ". They are kept and saved with the project; install or enable the plugin "
+                "(Help → Plugins) to use them.")
+
     # ------------------------------------------------------------ persistence
     def to_dict(self) -> dict:
+        items = [
+            {
+                "name": it.name,
+                "visible": it.visible,
+                "source": it.source,
+                "set_overlap": it.set_overlap,
+                "traverse": asdict(it.traverse),
+                "data": data_to_dict(it.data),
+                "layers": [lyr.to_dict() for lyr in it.layers] + list(it.unavailable_layers),
+            }
+            for it in self.items
+        ]
         return {
             "format": "openstereo-project",
             "version": FILE_VERSION,
             "view": asdict(self.view),
             "view3d": asdict(self.view3d),
-            "items": [
-                {
-                    "name": it.name,
-                    "visible": it.visible,
-                    "source": it.source,
-                    "set_overlap": it.set_overlap,
-                    "traverse": asdict(it.traverse),
-                    "data": _data_to_dict(it.data),
-                    "layers": [lyr.to_dict() for lyr in it.layers],
-                }
-                for it in self.items
-            ],
+            "items": items + list(self.unavailable),
         }
 
     def save(self, path: str | Path):
@@ -773,6 +689,8 @@ class Project:
 
     @classmethod
     def load(cls, path: str | Path) -> "Project":
+        from .plugin_loader import load_plugins
+        load_plugins()  # no-op when the program has loaded them already
         path = Path(path)
         d = json.loads(path.read_text(encoding="utf-8"))
         if d.get("format") != "openstereo-project":
@@ -785,84 +703,78 @@ class Project:
         known3 = {f.name for f in fields(View3DSettings)}
         p.view3d = View3DSettings(**{k: v for k, v in d.get("view3d", {}).items() if k in known3})
         for it in d["items"]:
-            data = _data_from_dict(it["data"])
-            item = DatasetItem(it["name"], data, [Layer.from_dict(x) for x in it["layers"]],
+            if it["data"].get("kind") not in R.DATASET_TYPES:
+                p.unavailable.append(it)
+                continue
+            data = data_from_dict(it["data"])
+            layers, missing = [], []
+            for x in it["layers"]:
+                try:
+                    layers.append(Layer.from_dict(x))
+                except KeyError:
+                    missing.append(x)
+            item = DatasetItem(it["name"], data, layers,
                                it["visible"], it.get("source", {}), set_overlap=it.get("set_overlap", "last"),
                                traverse=TraverseSettings(**{k: v for k, v in it.get("traverse", {}).items()
-                                                            if k in {f.name for f in fields(TraverseSettings)}}))
+                                                            if k in {f.name for f in fields(TraverseSettings)}}),
+                               unavailable_layers=missing)
             p.items.append(item)
         p.path = path
         return p
 
 
-def _data_to_dict(data) -> dict:
-    k = data.kind
-    if k == "planes":
-        return {"kind": k, "dipdir": data.dipdir.tolist(), "dip": data.dip.tolist()}
-    if k == "lines":
-        return {"kind": k, "trend": data.trend.tolist(), "plunge": data.plunge.tolist()}
-    if k == "azimuths":
-        return {"kind": k, "azimuth": data.azimuth.tolist(),
-                "length": None if data.length is None else data.length.tolist()}
-    if k == "small_circles":
-        return {"kind": k, "trend": data.trend.tolist(), "plunge": data.plunge.tolist(),
-                "alpha": data.alpha.tolist()}
-    if k == "faults" and getattr(data, "is_focal", False):
-        return {"kind": "focal", "nodal1": data.nodal[:, 0].tolist(), "nodal2": data.nodal[:, 1].tolist(),
-                "fault_plane": data.fault_plane if isinstance(data.fault_plane, int) else list(data.fault_plane),
-                "tensors": None if data.tensors is None else data.tensors.tolist(), "meta": data.meta}
-    if k == "faults":
-        return {"kind": k, "dipdir": data.dipdir.tolist(), "dip": data.dip.tolist(),
-                "trend": data.trend.tolist(), "plunge": data.plunge.tolist(), "sense": list(data.sense)}
-    if k == "directions":
-        opt_ = {f: _nan_list(getattr(data, f)) for f in ("bed_dipdir", "bed_dip", "site_lat", "site_lon",
-                                                          "alpha95", "intensity")}
-        return {"kind": k, "dec": data.dec.tolist(), "inc": data.inc.tolist(), "names": list(data.names),
-                "coords": data.coords, **opt_}
-    if k == "ams":
-        opt_ = {f: _nan_list(getattr(data, f)) for f in ("sigma", "bulk", "bed_dipdir", "bed_dip")}
-        return {"kind": k, "s": data.s.tolist(), "names": list(data.names), "groups": list(data.groups),
-                "coords": data.coords, "aniso_type": data.aniso_type, **opt_}
-    raise ValueError(k)
+# ------------------------------------------------------------------ dataset types
+def data_to_dict(data) -> dict:
+    t = R.dataset_type(data)
+    return {"kind": t.key, **t.to_dict(data)}
 
 
-def _nan_list(a):
-    """Array -> JSON list (NaN as null), None stays None."""
+def data_from_dict(d: dict):
+    try:
+        t = R.DATASET_TYPES[d["kind"]]
+    except KeyError:
+        raise ValueError(f"unknown dataset kind {d['kind']!r} (is the plugin that provides it installed?)") from None
+    return t.from_dict(d)
+
+
+def nan_list(a):
+    """Array -> JSON list (NaN as null), None stays None (for to_dict of plugin datasets)."""
     if a is None:
         return None
     return [None if not np.isfinite(x) else float(x) for x in a]
 
 
-def _from_nan_list(a):
+def from_nan_list(a):
     return None if a is None else [np.nan if x is None else x for x in a]
 
 
-def _data_from_dict(d: dict):
-    k = d["kind"]
-    if k == "planes":
-        return PlaneSet(d["dipdir"], d["dip"])
-    if k == "lines":
-        return LineSet(d["trend"], d["plunge"])
-    if k == "azimuths":
-        return AzimuthSet(d["azimuth"], d.get("length"))
-    if k == "small_circles":
-        return SmallCircleSet(d["trend"], d["plunge"], d["alpha"])
-    if k == "faults":
-        return FaultSet(d["dipdir"], d["dip"], d["trend"], d["plunge"], d["sense"])
-    if k == "directions":
-        from .core.datasets import DirectionSet
-        return DirectionSet(d["dec"], d["inc"], tuple(d.get("names", ())),
-                            *(_from_nan_list(d.get(f)) for f in ("bed_dipdir", "bed_dip", "site_lat", "site_lon",
-                                                                 "alpha95", "intensity")),
-                            coords=d.get("coords", "geographic"))
-    if k == "ams":
-        from .core.datasets import AMSSet
-        return AMSSet(d["s"], tuple(d.get("names", ())), _from_nan_list(d.get("sigma")),
-                      _from_nan_list(d.get("bulk")), tuple(d.get("groups", ())),
-                      _from_nan_list(d.get("bed_dipdir")), _from_nan_list(d.get("bed_dip")),
-                      d.get("coords", "geographic"), d.get("aniso_type", "AMS"))
-    if k == "focal":
-        from .core.datasets import FocalMechanismSet
-        return FocalMechanismSet.from_planes(d["nodal1"], d["nodal2"], d["fault_plane"], d.get("tensors"),
-                                             d.get("meta"))
-    raise ValueError(f"unknown dataset kind {k!r}")
+def _register_base_types():
+    reg = R.register_dataset_type
+    reg(R.DatasetType(
+        "planes", PlaneSet, "Planes",
+        to_dict=lambda d: {"dipdir": d.dipdir.tolist(), "dip": d.dip.tolist()},
+        from_dict=lambda d: PlaneSet(d["dipdir"], d["dip"]),
+        selection_vectors=lambda d: d.vectors))
+    reg(R.DatasetType(
+        "lines", LineSet, "Lines",
+        to_dict=lambda d: {"trend": d.trend.tolist(), "plunge": d.plunge.tolist()},
+        from_dict=lambda d: LineSet(d["trend"], d["plunge"]),
+        selection_vectors=lambda d: d.vectors))
+    reg(R.DatasetType(
+        "azimuths", AzimuthSet, "Azimuths",
+        to_dict=lambda d: {"azimuth": d.azimuth.tolist(), "length": None if d.length is None else d.length.tolist()},
+        from_dict=lambda d: AzimuthSet(d["azimuth"], d.get("length"))))
+    reg(R.DatasetType(
+        "small_circles", SmallCircleSet, "Small circles",
+        to_dict=lambda d: {"trend": d.trend.tolist(), "plunge": d.plunge.tolist(), "alpha": d.alpha.tolist()},
+        from_dict=lambda d: SmallCircleSet(d["trend"], d["plunge"], d["alpha"]),
+        selection_vectors=lambda d: d.vectors))
+    reg(R.DatasetType(
+        "faults", FaultSet, "Faults",
+        to_dict=lambda d: {"dipdir": d.dipdir.tolist(), "dip": d.dip.tolist(), "trend": d.trend.tolist(),
+                           "plunge": d.plunge.tolist(), "sense": list(d.sense)},
+        from_dict=lambda d: FaultSet(d["dipdir"], d["dip"], d["trend"], d["plunge"], d["sense"]),
+        selection_vectors=lambda d: d.planes.vectors))
+
+
+_register_base_types()

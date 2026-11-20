@@ -38,8 +38,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .distributions import f_ppf
-from .orientation import normalize, to_lower_hemisphere
+from openstereo.core.distributions import f_ppf
+from openstereo.core.orientation import normalize, to_lower_hemisphere
 
 __all__ = [
     "NED_TO_ENU", "s6_to_tensor", "tensor_to_s6", "eigen", "shape_parameters", "ShapeParameters",

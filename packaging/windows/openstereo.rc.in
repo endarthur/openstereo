@@ -1,0 +1,30 @@
+// Icon and version information for OpenStereo.exe. @VERSION@, @VERNUM@ are
+// filled in by build_bundle.sh.
+#include <winver.h>
+
+1 ICON "openstereo.ico"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION @VERNUM@
+ PRODUCTVERSION @VERNUM@
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "OpenStereo"
+      VALUE "FileDescription", "OpenStereo - stereonet analysis for structural geology"
+      VALUE "FileVersion", "@VERSION@"
+      VALUE "ProductName", "OpenStereo"
+      VALUE "ProductVersion", "@VERSION@"
+      VALUE "LegalCopyright", "GPL-3.0-or-later"
+      VALUE "OriginalFilename", "OpenStereo.exe"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

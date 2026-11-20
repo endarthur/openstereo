@@ -253,6 +253,29 @@ class Sphere3DRenderer:
                             linewidths=0.6 if filled else 1.0, depthshade=False, zorder=self.z("points"))
         return [Line2D([], [], ls="none", marker=mk, ms=st.size, mfc=st.color, mec="black", label=label)]
 
+    # helpers for the draw3d functions of plugin layers (registry.LayerType.draw3d);
+    # each returns legend handles
+    def ends(self, v):
+        """Points on the sphere of the axes v in the hemisphere being drawn."""
+        return self._ends(v)
+
+    def points(self, v, st, label):
+        """Axes (points on the sphere and/or rods) with a PointStyle-like style."""
+        return self._points(v, st, label)
+
+    def directions(self, v, st, label):
+        """Vectors (e.g. paleomagnetic directions): true end on the whole sphere,
+        mirrored and open in a one-hemisphere view. Style: marker, size, color."""
+        return self._directions(v, st, label)
+
+    def planes(self, poles, st, label):
+        """Planes (traces and/or discs) with a LineStyle-like style."""
+        return self._planes(poles, st, label)
+
+    def arrows(self, vecs, colors, labels, length=1.0, lw=2.5, name=""):
+        """Axes drawn as arrows from the centre."""
+        return self._arrows(vecs, colors, labels, length, lw, name)
+
     def _planes(self, poles, st, label):
         ax, s = self.ax, self.s
         out = []
@@ -311,6 +334,11 @@ class Sphere3DRenderer:
     def _layer(self, item, layer, project):
         k, d, st, name = layer.kind, item.data, layer.style, item.name
         self.projection = project.view.projection
+        t = layer.type
+        if t.draw3d is not None:  # layer of a plugin
+            return t.draw3d(self, item, layer)
+        if t.plugin != "OpenStereo":
+            raise ValueError(f"{layer.label} has no 3-D representation")
         if k in ("poles", "points"):
             return self._points(d.vectors, st, f"{name} ({layer.label.lower()})")
         if k == "slickenlines":
@@ -392,34 +420,6 @@ class Sphere3DRenderer:
             return []
         if k == "set_window":
             return []  # set windows are stereonet tools (members keep their dataset colour in 3-D)
-        if k == "pm_directions":
-            return self._directions(d.vectors, st, f"{name} ({'VGPs' if d.coords == 'vgp' else 'directions'})")
-        if k == "pm_mean":
-            groups = d.fisher_groups(st.confidence, st.polarity)
-            out = []
-            for lab, _, f in groups:
-                out += self._directions(f.mean[None, :], _Tmp(st.color, 1.0, "-", 1.0, marker=st.marker,
-                                                              size=st.size), f"{name} mean ({lab})")
-            return out
-        if k == "ams_axes":
-            V = d.principal[1]
-            out = []
-            for i, (show, mk, col) in enumerate(((st.show_k1, st.k1_marker, st.k1_color),
-                                                 (st.show_k2, st.k2_marker, st.k2_color),
-                                                 (st.show_k3, st.k3_marker, st.k3_color))):
-                if not show:
-                    continue
-                p = self._ends(V[:, i, :])
-                self.ax.scatter(p[:, 0], p[:, 1], p[:, 2], s=st.size ** 2, c=col, edgecolors="black", marker=mk,
-                                depthshade=False, zorder=self.z("points"))
-                out.append(Line2D([], [], ls="none", marker=mk, ms=st.size, mfc=col, mec="black",
-                                  label=f"{name} k{i + 1}"))
-            return out
-        if k == "ams_mean":
-            V = d.hext.V if st.method == "hext" else np.array([e.mean for e in d.bootstrap(st.n_boot, st.seed,
-                                                                                          0.95).ellipses])
-            return self._arrows(V, [st.k1_color, st.k2_color, st.k3_color], ["k1", "k2", "k3"], lw=2.5,
-                                name=f"{name} mean")
         raise ValueError(f"layer kind {k!r} has no 3-D representation")
 
 
@@ -429,3 +429,6 @@ class _Tmp:
     def __init__(self, color, width, linestyle, alpha, marker="o", size=6.0):
         self.color, self.width, self.linestyle, self.alpha = color, width, linestyle, alpha
         self.marker, self.size = marker, size
+
+
+TraceStyle = _Tmp  # public name, for plugins: TraceStyle(color, width, linestyle, alpha, marker="o", size=6.0)

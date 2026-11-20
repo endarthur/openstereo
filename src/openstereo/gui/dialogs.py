@@ -42,8 +42,8 @@ class ImportDialog(QDialog):
         self.name = QLineEdit(name)
         form.addRow("Dataset name", self.name)
         self.kind = QComboBox()
-        for k, (label, _) in IMPORT_TYPES.items():
-            self.kind.addItem(label, k)
+        for k, t in IMPORT_TYPES.items():
+            self.kind.addItem(t.label, k)
         self.kind.setCurrentIndex(list(IMPORT_TYPES).index(self.spec.kind))
         form.addRow("Data type", self.kind)
         lay.addLayout(form)
@@ -87,7 +87,7 @@ class ImportDialog(QDialog):
         while self.col_form.rowCount():
             self.col_form.removeRow(0)
         kind = self.kind.currentData()
-        fields = IMPORT_TYPES[kind][1]
+        fields = IMPORT_TYPES[kind].fields
         names = self.table.column_names()
         self._combos = []
         for i, f in enumerate(fields):
@@ -121,7 +121,7 @@ class ImportDialog(QDialog):
             mean_o = float("inf")
         msg = f"Slickenline–plane misfit with this convention: mean {mean:.1f}°, max {mx:.1f}°."
         if mean > 10.0:
-            hint = (f" With '{IMPORT_TYPES[other][0]}' the mean would be {mean_o:.1f}°."
+            hint = (f" With '{IMPORT_TYPES[other].label}' the mean would be {mean_o:.1f}°."
                     if mean_o < mean else "")
             msg = f"<span style='color:#b2182b'><b>Check the columns:</b> {msg}{hint}</span>"
         self.check.setText(msg)

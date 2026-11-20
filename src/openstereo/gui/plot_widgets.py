@@ -92,6 +92,9 @@ class _PlotPanel(QWidget):
         raise NotImplementedError
 
 
+PlotPanel = _PlotPanel  # public name: base class for the plot panels of plugins
+
+
 # ====================================================================== stereonet
 class StereonetPanel(_PlotPanel):
     MODES = (
@@ -265,15 +268,9 @@ class StereonetPanel(_PlotPanel):
             return f"{d.dipdir[i]:05.1f}/{d.dip[i]:04.1f}  {d.trend[i]:05.1f}/{d.plunge[i]:04.1f}  {d.sense[i]}"
         if d.kind == "small_circles":
             return f"{d.trend[i]:05.1f}/{d.plunge[i]:04.1f} α={d.alpha[i]:g}"
-        if d.kind == "directions":
-            if d.coords == "vgp":
-                return f"{d.names[i]}: pole {d.inc[i]:+.1f}°N {d.dec[i]:.1f}°E"
-            return f"{d.names[i]}: D/I {d.dec[i]:05.1f}/{d.inc[i]:+05.1f}"
-        if d.kind == "ams":
-            from ..core.orientation import vector_to_line
-            t, p = vector_to_line(d.principal[1][i])
-            k1, k2, k3 = (f"{float(a):05.1f}/{float(b):04.1f}" for a, b in zip(t, p))
-            return f"{d.names[i]}: k1 {k1}, k2 {k2}, k3 {k3}, Pj {d.shape.Pj[i]:.3f}, T {d.shape.T[i]:+.2f}"
+        t = item.data_type
+        if t.describe is not None:  # dataset type of a plugin
+            return t.describe(d, i)
         return ""
 
     def _nearest(self, x, y, tol=0.03):
@@ -736,201 +733,3 @@ class ReportPanel(QWidget):
             with open(path, "w", encoding="utf-8") as f:
                 f.write("<html><meta charset='utf-8'><body>" + project_report(self.ctl.project, self.items())
                         + "</body></html>")
-
-
-# ====================================================================== focal mechanisms
-class FocalPanel(_PlotPanel):
-    """Beach balls of a focal-mechanism dataset, or its Kaverina classification diagram."""
-
-    def __init__(self, controller, parent=None):
-        super().__init__(controller, parent)
-        from PySide6.QtWidgets import QSpinBox
-        from ..plotting.focal_plot import FocalRenderer
-        self.renderer = FocalRenderer(self.canvas.figure)
-        self.item_combo = QComboBox()
-        self.item_combo.setMinimumWidth(220)
-        self.view_combo = QComboBox()
-        self.view_combo.addItem("Beach balls", "balls")
-        self.view_combo.addItem("Classification (Kaverina diagram)", "kaverina")
-        self.view_combo.addItem("Source type (Hudson diagram)", "hudson")
-        self.view_combo.addItem("Compare solutions (Kagan angle)", "kagan")
-        self.tensor_combo = QComboBox()
-        self.tensor_combo.addItem("Moment tensor", "full")
-        self.tensor_combo.addItem("Double couple", "dc")
-        self.color_combo = QComboBox()
-        self.color_combo.addItem("Colour by class", "class")
-        self.color_combo.addItem("Colour by stress regime (WSM)", "wsm")
-        self.color_combo.addItem("Colour by Kagan cluster", "cluster")
-        self.color_combo.addItem("Single colour", "single")
-        from PySide6.QtWidgets import QDoubleSpinBox
-        self.cluster_deg = QDoubleSpinBox()
-        self.cluster_deg.setRange(5.0, 90.0)
-        self.cluster_deg.setSingleStep(5.0)
-        self.cluster_deg.setValue(30.0)
-        self.cluster_deg.setPrefix("cluster ≤ ")
-        self.cluster_deg.setSuffix("°")
-        self.cluster_deg.setToolTip("Average-linkage clustering: clusters merge while their mean Kagan angle is "
-                                    "below this value")
-        self.sort_combo = QComboBox()
-        for k, lab in (("time", "by time"), ("mw", "by magnitude"), ("depth", "by depth")):
-            self.sort_combo.addItem(lab, k)
-        self.cols = QSpinBox()
-        self.cols.setRange(2, 20)
-        self.cols.setValue(8)
-        self.cols.setPrefix("columns ")
-        self.page = QSpinBox()
-        self.page.setRange(1, 1)
-        self.page.setPrefix("page ")
-        for w in (self.item_combo, self.view_combo, self.tensor_combo, self.color_combo, self.sort_combo):
-            w.currentIndexChanged.connect(lambda _i: self._draw())
-        for w in (self.cols, self.page, self.cluster_deg):
-            w.valueChanged.connect(lambda _v: self._draw())
-        for w in (QLabel(" Dataset: "), self.item_combo, self.view_combo, self.tensor_combo, self.color_combo,
-                  self.cluster_deg, self.sort_combo, self.cols, self.page):
-            self.toolbar.addWidget(w)
-        self.toolbar.addSeparator()
-        self.toolbar.addAction("Export…", lambda: export_figure(self, self.canvas.figure))
-        self.toolbar.addAction("Lasso", self._lasso).setToolTip(
-            "Freehand selection in the Kaverina / Hudson diagrams (Shift: add, Ctrl: remove)")
-        self.toolbar.addAction("Subset", lambda: self.ctl.subset_from_selection(True)).setToolTip(
-            "New dataset from the selected events")
-        self.ctl.current_changed.connect(self._on_changed)
-        self.ctl.selection_changed.connect(self._on_changed)
-        self.canvas.mpl_connect("button_press_event", self._on_click)
-        self._items: list = []
-        self._lasso_sel = None
-
-    def _current(self):
-        i = self.item_combo.currentIndex()
-        return self._items[i] if 0 <= i < len(self._items) else None
-
-    def _mode(self):
-        mods = QGuiApplication.keyboardModifiers()
-        return "add" if mods & Qt.KeyboardModifier.ShiftModifier else (
-            "remove" if mods & Qt.KeyboardModifier.ControlModifier else "replace")
-
-    def _on_click(self, event):
-        r = self.renderer
-        item = self._current()
-        if item is None or r.hit_ax is None or event.inaxes is not r.hit_ax or event.button != 1 or self._lasso_sel:
-            return
-        if len(r.hit_xy) == 0:
-            return
-        d2 = np.sum((r.hit_xy - [event.xdata, event.ydata]) ** 2, axis=1)
-        k = int(np.argmin(d2))
-        if d2[k] <= r.hit_radius ** 2:
-            self.ctl.set_selection(item, [int(r.hit_idx[k])], self._mode())
-        elif self._mode() == "replace":
-            self.ctl.clear_selection()
-
-    def _lasso(self):
-        from matplotlib.widgets import LassoSelector
-        r = self.renderer
-        if r.hit_ax is None or self._current() is None:
-            return
-        self.ctl.status.emit("Draw around the events to select (Shift: add, Ctrl: remove)")
-
-        def done(verts):
-            item = self._current()
-            inside = MplPath(verts).contains_points(r.hit_xy) if len(r.hit_xy) else np.zeros(0, bool)
-            self._lasso_sel.disconnect_events()
-            self._lasso_sel = None
-            if item is not None:
-                self.ctl.set_selection(item, r.hit_idx[inside], self._mode())
-
-        self._lasso_sel = LassoSelector(r.hit_ax, done, props={"color": "#e6550d", "linewidth": 1.5})
-
-    def _refresh(self):
-        from ..plotting.focal_plot import focal_targets
-        items = focal_targets(self.ctl.project)
-        cur = self._items[self.item_combo.currentIndex()] if 0 <= self.item_combo.currentIndex() < len(self._items) else None
-        if self.ctl.current_item in items:
-            cur = self.ctl.current_item
-        self.item_combo.blockSignals(True)
-        self.item_combo.clear()
-        for it in items:
-            self.item_combo.addItem(it.name)
-        self._items = items
-        if items:
-            self.item_combo.setCurrentIndex(next((i for i, it in enumerate(items) if it is cur), 0))
-        self.item_combo.blockSignals(False)
-
-    def redraw(self):
-        self._dirty = False
-        self._refresh()
-        self._draw()
-
-    def _draw(self):
-        i = self.item_combo.currentIndex()
-        item = self._items[i] if 0 <= i < len(self._items) else None
-        per_page = self.cols.value() * max(1, int(round(self.cols.value() * 0.6)))
-        pages = self.renderer.draw(self.ctl.project, item, view=self.view_combo.currentData(),
-                                   color_by=self.color_combo.currentData(), color="#444444",
-                                   tensor=self.tensor_combo.currentData(), columns=self.cols.value(),
-                                   page=self.page.value() - 1, per_page=per_page,
-                                   sort=self.sort_combo.currentData(), cluster_deg=self.cluster_deg.value(),
-                                   selected=self.ctl.selection.get(item.uid, []) if item is not None else [])
-        self.page.blockSignals(True)
-        self.page.setRange(1, max(1, pages))
-        self.page.blockSignals(False)
-        self.canvas.draw_idle()
-
-
-# ====================================================================== paleomagnetism
-class PaleomagPanel(_PlotPanel):
-    """Fold test, reversal test and AMS shape diagrams of one dataset."""
-
-    def __init__(self, controller, parent=None):
-        super().__init__(controller, parent)
-        from ..plotting.paleomag_plot import PaleomagRenderer
-        self.renderer = PaleomagRenderer(self.canvas.figure)
-        self.combo = QComboBox()
-        self.combo.setMinimumWidth(320)
-        self.combo.currentIndexChanged.connect(lambda _i: self._draw())
-        self.toolbar.addWidget(QLabel(" Dataset / analysis: "))
-        self.toolbar.addWidget(self.combo)
-        self.toolbar.addSeparator()
-        self.toolbar.addAction("Export…", lambda: export_figure(self, self.canvas.figure))
-        self.ctl.current_changed.connect(self._on_changed)
-        self._targets: list = []
-
-    def _current_target(self):
-        i = self.combo.currentIndex()
-        return self._targets[i] if 0 <= i < len(self._targets) else None
-
-    def _refresh_combo(self):
-        from ..plotting.paleomag_plot import paleomag_targets
-        targets = paleomag_targets(self.ctl.project)
-        prev = self._current_target()
-        self.combo.blockSignals(True)
-        self.combo.clear()
-        for item, lyr in targets:
-            self.combo.addItem(f"{item.name} — {lyr.label}")
-        self._targets = targets
-        # selected layer > previous choice > first analysis of the selected dataset
-        idx = next((i for i, (_, lyr) in enumerate(targets) if lyr is self.ctl.current_layer), None)
-        if idx is None and prev is not None:
-            idx = next((i for i, (it, lyr) in enumerate(targets) if lyr is prev[1]
-                        and it is self.ctl.current_item), None)
-        if idx is None:
-            idx = next((i for i, (it, _) in enumerate(targets) if it is self.ctl.current_item), None)
-        if idx is None and prev is not None:
-            idx = next((i for i, (_, lyr) in enumerate(targets) if lyr is prev[1]), 0)
-        if targets:
-            self.combo.setCurrentIndex(idx or 0)
-        self.combo.blockSignals(False)
-
-    def redraw(self):
-        self._dirty = False
-        self._refresh_combo()
-        self._draw()
-
-    def _draw(self):
-        from PySide6.QtCore import Qt as _Qt
-        from PySide6.QtGui import QGuiApplication as _G
-        _G.setOverrideCursor(_Qt.CursorShape.WaitCursor)
-        try:
-            self.renderer.draw(self.ctl.project, self._current_target())
-        finally:
-            _G.restoreOverrideCursor()
-        self.canvas.draw_idle()

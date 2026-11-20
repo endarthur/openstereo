@@ -75,6 +75,10 @@ def merge_datasets(datasets: list):
         return FaultSet(cat([d.dipdir for d in datasets]), cat([d.dip for d in datasets]),
                         cat([d.trend for d in datasets]), cat([d.plunge for d in datasets]),
                         sum((list(d.sense) for d in datasets), []))
+    from .. import registry as R
+    t = R.dataset_type(datasets[0])
+    if t.merge is not None and all(R.dataset_type(d) is t for d in datasets):  # dataset type of a plugin
+        return t.merge(datasets)
     raise ValueError(f"{kind} datasets cannot be merged")
 
 
@@ -109,24 +113,8 @@ def correct_declination(data, declination_east_deg: float):
     if data.kind == "faults":
         return FaultSet((data.dipdir + dlt) % 360.0, data.dip, (data.trend + dlt) % 360.0, data.plunge,
                         tuple(data.sense))
-    if data.kind == "directions":
-        # compass-oriented samples: the declination and the bedding dip
-        # direction rotate together about the vertical
-        from .datasets import replace_data
-        if data.coords != "geographic":
-            raise ValueError("the declination correction applies to geographic (in situ) directions; "
-                             f"these are {data.coords}")
-        return replace_data(data, dec=(data.dec + dlt) % 360.0, parent_index=None,
-                            bed_dipdir=None if data.bed_dipdir is None else (data.bed_dipdir + dlt) % 360.0)
-    if data.kind == "ams":
-        from .ams import tensor_to_s6
-        from .datasets import replace_data
-        if data.coords != "geographic":
-            raise ValueError("the declination correction applies to tensors in geographic coordinates")
-        a = np.radians(dlt)
-        # clockwise (seen from above) rotation by dlt about the vertical, x = E, y = N, z = up
-        R = np.array([[np.cos(a), np.sin(a), 0.0], [-np.sin(a), np.cos(a), 0.0], [0.0, 0.0, 1.0]])
-        T = R @ data.tensors @ R.T
-        return replace_data(data, s=tensor_to_s6(T), parent_index=None,
-                            bed_dipdir=None if data.bed_dipdir is None else (data.bed_dipdir + dlt) % 360.0)
+    from .. import registry as R
+    t = R.dataset_type(data)
+    if t.correct_declination is not None:  # dataset type of a plugin
+        return t.correct_declination(data, dlt)
     raise ValueError(f"cannot correct {data.kind} data")

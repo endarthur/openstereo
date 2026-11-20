@@ -26,7 +26,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .orientation import normalize, to_lower_hemisphere, vector_to_line
+from openstereo.core.orientation import normalize, to_lower_hemisphere, vector_to_line
 
 __all__ = ["NdkEvent", "parse_ndk", "sdr_vectors", "auxiliary_plane", "fault_columns", "mt_use_to_enu",
            "dc_tensor", "pbt_axes", "kaverina_xy", "fmc_class", "FMC_CLASSES", "kagan_angle", "fclvd"]
@@ -135,7 +135,7 @@ def auxiliary_plane(strike, dip, rake):
 
 def fault_columns(strike, dip, rake):
     """(dipdir, dip, slip trend, slip plunge, sense codes) for a FaultSet."""
-    from .orientation import line_to_vector
+    from openstereo.core.orientation import line_to_vector
     n, s = sdr_vectors(strike, dip, rake)
     dipdir = (np.asarray(strike, float) + 90.0) % 360.0
     t, p = vector_to_line(s)

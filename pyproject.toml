@@ -26,8 +26,8 @@ openstereo = "openstereo.gui.app:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-openstereo = ["resources/*.svg", "resources/sample_data/*.txt", "resources/sample_data/*.ndk", "resources/sample_data/*.csv", "resources/sample_data/*.s",
-              "resources/sample_data/PMAGPY_LICENSE"]
+openstereo = ["resources/*.svg", "resources/sample_data/*.txt",
+              "plugins/*.py", "plugins/*/*.py", "plugins/*/sample_data/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

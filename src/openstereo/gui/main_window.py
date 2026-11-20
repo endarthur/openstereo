@@ -29,16 +29,19 @@ from ..project import GRID_DETAIL, Layer, PaleostressStyle, RoseStyle, SlopeStyl
 from .controller import ProjectController
 from .dialogs import ImportDialog, MergeDialog, PasteDialog, RotateDialog, SlopeDialog, default_name
 from .layer_tree import LayerTree
-from .plot_widgets import (FabricPanel, FocalPanel, PaleomagPanel, PaleostressPanel, ReportPanel, RosePanel,
-                           StereonetPanel, View3DPanel)
+from .. import registry as R
+from .plot_widgets import FabricPanel, PaleostressPanel, ReportPanel, RosePanel, StereonetPanel, View3DPanel
 from .properties import PropertyPanel, ViewPanel
 from .theme import THEMES, apply_theme
 
 from .desktop import ORIGINAL_ENV as _ORIGINAL_CURSOR_ENV
 
-DATA_FILTER = ("Text data (*.txt *.csv *.tsv *.dat *.prn);;Focal mechanisms, GCMT NDK (*.ndk);;"
-               "Lineaments (*.shp *.gpkg);;Paleomagnetism: MagIC tables, anisotropy .s (*.txt *.s *.magic);;"
-               "All files (*)")
+BASE_FILTERS = ["Text data (*.txt *.csv *.tsv *.dat *.prn)", "Lineaments (*.shp *.gpkg)"]
+
+
+def data_filter() -> str:
+    """File-dialog filter of File > Open data (base formats and plugin readers)."""
+    return ";;".join(BASE_FILTERS + [r.filter for r in R.FILE_READERS if r.filter] + ["All files (*)"])
 PROJECT_FILTER = "OpenStereo project (*.osproj)"
 
 
@@ -60,29 +63,31 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"OpenStereo {__version__}")
         self.resize(1280, 820)
         self.settings = QSettings("OpenStereo", "OpenStereo")
+        self.raise_plugin_errors = False  # True in tests: plugin errors propagate instead of a message box
         self.ctl = ProjectController(self)
         self.ctl.status.connect(lambda m: self.statusBar().showMessage(m, 15000))
         self.ctl.error.connect(lambda m: QMessageBox.warning(self, "OpenStereo", m))
         self.ctl.structure_changed.connect(self._update_title)
 
-        # central tabs
+        # central tabs: the base plots and those of the plugins, sorted by order
+        from ..plugin_loader import load_plugins
+        self.plugins = load_plugins(disabled=self.disabled_plugins())
         self.tabs = QTabWidget()
         self.stereo = StereonetPanel(self.ctl)
         self.rose = RosePanel(self.ctl)
         self.fabric = FabricPanel(self.ctl)
         self.view3d = View3DPanel(self.ctl)
         self.paleo = PaleostressPanel(self.ctl)
-        self.focal = FocalPanel(self.ctl)
-        self.pmag = PaleomagPanel(self.ctl)
         self.report = ReportPanel(self.ctl)
-        self.tabs.addTab(self.stereo, "Stereonet")
-        self.tabs.addTab(self.rose, "Rose diagram")
-        self.tabs.addTab(self.fabric, "Fabric diagrams")
-        self.tabs.addTab(self.view3d, "3D")
-        self.tabs.addTab(self.paleo, "Paleostress")
-        self.tabs.addTab(self.focal, "Focal mechanisms")
-        self.tabs.addTab(self.pmag, "Paleomagnetism")
-        self.tabs.addTab(self.report, "Statistics")
+        tabs = [(10, "stereonet", "Stereonet", self.stereo), (20, "rose", "Rose diagram", self.rose),
+                (30, "fabric", "Fabric diagrams", self.fabric), (40, "3d", "3D", self.view3d),
+                (50, "paleostress", "Paleostress", self.paleo), (1000, "statistics", "Statistics", self.report)]
+        for pt in R.PANELS.values():
+            tabs.append((pt.order, pt.key, pt.title, pt.factory(self.ctl)))
+        self.panels = {}
+        for _o, key, title, w in sorted(tabs, key=lambda t: t[0]):
+            self.tabs.addTab(w, title)
+            self.panels[key] = w
         self.setCentralWidget(self.tabs)
 
         # docks
@@ -107,6 +112,9 @@ class MainWindow(QMainWindow):
         self._docks = (d1, d2, d3)
 
         self._build_menus()
+        failed = [i.name for i in self.plugins if i.status == "error"]
+        if failed:
+            self.ctl.status.emit(f"Plugins that could not be loaded: {', '.join(failed)} (see Help → Plugins)")
         self.statusBar().addPermanentWidget(QLabel("x = E, y = N, z = up · attitudes as dip direction/dip, trend/plunge"))
         self.statusBar().showMessage("Open data with File → Open data… (Ctrl+O), or try Help → Sample data.")
         theme = self.settings.value("theme", "system")
@@ -122,10 +130,8 @@ class MainWindow(QMainWindow):
         m = mb.addMenu("&File")
         self._act(m, "&Open data…", self.open_data_dialog, QKeySequence.StandardKey.Open)
         self._act(m, "&Paste data…", self.paste_data, "Ctrl+Shift+V")
-        self._act(m, "Import &focal mechanisms (GCMT NDK, ISC CSV)…", self.import_ndk)
-        self._act(m, "Fit focal mechanism to first-motion &polarities…", self.fit_polarities_dialog)
         self._act(m, "Import &lineaments (Shapefile, GeoPackage)…", self.import_lineaments)
-        self._act(m, "Import paleomagnetic &MagIC table (sites, specimens…)…", self.import_magic)
+        self._plugin_actions(m, "File")
         m.addSeparator()
         self._act(m, "&New dataset (type attitudes)…", self.new_dataset_dialog, "Ctrl+Shift+N")
         m.addSeparator()
@@ -148,16 +154,19 @@ class MainWindow(QMainWindow):
         self._act(m, "Merge datasets…", self.merge)
         self._act(m, "Export data…", lambda: self._tree_action("export_data"))
         self._act(m, "Remove dataset", lambda: self._tree_action("remove"), QKeySequence.StandardKey.Delete)
+        self._plugin_actions(m, "Data", separator=True)
 
         m = mb.addMenu("&Analysis")
         self._act(m, "Kinematic analysis (slope stability)…", lambda: self._tree_action("slope"))
         self._act(m, "Paleostress (show fault layers)…", self.paleostress)
+        self._plugin_actions(m, "Analysis", separator=True)
 
         m = mb.addMenu("&View")
         for d in self._docks:
             m.addAction(d.toggleViewAction())
         m.addSeparator()
         self._act(m, "Reset rotation", self.stereo.reset_rotation, "Ctrl+0")
+        self._plugin_actions(m, "View", separator=True)
         m.addSeparator()
         tm = m.addMenu("Interface theme")
         group = QActionGroup(self)
@@ -182,9 +191,50 @@ class MainWindow(QMainWindow):
 
         m = mb.addMenu("&Help")
         sm = m.addMenu("Sample data")
-        for f in sorted(p for ext in ("*.txt", "*.ndk", "*.csv", "*.s") for p in self._sample_dir().glob(ext)):
+        for f in self._sample_files(self._sample_dir()):
             sm.addAction(f.name, lambda p=f: self.open_data(p))
+        for sf in R.SAMPLE_FOLDERS:
+            sub = sm.addMenu(sf.title)
+            for f in self._sample_files(sf.path):
+                sub.addAction(f.name, lambda p=f: self.open_data(p))
+        self._act(m, "Plugins…", self.plugins_dialog)
         self._act(m, "About OpenStereo", self.about)
+
+    def _plugin_actions(self, menu, name: str, separator: bool = False):
+        acts = sorted((a for a in R.MENU_ACTIONS if a.menu == name), key=lambda a: a.order)
+        if acts and separator:
+            menu.addSeparator()
+        for a in acts:
+            self._act(menu, a.text, lambda _c=False, cb=a.callback: self._run_plugin(cb, self), a.shortcut)
+
+    def _run_plugin(self, callback, *args):
+        """Call a plugin; an unexpected error is shown with its traceback (and
+        re-raised under tests) instead of passing unnoticed."""
+        try:
+            return callback(*args)
+        except Exception:  # noqa: BLE001 - errors of plugin code are reported to the user
+            if self.raise_plugin_errors:
+                raise
+            import traceback
+            QMessageBox.critical(self, "Plugin error", f"A plugin failed:\n\n{traceback.format_exc()}")
+            return None
+
+    @staticmethod
+    def _sample_files(folder: Path) -> list:
+        return sorted(p for p in Path(folder).iterdir() if p.is_file() and p.suffix.lower() in
+                      (".txt", ".ndk", ".csv", ".s")) if Path(folder).is_dir() else []
+
+    def show_panel(self, key: str) -> None:
+        """Bring a plot tab to the front ("stereonet", "rose", ... or a plugin panel key)."""
+        self.tabs.setCurrentWidget(self.panels[key])
+
+    def disabled_plugins(self) -> list:
+        v = self.settings.value("plugins/disabled", [])
+        return [v] if isinstance(v, str) else list(v or [])
+
+    def plugins_dialog(self):
+        from .plugins_dialog import PluginsDialog
+        PluginsDialog(self).exec()
 
     def _act(self, menu, text, slot, shortcut=None):
         a = QAction(text, self)
@@ -201,7 +251,7 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------ data
     def open_data_dialog(self):
         start = self.settings.value("last_dir", str(Path.home()))
-        paths, _ = QFileDialog.getOpenFileNames(self, "Open data", start, DATA_FILTER)
+        paths, _ = QFileDialog.getOpenFileNames(self, "Open data", start, data_filter())
         for p in paths:
             self.settings.setValue("last_dir", str(Path(p).parent))
             self.open_data(p)
@@ -211,38 +261,35 @@ class MainWindow(QMainWindow):
         if path.suffix.lower() == ".osproj":
             self.open_project(path)
             return
-        if path.suffix.lower() == ".ndk":
-            self.import_ndk(str(path))
-            return
         if path.suffix.lower() in (".shp", ".gpkg"):
             self.import_lineaments(str(path))
             return
-        from ..core.pmag_io import looks_like_magic
-        if looks_like_magic(path):
-            self.import_magic(str(path))
-            return
+        head = ""
         try:
-            from ..core.focal import is_isc_focal
             with open(path, encoding="utf-8", errors="replace") as fh:
-                if is_isc_focal(fh.read(4000)):
-                    self.import_ndk(str(path))
-                    return
+                head = fh.read(4000)
         except OSError:
             pass  # read_table below reports the problem
+        for reader in R.FILE_READERS:  # formats of plugins
+            if reader.sniff(path, head):
+                self._run_plugin(reader.open, self, path)
+                return
         try:
             table = read_table(path)
         except (OSError, ValueError) as exc:
             QMessageBox.warning(self, "Open data", str(exc))
             return
-        if self._looks_like_polarities(table):
-            self.fit_polarities(table, default_name(path), str(path))
-            return
+        for h in R.TABLE_HANDLERS:
+            if h.sniff(table):
+                self._run_plugin(h.open, self, table, default_name(path), str(path))
+                return
         dlg = ImportDialog(table, default_name(path), self)
         if dlg.exec():
             self.ctl.add_item(dlg.name.text(), dlg.result_data,
                               {"path": str(path), "import": dlg.spec.to_dict()})
-            if getattr(dlg.result_data, "is_focal", False):
-                self.tabs.setCurrentWidget(self.focal)
+            panel = R.dataset_type(dlg.result_data).show_panel
+            if panel is not None:
+                self.show_panel(panel)
 
     def paste_data(self):
         dlg = PasteDialog(self)
@@ -280,7 +327,7 @@ class MainWindow(QMainWindow):
                 st = SlopeStyle(face_dipdir=dlg.dipdir.value(), face_dip=dlg.dip.value(),
                                 friction=dlg.friction.value(), lateral_limit=dlg.lateral.value())
                 self.ctl.add_layer(item, Layer("slope", st, True))
-                self.tabs.setCurrentWidget(self.stereo)
+                self.show_panel("stereonet")
         elif action == "rotate":
             dlg = RotateDialog(item.name, self)
             if dlg.exec():
@@ -301,22 +348,17 @@ class MainWindow(QMainWindow):
             from ..core.paleostress import METHODS
             method = next((m for m in METHODS if m not in used), "angelier")
             self.ctl.add_layer(item, Layer("paleostress", PaleostressStyle(method=method), True))
-            self.tabs.setCurrentWidget(self.stereo)
+            self.show_panel("stereonet")
         elif action == "split_cd":
             self.split_by_cd(item)
-        elif action == "swap_plane":
-            self.swap_fault_plane(item)
-        elif action == "gmt_meca":
-            self.export_gmt_meca(item)
-        elif action == "kagan_clusters":
-            self.datasets_from_kagan_clusters(item)
-        elif action == "apply_vavrycuk":
-            self.apply_vavrycuk_planes(item, self.ctl.current_layer)
+        elif action.startswith("plugin:"):
+            a = R.CONTEXT_ACTIONS[action[len("plugin:"):]]
+            self._run_plugin(a.callback, self, item, self.ctl.current_layer)
         elif action == "declination":
             self.correct_declination(item)
         elif action == "add_set":
             self.ctl.add_set_window(item)
-            self.tabs.setCurrentWidget(self.stereo)
+            self.show_panel("stereonet")
         elif action == "sets_to_datasets":
             try:
                 made = self.ctl.sets_to_datasets(item)
@@ -328,8 +370,6 @@ class MainWindow(QMainWindow):
             self.add_half_rose(item)
         elif action == "export_data":
             self.export_data(item)
-        elif action.startswith("pm_") or action.startswith("ams_"):
-            self.paleomag_action(item, action)
 
     def add_half_rose(self, item):
         """Second rose layer for the same data, drawn as the lower half.
@@ -347,7 +387,7 @@ class MainWindow(QMainWindow):
             style.edgecolor = "#a63603" if style.weight == "length" else style.edgecolor
         layer = Layer("rose", style, True)
         self.ctl.add_layer(item, layer)
-        self.tabs.setCurrentWidget(self.rose)
+        self.show_panel("rose")
 
     def export_data(self, item):
         path, _ = QFileDialog.getSaveFileName(self, "Export data", f"{item.name}.csv", "CSV (*.csv)")
@@ -362,33 +402,18 @@ class MainWindow(QMainWindow):
             header, data = (["azimuth", "length"], [d.azimuth, d.length]) if d.has_length else (["azimuth"], [d.azimuth])
         elif d.kind == "small_circles":
             header, data = ["trend", "plunge", "alpha"], [d.trend, d.plunge, d.alpha]
-        elif d.kind == "directions":
-            if d.coords == "vgp":
-                header, data = ["name", "vgp_lon", "vgp_lat"], [np.array(d.names), d.dec, d.inc]
-            else:
-                header, data = ["name", "dec", "inc"], [np.array(d.names), d.dec, d.inc]
-                for col in ("bed_dipdir", "bed_dip", "site_lat", "site_lon", "alpha95"):
-                    if getattr(d, col) is not None:
-                        header, data = header + [col], data + [getattr(d, col)]
-                if d.has_sites:
-                    r = d.vgp()
-                    header, data = header + ["vgp_lat", "vgp_lon"], data + [r.lat, r.lon]
-                    if r.dp is not None:
-                        header, data = header + ["dp", "dm"], data + [r.dp, r.dm]
-            if len(d) >= 3:
-                header, data = header + ["polarity_mode"], data + [np.where(d.polarity_mask(), 1, 2)]
-        elif d.kind == "ams":
-            from ..core.orientation import vector_to_line
-            V = d.principal[1]
-            att = [vector_to_line(V[:, i, :]) for i in range(3)]
-            header = ["name", "x11", "x22", "x33", "x12", "x23", "x13", "k1_trend", "k1_plunge", "k2_trend",
-                      "k2_plunge", "k3_trend", "k3_plunge", "tau1", "tau2", "tau3", "L", "F", "P", "Pj", "T"]
-            sp = d.shape
-            data = ([np.array(d.names)] + [d.s[:, i] for i in range(6)] + [a for tp in att for a in tp]
-                    + [d.principal[0][:, i] for i in range(3)] + [sp.L, sp.F, sp.P, sp.Pj, sp.T])
-        else:
+        elif d.kind == "faults":
             header, data = ["dipdir", "dip", "trend", "plunge", "sense"], [d.dipdir, d.dip, d.trend, d.plunge,
                                                                           np.array(d.sense)]
+        else:
+            t = R.dataset_type(d)
+            if t.export_columns is None:
+                QMessageBox.information(self, "Export data", f"{t.label} cannot be exported as a table.")
+                return
+            header, data = t.export_columns(d)
+            fmt = t.export_float_format
+        if d.kind in ("planes", "lines", "azimuths", "small_circles", "faults"):
+            fmt = ".2f"
         tw = item.terzaghi_weights() if d.kind in ("planes", "faults") else None
         if tw is not None:  # as Dips' "Save processed file" with the Terzaghi option on
             header, data = header + ["terzaghi_weight"], data + [tw]
@@ -408,8 +433,7 @@ class MainWindow(QMainWindow):
             w.writerow(header)
             for row in zip(*data):
                 # tensor elements and shape parameters need more digits than attitudes
-                w.writerow([(f"{x:.8g}" if d.kind == "ams" else f"{x:.2f}") if isinstance(x, (float, np.floating))
-                            else x for x in row])
+                w.writerow([format(x, fmt) if isinstance(x, (float, np.floating)) else x for x in row])
         self.statusBar().showMessage(f"Exported {len(d)} rows to {path}", 8000)
 
     def merge(self):
@@ -471,73 +495,8 @@ class MainWindow(QMainWindow):
                 lyr.style.trend2 = (lyr.style.trend2 + east) % 360.0
         self.ctl.notify_structure()
 
-    def import_ndk(self, path: str | None = None, fault_plane: int | None = None, selection: str | None = None):
-        """Focal-mechanism catalogue (GCMT NDK or ISC Bulletin CSV) -> dataset."""
-        from PySide6.QtWidgets import QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLabel
-        from ..core.datasets import focal_from_isc, focal_from_ndk
-        from ..core.focal import DEFAULT_AUTHOR_PRIORITY, is_isc_focal, parse_isc_focal, parse_ndk, select_isc
-        if path is None:
-            path, _ = QFileDialog.getOpenFileName(self, "Import focal mechanisms", "",
-                                                  "Focal mechanisms (*.ndk *.csv *.txt);;All files (*)")
-            if not path:
-                return None
-        try:
-            text = Path(path).read_text(encoding="utf-8", errors="replace")
-        except OSError as exc:
-            QMessageBox.warning(self, "Import focal mechanisms", str(exc))
-            return None
-        isc = is_isc_focal(text)
-        if fault_plane is None or (isc and selection is None):
-            dlg = QDialog(self)
-            dlg.setWindowTitle("Import focal mechanisms")
-            form = QFormLayout(dlg)
-            form.addRow(QLabel(f"Format: {'ISC Bulletin (CSV)' if isc else 'GCMT NDK'}"))
-            plane = QComboBox()
-            plane.addItem("nodal plane 1", 1)
-            plane.addItem("nodal plane 2", 2)
-            plane.setToolTip("Used by the fault tools (P/T, dihedra, paleostress); can be changed later")
-            form.addRow("Fault plane", plane)
-            sel = QComboBox()
-            if isc:
-                sel.addItem("one per event, preferred author: " + " > ".join(DEFAULT_AUTHOR_PRIORITY), "preferred")
-                sel.addItem("all solutions (several per event)", "all")
-                form.addRow("Solutions", sel)
-            bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-            bb.accepted.connect(dlg.accept)
-            bb.rejected.connect(dlg.reject)
-            form.addRow(bb)
-            if not dlg.exec():
-                return None
-            fault_plane = plane.currentData()
-            selection = sel.currentData() if isc else None
-        try:
-            if isc:
-                sols = select_isc(parse_isc_focal(text), selection)
-                data = focal_from_isc(sols, fault_plane)
-                src = {"path": str(path), "format": "ISC Bulletin CSV", "solutions": selection,
-                       "author_priority": list(DEFAULT_AUTHOR_PRIORITY), "fault_plane": fault_plane}
-            else:
-                data = focal_from_ndk(parse_ndk(text), fault_plane)
-                src = {"path": str(path), "format": "GCMT NDK", "fault_plane": fault_plane}
-        except ValueError as exc:
-            QMessageBox.warning(self, "Import focal mechanisms", str(exc))
-            return None
-        item = self.ctl.add_item(Path(path).stem, data, src)
-        self.tabs.setCurrentWidget(self.focal)
-        return item
-
-    def swap_fault_plane(self, item):
-        d = item.data
-        item.data = d.with_fault_plane(3 - d.plane_choice)  # 1 <-> 2 for every event
-        if np.all(item.data.plane_choice == item.data.plane_choice[0]):
-            item.data = item.data.with_fault_plane(int(item.data.plane_choice[0]))
-        item.source = dict(item.source, fault_plane=item.data.fault_plane if isinstance(item.data.fault_plane, int)
-                           else "per event")
-        self.ctl.notify_structure()
-        self.statusBar().showMessage(f"{item.name}: nodal planes swapped", 8000)
-
     # ------------------------------------------------------------------ paleomagnetism
-    def _ask_numbers(self, title: str, fields: list, settings: list | None = None) -> list | None:
+    def ask_numbers(self, title: str, fields: list, settings: list | None = None) -> list | None:
         """Small form of numbers [(label, min, max, value, decimals)]; ``settings``
         (a list of values) answers it without showing the dialog (scripts, tests)."""
         if settings is not None:
@@ -559,184 +518,6 @@ class MainWindow(QMainWindow):
         bb.rejected.connect(dlg.reject)
         form.addRow(bb)
         return [b.value() for b in boxes] if dlg.exec() else None
-
-    def import_magic(self, path: str | None = None, settings: dict | None = None):
-        """Import directions or anisotropy tensors from a MagIC table.
-        ``settings``: {'content': 'directions'|'anisotropy', 'tilt_correction': 0|100|..,
-        'exclude_bad': bool, 'aniso_type': str|None} (skips the dialog)."""
-        from ..core.pmag_io import (MAGIC_TILT_LABELS, ams_from_magic, directions_from_magic,
-                                    magic_tilt_corrections, read_magic, _aniso_s)
-        if path is None:
-            start = self.settings.value("last_dir", str(Path.home()))
-            path, _ = QFileDialog.getOpenFileName(self, "Import MagIC table", start,
-                                                  "MagIC tables (*.txt *.tsv *.magic);;All files (*)")
-            if not path:
-                return None
-        try:
-            table = read_magic(path)
-        except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, "MagIC", str(exc))
-            return None
-        has_dir = any(r.get("dir_dec") and r.get("dir_inc") for r in table.rows)
-        has_aniso = any(_aniso_s(r) is not None for r in table.rows)
-        if not (has_dir or has_aniso):
-            QMessageBox.warning(self, "MagIC", f"{Path(path).name}: no directions (dir_dec/dir_inc) or anisotropy "
-                                               "tensors (aniso_s) in this table.")
-            return None
-        if settings is None:
-            from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout
-            dlg = QDialog(self)
-            dlg.setWindowTitle(f"Import MagIC {table.name}")
-            form = QFormLayout(dlg)
-            content = QComboBox()
-            if has_dir:
-                content.addItem("Paleomagnetic directions", "directions")
-            if has_aniso:
-                content.addItem("Anisotropy tensors (AMS, AARM, ATRM)", "anisotropy")
-            tilt = QComboBox()
-            types = QComboBox()
-
-            def fill():
-                tilt.clear()
-                prefix = "dir" if content.currentData() == "directions" else "aniso"
-                for tc in magic_tilt_corrections(table, prefix):
-                    lab = MAGIC_TILT_LABELS.get(tc, "not declared" if tc != tc else f"{tc:g} % unfolding")
-                    tilt.addItem(lab, tc)
-                g = tilt.findData(0.0)
-                tilt.setCurrentIndex(g if g >= 0 else 0)
-                types.clear()
-                types.setEnabled(prefix == "aniso")
-                if prefix == "aniso":
-                    for t in sorted({(r.get("aniso_type") or "AMS") for r in table.rows if _aniso_s(r) is not None}):
-                        types.addItem(t, t)
-
-            content.currentIndexChanged.connect(lambda _i: fill())
-            fill()
-            bad = QCheckBox("Skip records flagged bad (result_quality = b)")
-            bad.setChecked(True)
-            form.addRow(f"{len(table.rows)} records, level: {table.level}", QLabel(""))
-            form.addRow("Import", content)
-            form.addRow("Coordinate system", tilt)
-            form.addRow("Anisotropy type", types)
-            form.addRow(bad)
-            bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-            bb.accepted.connect(dlg.accept)
-            bb.rejected.connect(dlg.reject)
-            form.addRow(bb)
-            if not dlg.exec():
-                return None
-            settings = {"content": content.currentData(), "tilt_correction": tilt.currentData(),
-                        "exclude_bad": bad.isChecked(), "aniso_type": types.currentData()}
-        tc = float(settings["tilt_correction"])
-        try:
-            if settings["content"] == "directions":
-                data, notes = directions_from_magic(table, tc, exclude_bad=settings.get("exclude_bad", True))
-            else:
-                data, notes = ams_from_magic(table, tc, aniso_type=settings.get("aniso_type"),
-                                             exclude_bad=settings.get("exclude_bad", True))
-        except ValueError as exc:
-            QMessageBox.warning(self, "MagIC", str(exc))
-            return None
-        name = default_name(Path(path))
-        if settings["content"] == "directions" and data.coords != "geographic":
-            name += f" [{data.coords}]"
-        item = self.ctl.add_item(name, data, {"path": str(path), "magic_table": table.name, "tilt_correction": tc,
-                                              "notes": notes})
-        msg = f"{len(data)} {'directions' if data.kind == 'directions' else 'tensors'} from {Path(path).name}"
-        self.statusBar().showMessage(msg + ("; " + "; ".join(notes) if notes else ""), 12000)
-        self.tabs.setCurrentWidget(self.stereo)
-        return item
-
-    def paleomag_action(self, item, action: str, settings: list | None = None):
-        """Context-menu operations on direction and anisotropy datasets."""
-        from ..core.datasets import replace_data
-        from ..project import FoldTestStyle, Layer, ReversalStyle
-        d = item.data
-        src = dict(item.source)
-        src["parent"] = item.name
-        try:
-            if action == "pm_bedding":
-                v = self._ask_numbers(f"Bedding of all of {item.name}",
-                                      [("Bedding dip direction", 0, 360, 0, 1), ("Bedding dip", 0, 180, 0, 1)], settings)
-                if v is None:
-                    return None
-                n = len(d)
-                item.data = replace_data(d, bed_dipdir=np.full(n, v[0]), bed_dip=np.full(n, v[1]))
-                item.source.setdefault("edits", []).append(f"bedding {v[0]:g}/{v[1]:g} set for all rows")
-                if (item.data.coords == "geographic" and item.layer("pm_fold") is None):
-                    self.ctl.add_layer(item, Layer("pm_fold", FoldTestStyle(), False))
-                self.ctl.notify_structure()
-                return item
-            if action == "pm_site":
-                v = self._ask_numbers(f"Site of all of {item.name}",
-                                      [("Site latitude (N +)", -90, 90, 0, 4), ("Site longitude (E +)", -360, 360, 0, 4)],
-                                      settings)
-                if v is None:
-                    return None
-                n = len(d)
-                item.data = replace_data(d, site_lat=np.full(n, v[0]), site_lon=np.full(n, v[1]))
-                item.source.setdefault("edits", []).append(f"site {v[0]:g}°N {v[1]:g}°E set for all rows")
-                self.ctl.notify_structure()
-                return item
-            if action in ("pm_tilt", "ams_tilt"):
-                new = d.tilt_corrected()
-                src["operation"] = f"tilt correction of '{item.name}'"
-                return self.ctl.add_item(f"{item.name} [tilt-corrected]", new, src)
-            if action == "pm_vgp":
-                if not d.has_sites:
-                    v = self._ask_numbers(f"Site of {item.name} (VGPs)",
-                                          [("Site latitude (N +)", -90, 90, 0, 4),
-                                           ("Site longitude (E +)", -360, 360, 0, 4)], settings)
-                    if v is None:
-                        return None
-                    d = replace_data(d, site_lat=np.full(len(d), v[0]), site_lon=np.full(len(d), v[1]))
-                new = d.vgp_set()
-                src["operation"] = f"VGPs of '{item.name}' ({d.coords} directions)"
-                it = self.ctl.add_item(f"{item.name} [VGPs]", new, src)
-                return it
-            if action == "pm_vandamme":
-                from ..core.paleomag import vandamme_cutoff
-                keep, A, asd = vandamme_cutoff(d.inc, d.dec)
-                made = self.ctl.split_item(item, [("Vandamme", np.flatnonzero(keep))],
-                                           f"Vandamme (1994) cut-off: A = {A:.1f}°, ASD = {asd:.1f}°, "
-                                           f"{int((~keep).sum())} VGP(s) rejected")
-                self.statusBar().showMessage(f"Vandamme cut-off {A:.1f}° (ASD {asd:.1f}°): {int((~keep).sum())} of "
-                                             f"{len(d)} VGPs rejected", 12000)
-                return made[0] if made else None
-            if action == "pm_split":
-                m = d.polarity_mask()
-                return self.ctl.split_item(item, [("mode 1", np.flatnonzero(m)), ("mode 2", np.flatnonzero(~m))],
-                                           "split by polarity (angle to the principal direction)")
-            if action == "pm_add_fold":
-                lyr = item.layer("pm_fold") or Layer("pm_fold", FoldTestStyle(), True)
-                if lyr not in item.layers:
-                    self.ctl.add_layer(item, lyr)
-                elif not lyr.visible:
-                    lyr.visible = True  # checked = included in the Statistics report
-                    self.ctl.notify_structure()
-                self.ctl.set_current(item, lyr)
-                self.tabs.setCurrentWidget(self.pmag)
-                return lyr
-            if action == "pm_add_reversal":
-                lyr = item.layer("pm_reversal") or Layer("pm_reversal", ReversalStyle(), True)
-                if lyr not in item.layers:
-                    self.ctl.add_layer(item, lyr)
-                elif not lyr.visible:
-                    lyr.visible = True  # checked = included in the Statistics report
-                    self.ctl.notify_structure()
-                self.ctl.set_current(item, lyr)
-                self.tabs.setCurrentWidget(self.pmag)
-                return lyr
-            if action == "ams_groups":
-                if not d.groups:
-                    raise ValueError("these specimens have no sample/site names")
-                names = list(dict.fromkeys(d.groups))
-                return self.ctl.split_item(item, [(g, [i for i, x in enumerate(d.groups) if x == g]) for g in names],
-                                           "split by sample/site")
-        except ValueError as exc:
-            QMessageBox.warning(self, "Paleomagnetism", str(exc))
-            return None
-        raise ValueError(f"unknown paleomagnetic action {action!r}")
 
     def import_lineaments(self, path: str | None = None, settings: dict | None = None):
         """Line features of a shapefile or GeoPackage -> azimuths with lengths."""
@@ -811,7 +592,7 @@ class MainWindow(QMainWindow):
                "crs": crs.name, "azimuths": note, "mode": settings["mode"], "length_unit": unit,
                "features": len(feats)}
         item = self.ctl.add_item(name, AzimuthSet(az, ln), src)
-        self.tabs.setCurrentWidget(self.rose)
+        self.show_panel("rose")
         self.statusBar().showMessage(f"{len(az)} azimuths from {len(feats)} lines: {note}", 15000)
         return item
 
@@ -828,8 +609,8 @@ class MainWindow(QMainWindow):
         form = QFormLayout()
         name = QLineEdit("new dataset")
         kind = QComboBox()
-        for k, (lab, _) in IMPORT_TYPES.items():
-            kind.addItem(lab, k)
+        for k, t in IMPORT_TYPES.items():
+            kind.addItem(t.label, k)
         form.addRow("Name", name)
         form.addRow("Type", kind)
         lay.addLayout(form)
@@ -837,7 +618,7 @@ class MainWindow(QMainWindow):
         lay.addWidget(table)
 
         def set_columns():
-            fields = IMPORT_TYPES[kind.currentData()][1]
+            fields = IMPORT_TYPES[kind.currentData()].fields
             table.setColumnCount(len(fields))
             table.setHorizontalHeaderLabels(fields)
 
@@ -884,170 +665,6 @@ class MainWindow(QMainWindow):
                                  {"typed": True, "import": result["spec"].to_dict()})
         return item
 
-    @staticmethod
-    def _looks_like_polarities(table) -> bool:
-        if table.n_columns < 3:
-            return False
-        last = {str(x).strip().upper() for x in table.str_column(table.n_columns - 1)}
-        return bool(last) and last <= {"C", "D", "U"}
-
-    def fit_polarities_dialog(self):
-        path, _ = QFileDialog.getOpenFileName(self, "First-motion polarities", "", "Text (*.txt *.csv *.dat);;All files (*)")
-        if not path:
-            return None
-        try:
-            table = read_table(Path(path))
-        except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, "First-motion polarities", str(exc))
-            return None
-        return self.fit_polarities(table, default_name(Path(path)), path)
-
-    def fit_polarities(self, table, name: str, path: str, settings: dict | None = None):
-        """Grid search of the double couple that fits first-motion polarities;
-        adds the best solution, the acceptable solutions and the polarities."""
-        from PySide6.QtWidgets import QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QLabel, QSpinBox
-        from ..core.datasets import FocalMechanismSet, LineSet
-        from ..core.focal import fit_polarities, parse_polarities, ray_vectors
-        from ..core.orientation import vector_to_line
-        nc = table.n_columns
-        if settings is None:
-            dlg = QDialog(self)
-            dlg.setWindowTitle("Fit focal mechanism to first-motion polarities")
-            form = QFormLayout(dlg)
-            names = table.column_names()
-            combos = []
-            for lab, default in (("Azimuth", nc - 3), ("Takeoff angle (from downward vertical)", nc - 2),
-                                 ("Polarity (C/U/+ or D/-)", nc - 1)):
-                cb = QComboBox()
-                for i in range(nc):
-                    cb.addItem(str(names[i]), i)
-                cb.setCurrentIndex(default)
-                form.addRow(lab, cb)
-                combos.append(cb)
-            steps = []
-            for lab, v in (("Strike step (°)", 5.0), ("Dip step (°)", 5.0), ("Rake step (°)", 10.0)):
-                sp = QDoubleSpinBox()
-                sp.setRange(1.0, 30.0)
-                sp.setValue(v)
-                form.addRow(lab, sp)
-                steps.append(sp)
-            tol = QSpinBox()
-            tol.setRange(0, 20)
-            tol.setValue(1)
-            form.addRow("Acceptable: misfits up to best +", tol)
-            form.addRow(QLabel("Grid search over double couples (as FPFIT); the best of the solutions with the\n"
-                               "fewest wrong polarities keeps the stations farthest from the nodal planes."))
-            bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-            bb.accepted.connect(dlg.accept)
-            bb.rejected.connect(dlg.reject)
-            form.addRow(bb)
-            if not dlg.exec():
-                return None
-            settings = {"columns": [c.currentData() for c in combos], "steps": [sp.value() for sp in steps],
-                        "tolerance": tol.value()}
-        ca, ct, cp = settings["columns"]
-        try:
-            rays = ray_vectors(table.float_column(ca), table.float_column(ct))
-            pol = parse_polarities(table.str_column(cp))
-            st, dp, rk = settings["steps"]
-            fit = fit_polarities(rays, pol, strike_step=st, dip_step=dp, rake_step=rk, tolerance=settings["tolerance"])
-        except ValueError as exc:
-            QMessageBox.warning(self, "First-motion polarities", str(exc))
-            return None
-        src = {"path": path, "operation": "first-motion polarity fit (grid search)", "fit": {
-            "best": list(fit.best), "misfits": fit.misfits, "n": fit.n, "steps": list(fit.grid_steps),
-            "tolerance": settings["tolerance"], "acceptable": len(fit.acceptable), "max_kagan": fit.max_kagan,
-            "wrong_rows": [int(i) + 1 for i in fit.wrong]}}
-        # added best first so that it is drawn above the acceptable solutions (first item on top)
-        best = self.ctl.add_item(f"{name} best fit", FocalMechanismSet.from_planes([fit.best]), src)
-        for lyr in best.layers:
-            lyr.visible = lyr.kind in ("fault_planes", "pt_axes")
-        best.layer("fault_planes").style.color = "#d62728"
-        best.layer("fault_planes").style.width = 2.5
-        acc = self.ctl.add_item(f"{name} acceptable solutions ({len(fit.acceptable)})",
-                                FocalMechanismSet.from_planes(fit.acceptable), dict(src))
-        for lyr in acc.layers:
-            lyr.visible = lyr.kind == "fault_planes"
-        acc.layer("fault_planes").style.color = "#b0b0b0"
-        acc.layer("fault_planes").style.width = 0.6
-        made = []
-        for sign, label, mk, fill in ((1, "compressions", "o", "#000000"), (-1, "dilatations", "o", "#ffffff")):
-            sel = pol == sign
-            if sel.any():
-                t_, p_ = vector_to_line(rays[sel])
-                it = self.ctl.add_item(f"{name} {label}", LineSet(t_, p_), {"path": path, "polarity": label})
-                lyr = it.layer("points")
-                if lyr is not None:
-                    from dataclasses import replace as dc_replace
-                    lyr.style = dc_replace(lyr.style, marker=mk, color=fill, size=7.0, edgecolor="#000000",
-                                           edgewidth=1.0)
-                made.append(it)
-        self.ctl.notify_structure()
-        st_, dp_, rk_ = fit.best
-        self.statusBar().showMessage(
-            f"Best double couple {st_:.0f}/{dp_:.0f}/{rk_:.0f}: {fit.misfits} of {fit.n} polarities wrong; "
-            f"{len(fit.acceptable)} acceptable solutions within {fit.max_kagan:.0f}° (Kagan)", 15000)
-        self.tabs.setCurrentWidget(self.stereo)
-        return best, acc, made, fit
-
-    def export_gmt_meca(self, item, fmt: str | None = None, path: str | None = None):
-        from PySide6.QtWidgets import QInputDialog
-        from ..core.focal import gmt_meca_lines
-        if fmt is None:
-            opts = ["Aki & Richards (meca -Sa)", "Moment tensor (meca -Sm)"]
-            choice, ok = QInputDialog.getItem(self, "Export for GMT", "Format:", opts, 0, False)
-            if not ok:
-                return None
-            fmt = "a" if choice == opts[0] else "m"
-        try:
-            lines = gmt_meca_lines(item.data, fmt)
-        except ValueError as exc:
-            QMessageBox.warning(self, "Export for GMT", str(exc))
-            return None
-        if path is None:
-            path, _ = QFileDialog.getSaveFileName(self, "Export for GMT", f"{item.name}_meca_{fmt}.txt",
-                                                  "Text (*.txt *.dat)")
-            if not path:
-                return None
-        Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
-        self.statusBar().showMessage(f"{len(lines)} mechanisms written for gmt meca -S{fmt}: {path}", 10000)
-        return path
-
-    def datasets_from_kagan_clusters(self, item, angle: float | None = None, min_size: int | None = None):
-        from PySide6.QtWidgets import QInputDialog
-        from ..plotting.focal_plot import FocalRenderer
-        if angle is None:
-            angle, ok = QInputDialog.getDouble(self, "Kagan clusters", "Maximum mean Kagan angle in a cluster (°):",
-                                               self.focal.cluster_deg.value(), 5.0, 90.0, 1)
-            if not ok:
-                return []
-        if min_size is None:
-            min_size, ok = QInputDialog.getInt(self, "Kagan clusters", "Smallest cluster to keep as a dataset:",
-                                               5, 2, 100000)
-            if not ok:
-                return []
-        lab = FocalRenderer.cluster_labels(item.data, float(angle))
-        sizes = np.bincount(lab)
-        groups = [(f"Kagan cluster {c + 1} ({sizes[c]})", np.flatnonzero(lab == c))
-                  for c in range(len(sizes)) if sizes[c] >= min_size]
-        rest = np.flatnonzero(sizes[lab] < min_size)
-        if len(rest):
-            groups.append((f"other clusters ({len(rest)})", rest))
-        made = self.ctl.split_item(item, groups, f"Kagan (1991) average-linkage clusters, mean angle <= {angle:g}°")
-        self.statusBar().showMessage(f"{len(made)} datasets from the Kagan clusters of {item.name}", 8000)
-        return made
-
-    def apply_vavrycuk_planes(self, item, layer):
-        """Make the nodal planes chosen by the Vavryčuk (2014) inversion the fault planes."""
-        res = item.data.paleostress(layer.style.method, **layer.style.inversion_kwargs())
-        choice = item.data.plane_choice.copy()
-        choice[res.info["second_plane"]] = 3 - choice[res.info["second_plane"]]
-        item.data = item.data.with_fault_plane(choice)
-        item.source = dict(item.source, fault_plane=f"per event, chosen by {layer.display_label}")
-        self.ctl.notify_structure()
-        self.statusBar().showMessage(f"{item.name}: {len(res.info['second_plane'])} fault planes changed "
-                                     "to the more unstable nodal plane", 10000)
-
     def split_by_cd(self, item):
         """Win-Tensor 'data separation': two new datasets with the faults kept and
         rejected by the counting-deviation test of Delvaux & Sperner (2003)."""
@@ -1085,7 +702,7 @@ class MainWindow(QMainWindow):
             if lyr is not None:
                 lyr.visible = True
         self.ctl.notify_structure()
-        self.tabs.setCurrentWidget(self.paleo)
+        self.show_panel("paleostress")
 
     # ------------------------------------------------------------------ project
     def _confirm_discard(self, action: str = "continuing") -> bool:

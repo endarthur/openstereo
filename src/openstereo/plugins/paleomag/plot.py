@@ -5,11 +5,11 @@ import numpy as np
 from matplotlib.lines import Line2D
 from matplotlib.patches import Circle
 
-from ..core.geometry import project_direction_polylines, small_circle_points
-from ..core.paleomag import tilt_correct
-from ..core.projection import View
-from ..project import Project
-from .markers import edge_for
+from openstereo.core.geometry import project_direction_polylines, small_circle_points
+from .paleomag import tilt_correct
+from openstereo.core.projection import View
+from openstereo.project import Project
+from openstereo.plotting.markers import edge_for
 
 __all__ = ["paleomag_targets", "PaleomagRenderer"]
 
@@ -171,7 +171,7 @@ class PaleomagRenderer:
         panels = ["pj_t", "flinn"] if st.diagram == "both" else [st.diagram]
         mean_sp = None
         if st.mean and len(d) >= 2:
-            from ..core.ams import shape_parameters
+            from .ams import shape_parameters
             mean_sp = shape_parameters(d.hext.tau[None, :])
         w = 0.86 / len(panels)
         for j, kind in enumerate(panels):

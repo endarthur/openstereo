@@ -4,20 +4,20 @@ analytical cases."""
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import numpy as np
 import pytest
+from conftest import PMAG_DATA
 
-from openstereo.core import ams as A
-from openstereo.core import paleomag as P
-from openstereo.core.datasets import AMSSet, DirectionSet
+from openstereo_plugins.paleomag import ams as A
+from openstereo_plugins.paleomag import paleomag as P
+from openstereo_plugins.paleomag.datasets import AMSSet, DirectionSet
 from openstereo.core.distributions import f_cdf, f_ppf
-from openstereo.core.pmag_io import ams_from_magic, directions_from_magic, magic_tilt_corrections, read_magic
+from openstereo_plugins.paleomag.pmag_io import ams_from_magic, directions_from_magic, magic_tilt_corrections, read_magic
 from openstereo.core.transforms import correct_declination
 from openstereo.project import Project
 
-SAMPLES = Path(__file__).resolve().parents[1] / "sample_data"
+SAMPLES = PMAG_DATA
 FOLD = np.loadtxt(SAMPLES / "pmag_dec_inc_bedding.txt")  # PmagPy data_files/foldtest/foldtest_example.dat
 BOOTAMS = np.loadtxt(SAMPLES / "ams_bootams.s")[:, :6]  # PmagPy data_files/bootams/bootams_example.dat
 
@@ -288,7 +288,7 @@ def test_guess_spec_dec_inc_bedding():
     # a negative second column is an inclination: 4 columns -> dec/inc/bedding
     from openstereo.core.io import read_table
     from openstereo.importers import build_dataset, guess_spec
-    t = read_table(Path(__file__).resolve().parents[1] / "sample_data" / "pmag_dec_inc_bedding.txt")
+    t = read_table(PMAG_DATA / "pmag_dec_inc_bedding.txt")
     spec = guess_spec(t)
     assert spec.kind == "pmag_di_bed"
     d = build_dataset(t, spec)

@@ -18,6 +18,9 @@ from openstereo.core.io import read_table  # noqa: E402
 from openstereo.importers import ImportSpec, build_dataset  # noqa: E402
 from openstereo.project import Layer, SlopeStyle  # noqa: E402
 
+from conftest import PMAG_DATA, SEIS_DATA  # noqa: E402
+from openstereo_plugins.paleomag import gui as pm  # noqa: E402
+from openstereo_plugins.seismology import gui as seis  # noqa: E402
 from test_core import DATA  # noqa: E402
 
 
@@ -29,6 +32,7 @@ def window():
     QMessageBox.information = staticmethod(lambda *a, **k: messages.append(a[2]))
     from openstereo.gui.main_window import MainWindow
     w = MainWindow()
+    w.raise_plugin_errors = True
     w.resize(1300, 850)
     w.show()
     w.messages = messages
@@ -536,20 +540,20 @@ def test_declination_action(window, monkeypatch):
 def test_focal_mechanisms_workflow(window, tmp_path):
     w, app = window
     ctl = w.ctl
-    item = w.import_ndk(str(DATA / "gcmt_2026_05.ndk"), fault_plane=1)
+    item = seis.import_ndk(w, str(SEIS_DATA / "gcmt_2026_05.ndk"), fault_plane=1)
     _process(app)
-    assert item is not None and len(item.data) == 200 and w.tabs.currentWidget() is w.focal
-    assert w.focal.renderer.errors == [] and w.focal.page.maximum() >= 4
-    w.focal.view_combo.setCurrentIndex(1)  # Kaverina
+    assert item is not None and len(item.data) == 200 and w.tabs.currentWidget() is w.panels["focal"]
+    assert w.panels["focal"].renderer.errors == [] and w.panels["focal"].page.maximum() >= 4
+    w.panels["focal"].view_combo.setCurrentIndex(1)  # Kaverina
     _process(app)
-    w.focal.tensor_combo.setCurrentIndex(1)
-    w.focal.view_combo.setCurrentIndex(0)
+    w.panels["focal"].tensor_combo.setCurrentIndex(1)
+    w.panels["focal"].view_combo.setCurrentIndex(0)
     _process(app)
     w.tabs.setCurrentWidget(w.stereo)
     _process(app)
     assert not [e for e in w.stereo.renderer.errors if "gcmt" in e]
     dip1 = item.data.dip.copy()
-    w.swap_fault_plane(item)
+    seis.swap_fault_plane(w, item)
     assert item.data.fault_plane == 2 and not np.allclose(item.data.dip, dip1)
     from openstereo.report import item_report
     assert "Rupture classes" in item_report(item)
@@ -565,14 +569,14 @@ def test_isc_import_via_open_data(window, monkeypatch, tmp_path):
     from PySide6.QtWidgets import QDialog
     monkeypatch.setattr(QDialog, "exec", lambda self: 1)  # accept defaults: plane 1, preferred author
     n0 = len(w.ctl.project.items)
-    w.open_data(DATA / "isc_focal_south_america.csv")
+    w.open_data(SEIS_DATA / "isc_focal_south_america.csv")
     _process(app)
     item = w.ctl.project.items[-1]
     assert len(w.ctl.project.items) == n0 + 1 and len(item.data) == 42
     assert item.source["solutions"] == "preferred"
-    w.focal.tensor_combo.setCurrentIndex(0)
+    w.panels["focal"].tensor_combo.setCurrentIndex(0)
     _process(app)
-    assert w.focal.renderer.errors == []
+    assert w.panels["focal"].renderer.errors == []
     path = tmp_path / "isc.osproj"
     w.ctl.project.save(path)
     from openstereo.project import Project
@@ -583,7 +587,7 @@ def test_isc_import_via_open_data(window, monkeypatch, tmp_path):
 def test_vavrycuk_on_focal_dataset(window):
     w, app = window
     ctl = w.ctl
-    item = w.import_ndk(str(DATA / "isc_focal_south_america.csv"), fault_plane=1, selection="preferred")
+    item = seis.import_ndk(w, str(SEIS_DATA / "isc_focal_south_america.csv"), fault_plane=1, selection="preferred")
     lyr = item.layer("paleostress")
     lyr.visible = True
     lyr.style.method = "vavrycuk"
@@ -594,7 +598,7 @@ def test_vavrycuk_on_focal_dataset(window):
     assert w.paleo.renderer.errors == []
     res = item.data.paleostress("vavrycuk", **lyr.style.inversion_kwargs())
     n_changed = len(res.info["second_plane"])
-    w.apply_vavrycuk_planes(item, lyr)
+    seis.apply_vavrycuk_planes(w, item, lyr)
     pc = item.data.plane_choice
     assert int((pc == 2).sum()) == n_changed
     # with the chosen planes, a new inversion keeps them (no plane needs swapping)
@@ -607,9 +611,9 @@ def test_vavrycuk_on_focal_dataset(window):
 def test_focal_views_selection_clusters_export(window, tmp_path):
     w, app = window
     ctl = w.ctl
-    item = w.import_ndk(str(DATA / "isc_focal_south_america.csv"), fault_plane=1, selection="all")
+    item = seis.import_ndk(w, str(SEIS_DATA / "isc_focal_south_america.csv"), fault_plane=1, selection="all")
     _process(app)
-    fp = w.focal
+    fp = w.panels["focal"]
     for v in range(fp.view_combo.count()):
         fp.view_combo.setCurrentIndex(v)
         for c in range(fp.color_combo.count()):
@@ -627,9 +631,9 @@ def test_focal_views_selection_clusters_export(window, tmp_path):
     fp._on_click(Ev)
     _process(app)
     assert list(ctl.selection[item.uid]) == [int(r.hit_idx[3])]
-    made = w.datasets_from_kagan_clusters(item, 30.0, 3)
+    made = seis.datasets_from_kagan_clusters(w, item, 30.0, 3)
     assert made and sum(len(m.data) for m in made) == len(item.data)
-    p = w.export_gmt_meca(item, "a", str(tmp_path / "meca.txt"))
+    p = seis.export_gmt_meca(w, item, "a", str(tmp_path / "meca.txt"))
     assert p and len((tmp_path / "meca.txt").read_text().splitlines()) == len(item.data)
 
 
@@ -637,13 +641,13 @@ def test_polarity_fit_from_sample(window):
     w, app = window
     n0 = len(w.ctl.project.items)
     from openstereo.core.io import read_table
-    t = read_table(DATA / "polarities_synthetic.txt")
-    assert w._looks_like_polarities(t)
-    best, acc, made, fit = w.fit_polarities(t, "pol", str(DATA / "polarities_synthetic.txt"),
+    t = read_table(SEIS_DATA / "polarities_synthetic.txt")
+    assert seis.looks_like_polarities(t)
+    best, acc, made, fit = seis.fit_polarities(w, t, "pol", str(SEIS_DATA / "polarities_synthetic.txt"),
                                             {"columns": [1, 2, 3], "steps": [5, 5, 10], "tolerance": 1})
     _process(app)
     assert len(w.ctl.project.items) == n0 + 4 and fit.n == 32 and fit.misfits <= 2
-    from openstereo.core.focal import kagan_angle, mechanism_axes
+    from openstereo_plugins.seismology.focal import kagan_angle, mechanism_axes
     assert kagan_angle(np.array(mechanism_axes(*fit.best)), np.array(mechanism_axes(30, 60, 90))) < 20
     assert w.stereo.renderer.errors == [] or not [e for e in w.stereo.renderer.errors if "pol" in e]
 
@@ -708,14 +712,14 @@ def test_paleomag_workflow(window, tmp_path, monkeypatch):
     from openstereo.report import project_report
     w, app = window
     ctl = w.ctl
-    samples = Path(__file__).resolve().parents[1] / "sample_data"
+    samples = PMAG_DATA
     # open_data recognises MagIC tables
     called = []
-    monkeypatch.setattr(w, "import_magic", lambda path, settings=None: called.append(path))
+    monkeypatch.setattr(pm, "import_magic", lambda window, path, settings=None: called.append(path))
     w.open_data(samples / "pmag_osler_sites_magic.txt")
     assert called and called[0].endswith("pmag_osler_sites_magic.txt")
     monkeypatch.undo()
-    it = w.import_magic(str(samples / "pmag_osler_sites_magic.txt"),
+    it = pm.import_magic(w, str(samples / "pmag_osler_sites_magic.txt"),
                         {"content": "directions", "tilt_correction": 0.0, "exclude_bad": True})
     assert it.kind == "directions" and len(it.data) == 30 and it.data.has_bedding
     assert [lyr.kind for lyr in it.layers] == ["pm_directions", "pm_mean", "pm_fold", "pm_reversal"]
@@ -724,45 +728,45 @@ def test_paleomag_workflow(window, tmp_path, monkeypatch):
     assert w.stereo.renderer.errors == []
     assert w.stereo._describe(it, 0).startswith("1: D/I")
     # fold test in the Paleomagnetism tab
-    lyr = w.paleomag_action(it, "pm_add_fold")
-    assert lyr.kind == "pm_fold" and w.tabs.currentWidget() is w.pmag
+    lyr = pm.paleomag_action(w, it, "pm_add_fold")
+    assert lyr.kind == "pm_fold" and w.tabs.currentWidget() is w.panels["paleomag"]
     lyr.style.n_boot = 200
     ctl.notify()
     _process(app)
-    target = w.pmag._current_target()
+    target = w.panels["paleomag"]._current_target()
     assert target is not None and target[1] is lyr
-    assert len(w.pmag.canvas.figure.axes) >= 4  # two nets, tau1 and CDF axes
-    w.paleomag_action(it, "pm_add_reversal")
+    assert len(w.panels["paleomag"].canvas.figure.axes) >= 4  # two nets, tau1 and CDF axes
+    pm.paleomag_action(w, it, "pm_add_reversal")
     _process(app)
-    assert w.pmag._current_target()[1].kind == "pm_reversal"
+    assert w.panels["paleomag"]._current_target()[1].kind == "pm_reversal"
     # new datasets: tilt correction, VGPs, Vandamme, polarity split
-    tc = w.paleomag_action(it, "pm_tilt")
+    tc = pm.paleomag_action(w, it, "pm_tilt")
     assert tc.data.coords == "tilt-corrected" and tc.layer("pm_fold") is None
-    vg = w.paleomag_action(it, "pm_vgp")
+    vg = pm.paleomag_action(w, it, "pm_vgp")
     assert vg.data.coords == "vgp" and vg.layer("pm_reversal") is None
-    vd = w.paleomag_action(vg, "pm_vandamme")
+    vd = pm.paleomag_action(w, vg, "pm_vandamme")
     assert vd is not None and len(vd.data) <= len(vg.data)
-    modes = w.paleomag_action(it, "pm_split")
+    modes = pm.paleomag_action(w, it, "pm_split")
     assert len(modes) == 2 and sum(len(m.data) for m in modes) == 30
     # directions without bedding/site: set them for all rows
-    from openstereo.core.datasets import DirectionSet
+    from openstereo_plugins.paleomag.datasets import DirectionSet
     plain = ctl.add_item("plain", DirectionSet([10, 20, 15, 190, 200], [40, 50, 45, -40, -45]))
     assert plain.layer("pm_fold") is None
-    w.paleomag_action(plain, "pm_bedding", settings=[90.0, 20.0])
+    pm.paleomag_action(w, plain, "pm_bedding", settings=[90.0, 20.0])
     assert plain.data.has_bedding and plain.layer("pm_fold") is not None
-    vp = w.paleomag_action(plain, "pm_vgp", settings=[-23.5, -46.6])
+    vp = pm.paleomag_action(w, plain, "pm_vgp", settings=[-23.5, -46.6])
     assert vp.data.coords == "vgp"
     # anisotropy
-    ams = w.import_magic(str(samples / "ams_dike_specimens_magic.txt"),
+    ams = pm.import_magic(w, str(samples / "ams_dike_specimens_magic.txt"),
                          {"content": "anisotropy", "tilt_correction": 0.0, "exclude_bad": True, "aniso_type": "AMS"})
     assert ams.kind == "ams" and len(ams.data) == 6
     ams.layer("ams_mean").style.method = "bootstrap"
     ams.layer("ams_mean").style.n_boot = 200
     ams.layer("ams_mean").style.cloud = True
     ctl.set_current(ams, ams.layer("ams_shape"))
-    w.tabs.setCurrentWidget(w.pmag)
+    w.tabs.setCurrentWidget(w.panels["paleomag"])
     _process(app)
-    assert w.pmag._current_target()[1].kind == "ams_shape"
+    assert w.panels["paleomag"]._current_target()[1].kind == "ams_shape"
     w.tabs.setCurrentWidget(w.stereo)
     _process(app)
     assert w.stereo.renderer.errors == []
@@ -770,7 +774,7 @@ def test_paleomag_workflow(window, tmp_path, monkeypatch):
     _process(app)
     # (other datasets of the shared window may report their own 3-D limits)
     assert not [e for e in w.view3d.renderer.errors if e.startswith((ams.name, it.name))]
-    groups = w.paleomag_action(ams, "ams_groups")
+    groups = pm.paleomag_action(w, ams, "ams_groups")
     assert len(groups) == 4
     # report and CSV export
     html = project_report(ctl.project, [it, vg, ams])

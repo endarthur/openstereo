@@ -33,8 +33,15 @@ GIS-like layer interface and interactive stereonets.
   Fisher mean, principal stresses and slip vectors; densities and right
   dihedra on the sphere surface and/or on the equatorial plane, with
   adjustable transparency.
-* Focal mechanisms: GCMT NDK import, beach balls, Kaverina diagram and rupture classes
-  (Álvarez-Gómez 2019), Kagan angle, CLVD ratio; nodal planes usable by every fault tool.
+* Plugins: Python files in a plugins folder add data types, layers,
+  import formats, plot tabs and menu entries (see [docs/PLUGINS.md](docs/PLUGINS.md)).
+  Two come with the program:
+  * Seismology: focal mechanisms (GCMT NDK, ISC CSV), beach balls, Kaverina and
+    Hudson diagrams, rupture classes (Álvarez-Gómez 2019), Kagan angle and clusters,
+    CLVD ratio, first-motion polarity fit, GMT export; nodal planes usable by every fault tool.
+  * Paleomagnetism: directions and anisotropy tensors (AMS), MagIC import, Fisher
+    statistics, tilt correction, VGPs, fold and reversal tests, Hext/Jelinek and
+    bootstrap ellipses, Pj-T and Flinn diagrams.
 * Slope stability: kinematic analysis for planar sliding, wedge sliding and
   flexural toppling (Markland test; Wyllie & Mah 2004).
 * Fault-slip analysis: Angelier and slip-linear (Hoeppner) plots, P/T axes,
@@ -56,7 +63,9 @@ GIS-like layer interface and interactive stereonets.
 ## Running
 
 Portable Linux build: unpack `OpenStereo-<version>-linux-x86_64.tar.xz` and
-run `./openstereo`. Nothing else is needed (glibc >= 2.28).
+run `./openstereo`. Nothing else is needed (glibc >= 2.28). Portable Windows
+build: unzip `OpenStereo-<version>-windows-x86_64.zip` and run
+`OpenStereo.exe`. In both, the `plugins` folder holds the optional parts.
 
 From source (any OS with Python >= 3.10):
 
@@ -96,15 +105,20 @@ src/openstereo/
   project.py     project model: datasets, layers, styles (with UI metadata)
   importers.py   table + column mapping -> dataset
   report.py      statistics report (HTML)
-  plotting/      matplotlib renderers (stereonet, rose, fabric) - no Qt
+  registry.py    registries of data types, layers, import types, readers, panels, menus
+  plugin_loader.py  finds and loads plugins (openstereo_plugins.<name>)
+  plotting/      matplotlib renderers (stereonet, rose, fabric, 3-D) - no Qt
   gui/           PySide6 interface
-packaging/linux  portable bundle build (python-build-standalone + pinned wheels)
+  plugins/       built-in plugins: seismology/, paleomag/ (science, plots, interface, sample data)
+docs/PLUGINS.md  how to write a plugin (example: docs/plugin_example/beta_diagram.py)
+packaging/linux, packaging/windows  portable bundles (python-build-standalone + pinned wheels)
 ```
 
-## Building the Linux bundle
+## Building the portable bundles
 
 ```bash
 bash packaging/linux/build_bundle.sh      # -> dist/OpenStereo-<v>-linux-x86_64.tar.xz
+bash packaging/windows/build_bundle.sh    # -> dist/OpenStereo-<v>-windows-x86_64.zip (cross-built on Linux)
 ```
 
 All downloads are pinned by version and SHA-256. Dependency versions are

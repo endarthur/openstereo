@@ -1,15 +1,15 @@
 """Focal mechanisms: NDK parsing, nodal planes, axes, classification, Kagan angle."""
-from pathlib import Path
 
 import numpy as np
 import pytest
+from conftest import SEIS_DATA
 
-from openstereo.core.datasets import FocalMechanismSet, focal_from_ndk
-from openstereo.core.focal import (auxiliary_plane, dc_tensor, fclvd, fmc_class, kagan_angle, kaverina_xy,
+from openstereo_plugins.seismology.datasets import FocalMechanismSet, focal_from_ndk
+from openstereo_plugins.seismology.focal import (auxiliary_plane, dc_tensor, fclvd, fmc_class, kagan_angle, kaverina_xy,
                                    mechanism_axes, mt_use_to_enu, parse_ndk, pbt_axes, sdr_vectors)
 from openstereo.core.orientation import angle_between_axes, line_to_vector
 
-NDK = Path(__file__).resolve().parents[1] / "sample_data" / "gcmt_2026_05.ndk"
+NDK = SEIS_DATA / "gcmt_2026_05.ndk"
 
 
 @pytest.fixture(scope="module")
@@ -90,11 +90,11 @@ def test_fclvd():
     assert abs(fclvd(np.linalg.eigvalsh(M))) < 1e-12
 
 
-ISC = Path(__file__).resolve().parents[1] / "sample_data" / "isc_focal_south_america.csv"
+ISC = SEIS_DATA / "isc_focal_south_america.csv"
 
 
 def test_isc_parse_and_consistency():
-    from openstereo.core.focal import parse_isc_focal, select_isc
+    from openstereo_plugins.seismology.focal import parse_isc_focal, select_isc
     sols = parse_isc_focal(ISC.read_text())
     assert len(sols) == 119 and len({s.event_id for s in sols}) == 42
     for s in sols:
@@ -111,8 +111,8 @@ def test_isc_parse_and_consistency():
 
 
 def test_isc_dataset_with_missing_tensor_and_plane():
-    from openstereo.core.datasets import focal_from_isc
-    from openstereo.core.focal import parse_isc_focal, select_isc
+    from openstereo_plugins.seismology.datasets import focal_from_isc
+    from openstereo_plugins.seismology.focal import parse_isc_focal, select_isc
     fs = focal_from_isc(select_isc(parse_isc_focal(ISC.read_text()), "all"))
     i = fs.meta["name"].index("636361654 IPGP")  # IPGP: one plane and no tensor in the file
     assert not fs.has_tensor(i)
@@ -122,7 +122,7 @@ def test_isc_dataset_with_missing_tensor_and_plane():
 
 
 def test_hudson_and_decomposition():
-    from openstereo.core.focal import decomposition, hudson_tk, hudson_uv
+    from openstereo_plugins.seismology.focal import decomposition, hudson_tk, hudson_uv
     assert hudson_uv(*hudson_tk([1, 0, -1])) == (0.0, 0.0)  # DC at the centre
     assert hudson_uv(*hudson_tk([1, 1, 1])) == (0.0, 1.0)  # explosion at the top
     assert hudson_uv(*hudson_tk([-1, -1, -1])) == (0.0, -1.0)
@@ -139,7 +139,7 @@ def test_hudson_and_decomposition():
 
 
 def test_kagan_matrix_and_clusters(events):
-    from openstereo.core.focal import kagan_clusters, kagan_matrix
+    from openstereo_plugins.seismology.focal import kagan_clusters, kagan_matrix
     fs = focal_from_ndk(events)
     P, B, T = fs.axes_pbt
     D = kagan_matrix(P, B, T)
@@ -167,7 +167,7 @@ def test_table_import_strike_dip_rake():
 
 
 def test_wsm_regimes():
-    from openstereo.core.focal import wsm_regime
+    from openstereo_plugins.seismology.focal import wsm_regime
     assert wsm_regime(80, 10, 5, 100, 8, 190) == ("NF", 100.0)  # SHmax along B
     assert wsm_regime(5, 30, 80, 0, 10, 120) == ("SS", 30.0)  # P <= 20 rule: SHmax along P
     assert wsm_regime(10, 45, 5, 135, 78, 0) == ("TF", 45.0)
@@ -178,7 +178,7 @@ def test_wsm_regimes():
 
 
 def test_gmt_meca_export(events):
-    from openstereo.core.focal import gmt_meca_lines
+    from openstereo_plugins.seismology.focal import gmt_meca_lines
     fs = focal_from_ndk(events)
     a = gmt_meca_lines(fs, "a")[0].split()
     e = events[0]
@@ -192,7 +192,7 @@ def test_gmt_meca_export(events):
 
 
 def test_polarity_fit_recovers_synthetic_mechanism():
-    from openstereo.core.focal import dc_tensor, fit_polarities, parse_polarities, ray_vectors
+    from openstereo_plugins.seismology.focal import dc_tensor, fit_polarities, parse_polarities, ray_vectors
     rng = np.random.default_rng(7)
     true = (30.0, 60.0, 90.0)
     u = ray_vectors(rng.uniform(0, 360, 40), rng.uniform(20, 130, 40))

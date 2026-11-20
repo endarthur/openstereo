@@ -362,6 +362,9 @@ class ProjectController(QObject):
         self.structure_changed.emit()
         self.current_changed.emit()
         self.notify(modified=False)
+        note = proj.unavailable_note()
+        if note:
+            self.error.emit(f"{Path(path).name}: {note}")
 
     def save_project(self, path: str | Path):
         self.project.save(path)

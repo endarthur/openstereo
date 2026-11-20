@@ -315,7 +315,7 @@ diedro extensional, isto é, 100 − P %).
 
 ### 7.7 Mecanismos focais
 
-* `core/focal.py`: leitura de NDK (GCMT, 5 linhas por evento), planos nodais
+* `plugins/seismology/focal.py`: leitura de NDK (GCMT, 5 linhas por evento), planos nodais
   (Aki & Richards 1980; vetores em E, N, Up), plano auxiliar, tensor de momento
   (r, t, p) → (E, N, Up), eixos P/B/T, Mw (Kanamori 1977), classificação de
   Álvarez-Gómez (2019, FMC) e diagrama de Kaverina et al. (1996), ângulo de
@@ -382,7 +382,7 @@ diedro extensional, isto é, 100 − P %).
 
 ### 7.10 Paleomagnetismo e ASM
 
-* `core/paleomag.py`: direções são **vetores** (D, I > 0 para baixo; x = E,
+* `plugins/paleomag/paleomag.py`: direções são **vetores** (D, I > 0 para baixo; x = E,
   y = N, z = up). Fisher (1953), correção de acamamento (rotação em torno da
   direção do acamamento; parcial = fração do mergulho), separação de polaridade
   como o `flip` do PmagPy, VGP com dp/dm (Butler 1992, calculado por vetores,
@@ -394,13 +394,13 @@ diedro extensional, isto é, 100 − P %).
   McElhinny (1964, com polaridades reunidas); reversão por Watson V_w com a
   classificação de McFadden & McElhinny (1990) e por bootstrap das componentes
   cartesianas (Tauxe 2010). Todos com semente explícita.
-* `core/ams.py`: tensores no formato do PmagPy/MagIC (x11 x22 x33 x12 x23 x13
+* `plugins/paleomag/ams.py`: tensores no formato do PmagPy/MagIC (x11 x22 x33 x12 x23 x13
   em N, E, baixo), convertidos para E, N, up. Pj e T (Jelinek 1981),
   estatística de Hext/Jelinek (σ pela dispersão entre espécimes, nf = 6(N−1)),
   bootstrap simples (Constable & Tauxe 1990) com elipses de Kent.
 * `core/distributions.py`: quantis da distribuição F sem SciPy (beta
   incompleta por fração contínua + bissecção; fórmula fechada para d1 = 2).
-* `core/pmag_io.py`: tabelas MagIC 3.0 e 2.5 (sites/samples/specimens; a linha
+* `plugins/paleomag/pmag_io.py`: tabelas MagIC 3.0 e 2.5 (sites/samples/specimens; a linha
   de acamamento e a de direção do mesmo site são reunidas). Tensores em
   coordenadas de espécime são recusados (precisam da orientação da amostra).
 * No estereograma, direções para cima ficam na mesma declinação com símbolo
@@ -413,7 +413,45 @@ diedro extensional, isto é, 100 − P %).
   ângulo crítico de Watson dentro da variação de Monte Carlo. A correção de
   acamamento reproduz as direções corrigidas gravadas no arquivo MagIC do Osler.
 
-## 8. Próximos passos sugeridos
+## 8. Plug-ins
+
+O programa-base tem as redes estereográficas, roseta, diagramas de fábrica,
+3D, estatística, falhas, paleotensão e taludes. Sismologia (mecanismos focais)
+e paleomagnetismo/ASM são **plug-ins** (`src/openstereo/plugins/seismology/`
+e `paleomag/`): ciência, desenho, interface e dados de exemplo ficam dentro de
+cada um, e o núcleo não sabe que eles existem. Guia para quem escreve
+plug-ins: `docs/PLUGINS.md`.
+
+* **Registros** (`registry.py`, sem Qt): tipos de dado, tipos de camada (com o
+  estilo e as funções de desenho na rede e em 3D), tipos de importação,
+  leitores de arquivo, seções do relatório, abas, entradas de menu, ações do
+  menu de contexto e pastas de exemplos. O próprio programa registra ali os
+  seus tipos (`project.py`, `importers.py`); `LAYER_KINDS`, `STYLE_TYPES`,
+  `DEFAULT_LAYERS` e `IMPORT_TYPES` são esses mesmos dicionários.
+* **Carregador** (`plugin_loader.py`): procura `<nome>.py` ou `<nome>/__init__.py`
+  em `OPENSTEREO_PLUGIN_PATH`, na pasta do usuário e em `openstereo/plugins`;
+  o primeiro nome encontrado vale. Cada plug-in vira o módulo
+  `openstereo_plugins.<nome>` (importações relativas funcionam numa pasta) e
+  recebe um `PluginAPI` em `register(api)`, que anota o dono de cada registro.
+  Erro na importação ou no `register` → tudo o que o plug-in registrou é
+  removido e o traceback aparece em Ajuda → Plugins; o programa abre normalmente.
+  Plug-ins desativados (QSettings `plugins/disabled`) nem são importados.
+* **Desenho**: as camadas-base continuam desenhadas pelos renderizadores; para
+  as demais, `StereonetRenderer` e `Sphere3DRenderer` chamam `LayerType.draw`
+  e `draw3d`, com ajudantes públicos (`label`, `contour`; `points`,
+  `directions`, `planes`, `arrows`, `ends`). A ordem de desenho vem de
+  `LayerType.zbase`.
+* **Projetos sem o plug-in**: datasets e camadas de tipos desconhecidos são
+  guardados como lidos (`Project.unavailable`, `DatasetItem.unavailable_layers`),
+  o usuário é avisado e eles são gravados de volta sem mudança.
+* **Pacotes**: a pasta de plug-ins sai de `site-packages` e fica visível ao lado
+  do executável (`plugins/`); os lançadores definem `OPENSTEREO_PLUGIN_PATH`.
+* Os dois plug-ins embutidos provam a API: juntos usam todos os tipos de
+  registro (menos `api.style`). O exemplo `docs/plugin_example/beta_diagram.py` (diagrama β) é o
+  modelo pequeno, carregado pelos testes (`tests/test_plugins.py`), que também
+  verificam o isolamento de plug-ins quebrados.
+
+## 9. Próximos passos sugeridos
 
 1. Instaladores Windows (`.exe`/MSIX) e macOS (`.app` assinado) no CI.
 2. Tradução pt-BR da interface (Qt Linguist).
