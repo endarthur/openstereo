@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 from .. import __version__
 from ..core.io import read_table
 from ..core.transforms import merge_datasets, rotate_dataset
-from ..project import Layer, PaleostressStyle, RoseStyle, SlopeStyle
+from ..project import GRID_DETAIL, Layer, PaleostressStyle, RoseStyle, SlopeStyle
 from .controller import ProjectController
 from .dialogs import ImportDialog, MergeDialog, PasteDialog, RotateDialog, SlopeDialog, default_name
 from .layer_tree import LayerTree
@@ -265,6 +265,8 @@ class MainWindow(QMainWindow):
             method = next((m for m in METHODS if m not in used), "angelier")
             self.ctl.add_layer(item, Layer("paleostress", PaleostressStyle(method=method), True))
             self.tabs.setCurrentWidget(self.stereo)
+        elif action == "split_cd":
+            self.split_by_cd(item)
         elif action == "add_rose":
             self.add_half_rose(item)
         elif action == "export_data":
@@ -324,6 +326,28 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Merge", str(exc))
             return
         self.ctl.add_item(dlg.name.text(), data, {"operation": "merge of " + ", ".join(it.name for it in items)})
+
+    def split_by_cd(self, item):
+        """Win-Tensor 'data separation': two new datasets with the faults kept and
+        rejected by the counting-deviation test of Delvaux & Sperner (2003)."""
+        from PySide6.QtWidgets import QInputDialog
+        if item is None or item.kind != "faults":
+            QMessageBox.information(self, "Split", "Select a fault dataset.")
+            return
+        dl = item.layer("dihedra")
+        current = dl.style.reject if dl is not None and dl.style.method == "delvaux" else "none"
+        options = ["CD > mean + 1 s.d.", "CD > mean + 2 s.d."]
+        k_txt, ok = QInputDialog.getItem(self, "Split by counting deviation",
+                                         "Reject faults with counting deviation (iterated):", options,
+                                         0 if current in ("none", "1") else 1, False)
+        if not ok:
+            return
+        k = 1.0 if k_txt == options[0] else 2.0
+        grid = GRID_DETAIL[dl.style.grid] if dl is not None else GRID_DETAIL["medium"]
+        try:
+            self.ctl.split_by_cd(item, k, grid)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Split", str(exc))
 
     def paleostress(self):
         item = self.ctl.current_item

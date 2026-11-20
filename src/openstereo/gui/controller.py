@@ -225,6 +225,43 @@ class ProjectController(QObject):
         self.clear_selection()
         return new
 
+    def split_item(self, item: DatasetItem, groups: list, operation: str) -> list:
+        """New datasets from row groups [(suffix, rows)], copying the parent's
+        layers (styles and visibility)."""
+        import copy
+        made = []
+        for suffix, rows in groups:
+            rows = np.asarray(rows, int)
+            if len(rows) == 0:
+                continue
+            sub = item.data.subset(rows)
+            src = dict(item.source)
+            src["parent"] = item.name
+            src["parent_rows"] = (np.asarray(sub.parent_index) + 1).tolist()
+            src["operation"] = operation
+            new = self.project.add(f"{item.name} [{suffix}]", sub, src)
+            new.layers = copy.deepcopy(item.layers)
+            made.append(new)
+        if made:
+            self.current_item, self.current_layer = made[0], None
+            self.notify_structure()
+            self.current_changed.emit()
+        return made
+
+    def split_by_cd(self, item: DatasetItem, k: float, n_nodes: int) -> list:
+        res = item.data.dihedra("delvaux", n_nodes, reject_k=k)
+        n, s, known, _ = item.data.kinematics
+        unknown = np.flatnonzero(~known)
+        op = (f"counting deviation > mean + {k:g} s.d. (Delvaux & Sperner 2003), iterated; "
+              f"{len(res.rejected)} rejected")
+        groups = [("CD compatible", res.used), ("CD incompatible", res.rejected)]
+        if len(unknown):
+            groups.append(("unknown sense", unknown))
+        made = self.split_item(item, groups, op)
+        self.status.emit(f"{item.name}: {len(res.used)} compatible, {len(res.rejected)} incompatible"
+                         + (f", {len(unknown)} of unknown sense" if len(unknown) else ""))
+        return made
+
     # ------------------------------------------------------------ project files
     def new_project(self):
         self.project = Project()

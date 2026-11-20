@@ -184,6 +184,8 @@ class LayerTree(QTreeWidget):
                 if item.kind == "faults":
                     m.addAction("Add paleostress inversion (another method)",
                                 lambda: self.request_action.emit("add_paleostress"))
+                    m.addAction("Split by counting deviation (compatible / incompatible)…",
+                                lambda: self.request_action.emit("split_cd"))
                 if item.kind in ("planes", "lines", "faults", "azimuths"):
                     m.addAction("Add rose diagram (half rose)", lambda: self.request_action.emit("add_rose"))
                 m.addAction("Export data…", lambda: self.request_action.emit("export_data"))

@@ -71,16 +71,36 @@ class DihedraResult:
     used: np.ndarray  # indices of the faults used (into the known-sense faults given)
     rejected: np.ndarray  # indices rejected by the compatibility test
     cd: np.ndarray  # counting deviation (%) of every fault given (nan if not computed)
-    axes: np.ndarray | None = None  # rows sigma1, sigma2, sigma3 (delvaux, lisle)
+    axes: np.ndarray | None = None  # rows sigma1, sigma2, sigma3 (delvaux, lisle), orthogonal
     ratio: float = float("nan")  # stress ratio R (delvaux)
     sigma1_field: np.ndarray | None = None  # bool mask over nodes (lisle)
     sigma3_field: np.ndarray | None = None
     info: dict = field(default_factory=dict)
+    raw_axes: np.ndarray | None = None  # sigma1, sigma3 field means before orthogonalisation (+ their cross)
 
     @property
     def attitudes(self):
         t, p = vector_to_line(self.axes)
         return [(float(a), float(b)) for a, b in zip(t, p)]
+
+    def counting_values(self, axes: np.ndarray) -> np.ndarray:
+        """P % at the grid node nearest to each axis (Win-Tensor 'C.V.')."""
+        k = np.argmax(np.abs(self.nodes @ np.atleast_2d(axes).T), axis=0)
+        return self.values[k]
+
+    def tensor(self) -> np.ndarray:
+        """Reduced tensor from the axes and R (tension positive, sigma1 = -1,
+        sigma3 = 0, sigma2 = -R); only for 'delvaux' (R defined)."""
+        if self.axes is None or not np.isfinite(self.ratio):
+            raise ValueError("no stress ratio for this right-dihedra method")
+        lam = np.array([-1.0, -self.ratio, 0.0])
+        return (self.axes.T * lam) @ self.axes
+
+    def regime(self) -> tuple[float, str, float]:
+        """(R', regime name, SHmax azimuth) - Delvaux et al. (1997), Lund & Townend (2007)."""
+        from .paleostress import shmax_azimuth, stress_regime
+        rp, name = stress_regime(self.axes, self.ratio)
+        return rp, name, shmax_azimuth(self.tensor())
 
 
 def compressional(n: np.ndarray, s: np.ndarray, nodes: np.ndarray) -> np.ndarray:
@@ -95,6 +115,7 @@ def _mean_axis(points: np.ndarray) -> np.ndarray:
 
 def _orthogonal_axes(f1: np.ndarray, f3: np.ndarray, nodes: np.ndarray) -> tuple[np.ndarray, dict]:
     a1, a3 = _mean_axis(nodes[f1]), _mean_axis(nodes[f3])
+    raw = to_lower_hemisphere(np.array([a1, normalize(np.cross(a1, a3)), a3]))
     keep1 = f1.sum() <= f3.sum()  # keep the better constrained (smaller) field
     if keep1:
         a3 = normalize(a3 - np.dot(a3, a1) * a1)
@@ -102,7 +123,8 @@ def _orthogonal_axes(f1: np.ndarray, f3: np.ndarray, nodes: np.ndarray) -> tuple
         a1 = normalize(a1 - np.dot(a1, a3) * a3)
     a2 = normalize(np.cross(a1, a3))
     info = {"fixed_axis": "sigma1" if keep1 else "sigma3",
-            "nodes_sigma1": int(f1.sum()), "nodes_sigma3": int(f3.sum())}
+            "nodes_sigma1": int(f1.sum()), "nodes_sigma3": int(f3.sum()), "raw_axes": raw,
+            "raw_angle_13": float(np.degrees(np.arccos(min(1.0, abs(float(np.dot(raw[0], raw[2])))))))}
     return to_lower_hemisphere(np.array([a1, a2, a3])), info
 
 
@@ -153,7 +175,7 @@ def right_dihedra_analysis(n: np.ndarray, s: np.ndarray, nodes: np.ndarray, meth
         ratio = float(vals[k2] / 100.0)
         info.update(iterations=it, s2_counting_value=float(vals[k2]))
         return DihedraResult(method, nodes, vals, used, np.array(sorted(rejected), int), cd, axes, ratio,
-                             f1, f3, info)
+                             f1, f3, info, info["raw_axes"])
 
     if method == "lisle":
         if field_threshold is None or not 50.0 < field_threshold <= 100.0:
@@ -193,5 +215,5 @@ def right_dihedra_analysis(n: np.ndarray, s: np.ndarray, nodes: np.ndarray, meth
         axes, info2 = _orthogonal_axes(f1, f3, nodes)
         info.update(fixed_axis=info2["fixed_axis"])
         return DihedraResult(method, nodes, vals, all_idx, np.array([], int), np.full(m, np.nan), axes,
-                             float("nan"), f1, f3, info)
+                             float("nan"), f1, f3, info, info2["raw_axes"])
     raise ValueError(f"unknown right-dihedra method {method!r}; choose from {list(METHODS)}")

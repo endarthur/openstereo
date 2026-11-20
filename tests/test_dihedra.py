@@ -86,3 +86,29 @@ def test_parameters_are_validated():
         right_dihedra_analysis(n, s, fibonacci_hemisphere(500), "lisle", field_threshold=40.0)
     with pytest.raises(ValueError):
         right_dihedra_analysis(n, s, fibonacci_hemisphere(500), "unknown")
+
+
+def test_delvaux_regime_shmax_and_raw_axes():
+    # normal faulting, sigma3 E-W: SHmax N-S, R' = R (sigma1 vertical)
+    fs = _synthetic(STRESS, 400, 7)
+    r = fs.dihedra("delvaux", 4000, reject_k=None)
+    rp, regime, shmax = r.regime()
+    assert abs(rp - r.ratio) < 1e-12
+    assert min(abs(shmax - 0.0), abs(shmax - 180.0)) < 8.0
+    assert r.raw_axes.shape == (3, 3)
+    cv = r.counting_values(r.axes)
+    assert cv[0] == 100.0 and cv[2] == 0.0
+    T = r.tensor()
+    vals = np.linalg.eigvalsh(T)
+    assert np.allclose(vals, [-1.0, -r.ratio, 0.0], atol=1e-12)
+
+
+def test_stress_symbol_horizontal_stresses():
+    from openstereo.plotting.stress_symbol import horizontal_stresses
+    # sigma1 vertical (=1), sigma2 N-S (=R), sigma3 E-W (=0); compression positive after normalisation
+    axes = np.array([[0, 0, -1.0], [0, 1.0, 0], [1.0, 0, 0]])
+    R = 0.3
+    lam = np.array([-1.0, -R, 0.0])
+    T = (axes.T * lam) @ axes
+    az, SH, Sh, sv = horizontal_stresses(T, lam)
+    assert min(az, 180 - az) < 1e-6 and abs(SH - R) < 1e-12 and abs(Sh) < 1e-12 and abs(sv - 1.0) < 1e-12

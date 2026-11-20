@@ -93,6 +93,7 @@ class StereonetRenderer:
         self.view = view = view_from_settings(vs)
         self.errors = []
         self.pending_bootstrap = []  # (item, layer) whose bootstrap is not computed yet
+        self._symbol_drawn = False
         self.setup_axes(vs)
         ax = self.ax
         fs = vs.font_size
@@ -273,8 +274,25 @@ class StereonetRenderer:
         from ..core.dihedra import METHODS as DMETHODS
         ax, st, d = self.ax, layer.style, item.data
         res = d.dihedra(st.method, GRID_DETAIL[st.grid], **st.analysis_kwargs())
-        cs = self._contour(res.nodes, res.values, st, view, z)
         handles = []
+        if st.display == "dots":
+            # graduated symbols on a coarse grid (as TENSOR / Win-Tensor): dot area ~ P %
+            from ..core.dihedra import compressional
+            n_all, s_all, _, _ = d.kinematics
+            coarse = fibonacci_hemisphere(400)
+            pv = 100.0 * compressional(n_all[res.used], s_all[res.used], coarse).mean(axis=1)
+            dsp = view.to_display(np.vstack((coarse, -coarse)))
+            vals2 = np.concatenate((pv, pv))
+            keep = dsp[:, 2] <= 1e-9
+            X, Y = view.project_display_lower(dsp[keep])
+            v = vals2[keep]
+            cs = ax.scatter(X, Y, s=(v / 100.0) * st.dot_size ** 2, c=st.dot_color, edgecolors="none",
+                            zorder=z, clip_on=False)
+            handles.append(Line2D([], [], ls="none", marker="o", mfc=st.dot_color, mec="none",
+                                  label=f"{item.name} % compressional (dot area)"))
+            cs = None
+        else:
+            cs = self._contour(res.nodes, res.values, st, view, z)
         if st.method == "angelier_mechler" and st.show_max:
             self._mark_max(DensityResult(res.nodes, res.values, res.values, "%", "dihedra", ()), view, z, fs)
         red, blue = "#d62728", "#1f77b4"
@@ -308,6 +326,11 @@ class StereonetRenderer:
                                label=f"{item.name} {SIGMA_LABELS[i]} {t:05.1f}/{p:04.1f} (dihedra)")
                 handles.append(h)
                 self._label(X, Y, SIGMA_LABELS[i], fs, z)
+        if st.method == "delvaux" and res.axes is not None:
+            if st.shmax and not view.is_rotated:
+                handles += self._shmax_arrows(res.regime()[2], view, z)
+            if st.stress_symbol:
+                self._stress_symbol(res.tensor(), np.array([-1.0, -res.ratio, 0.0]), res.axes)
         note = DMETHODS[st.method]
         if st.method == "delvaux":
             note += f"\nR = {res.ratio:.2f}, {len(res.used)} faults" + (
@@ -406,21 +429,35 @@ class StereonetRenderer:
         handles.append(Line2D([], [], ls="none", label=f"{METHODS[st.method]} (n={res.n_faults}):\n"
                                                        f"{extra}{res.regime}{mean_ang}"))
         if st.shmax and not view.is_rotated:
-            sgn = -1.0 if view.hemisphere == "upper" else 1.0
-            for az, fc in ((res.shmax, "black"), (res.shmax + 90.0, "white")):
-                for a in (az, az + 180.0):
-                    r = np.radians(a)
-                    ux, uy = np.sin(r) * sgn, np.cos(r) * sgn
-                    ax.annotate("", xy=(1.02 * ux, 1.02 * uy), xytext=(1.16 * ux, 1.16 * uy),
-                                arrowprops=dict(arrowstyle="-|>,head_width=0.35,head_length=0.6", fc=fc, ec="black",
-                                                lw=1.0) if fc == "black" else
-                                dict(arrowstyle="<|-,head_width=0.35,head_length=0.6", fc=fc, ec="black", lw=1.0),
-                                zorder=z + 1, annotation_clip=False)
-            handles.append(Line2D([], [], ls="none", label=f"SHmax {res.shmax:05.1f}° (black), "
-                                                           f"SHmin {(res.shmax + 90) % 180:05.1f}° (white)"))
+            handles += self._shmax_arrows(res.shmax, view, z)
+        if st.stress_symbol and res.tensor is not None:
+            self._stress_symbol(res.tensor, res.values, res.axes)
         return handles, cs
 
     # ------------------------------------------------------------------ helpers
+    def _shmax_arrows(self, shmax, view: View, z):
+        sgn = -1.0 if view.hemisphere == "upper" else 1.0
+        for az, fc in ((shmax, "black"), (shmax + 90.0, "white")):
+            for a in (az, az + 180.0):
+                r = np.radians(a)
+                ux, uy = np.sin(r) * sgn, np.cos(r) * sgn
+                self.ax.annotate("", xy=(1.02 * ux, 1.02 * uy), xytext=(1.16 * ux, 1.16 * uy),
+                                 arrowprops=dict(arrowstyle="-|>,head_width=0.35,head_length=0.6", fc=fc,
+                                                 ec="black", lw=1.0) if fc == "black" else
+                                 dict(arrowstyle="<|-,head_width=0.35,head_length=0.6", fc=fc, ec="black", lw=1.0),
+                                 zorder=z + 1, annotation_clip=False)
+        return [Line2D([], [], ls="none", label=f"SHmax {shmax:05.1f}° (black), "
+                                               f"SHmin {(shmax + 90) % 180:05.1f}° (white)")]
+
+    def _stress_symbol(self, tensor, values, axes):
+        """Horizontal stress symbol in the upper-left corner (first layer that asks for it)."""
+        if self._symbol_drawn:
+            return
+        self._symbol_drawn = True
+        from .stress_symbol import draw_stress_symbol
+        ins = self.ax.inset_axes([0.0, 0.85, 0.15, 0.15])  # corner outside the primitive
+        draw_stress_symbol(ins, tensor, values, axes)
+
     def _label(self, X, Y, text, fs, z):
         t = self.ax.text(float(X) + 0.03, float(Y) + 0.03, text, fontsize=fs, zorder=z + 1, clip_on=False)
         t.set_path_effects([patheffects.withStroke(linewidth=2.5, foreground="white")])

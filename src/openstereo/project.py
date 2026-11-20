@@ -102,6 +102,12 @@ class DihedraStyle:
     field_threshold: float = opt(100.0, "σ1/σ3 field threshold % (Lisle)", "float", min=51.0, max=100.0, step=1.0)
     show_axes: bool = opt(True, "Show σ1/σ2/σ3 (Delvaux, Lisle)", "bool")
     show_fields: bool = opt(True, "Show σ1/σ3 regions (Delvaux, Lisle)", "bool")
+    display: str = opt("contours", "Display", "choice", choices={
+        "contours": "contours", "dots": "graduated dots (as Win-Tensor)"})
+    dot_size: float = opt(9.0, "Dot size (100 %)", "float", min=2.0, max=30.0, step=0.5)
+    dot_color: str = opt("#1f3fbf", "Dot colour", "color")
+    shmax: bool = opt(True, "SHmax / SHmin arrows (Delvaux)", "bool")
+    stress_symbol: bool = opt(False, "Horizontal stress symbol (Delvaux)", "bool")
     grid: str = opt("medium", "Grid detail", "choice", choices={k: k for k in GRID_DETAIL})
     levels: str = opt("custom", "Levels", "choice", choices={
         "zero-max": "zero to maximum", "min-max": "minimum to maximum", "custom": "custom list"})
@@ -231,6 +237,7 @@ class PaleostressStyle:
     boot_seed: int = opt(1, "Bootstrap random seed", "int", min=0, max=2**31 - 1)
     confidence: float = opt(95.0, "Confidence level (%)", "float", min=50.0, max=99.9, step=0.5)
     cloud_size: float = opt(2.0, "Cloud point size", "float", min=0.5, max=10.0, step=0.5)
+    stress_symbol: bool = opt(False, "Horizontal stress symbol", "bool")
     tendency: bool = opt(False, "Dilation tendency map (planes by pole)", "bool")
     tendency_cmap: str = opt("turbo", "Tendency colour map", "choice", choices={c: c for c in CMAPS})
     tendency_alpha: float = opt(0.85, "Tendency opacity", "float", min=0.05, max=1.0, step=0.05)
@@ -325,6 +332,9 @@ class Layer:
         if self.kind == "paleostress":
             from .core.paleostress import METHODS
             return f"Paleostress — {METHODS[self.style.method]}"
+        if self.kind == "dihedra" and self.style.method != "angelier_mechler":
+            from .core.dihedra import METHODS as DM
+            return f"{self.label} — {DM[self.style.method]}"
         return self.label
 
     @property

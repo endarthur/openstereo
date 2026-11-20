@@ -400,3 +400,34 @@ def test_clicking_layers_of_same_dataset_opens_their_properties(window):
     w._tree_action("show_properties")
     _process(app)
     assert lyr in expanded()
+
+
+def test_wintensor_split_and_dihedra_page(window):
+    w, app = window
+    ctl = w.ctl
+    t = read_table(DATA / "angelier_1979.txt")
+    from openstereo.importers import guess_spec
+    item = ctl.add_item("wt", build_dataset(t, guess_spec(t)))
+    dl = item.layer("dihedra")
+    dl.visible = True
+    dl.style.method = "delvaux"
+    dl.style.reject = "2"
+    dl.style.display = "dots"
+    dl.style.stress_symbol = True
+    ctl.set_current(item, dl)
+    w.tabs.setCurrentWidget(w.stereo)
+    ctl.notify()
+    _process(app)
+    assert w.stereo.renderer.errors == []
+    w.tabs.setCurrentWidget(w.paleo)
+    _process(app)
+    assert w.paleo._current_target()[1] is dl
+    assert w.paleo.method_combo.findData("lisle") >= 0  # dihedra methods listed
+    assert w.paleo.renderer.errors == []
+    n_before = len(ctl.project.items)
+    made = ctl.split_by_cd(item, 2.0, 2000)
+    _process(app)
+    assert len(ctl.project.items) == n_before + 2
+    assert len(made[0].data) + len(made[1].data) == len(item.data)
+    assert made[1].source["parent_rows"] == [6, 23]
+    assert made[0].layer("dihedra").style.method == "delvaux"  # layers copied

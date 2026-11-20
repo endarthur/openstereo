@@ -488,7 +488,8 @@ class View3DPanel(_PlotPanel):
 
 
 class PaleostressPanel(_PlotPanel):
-    """Mohr diagram and ANG/RUP histograms of one paleostress inversion."""
+    """Mohr diagram and ANG/RUP histograms of one paleostress inversion, or
+    the right-dihedra diagnostics (counting deviation, axes, R) of a dihedra layer."""
 
     def __init__(self, controller, parent=None):
         super().__init__(controller, parent)
@@ -515,13 +516,27 @@ class PaleostressPanel(_PlotPanel):
         i = self.combo.currentIndex()
         return self._targets[i] if 0 <= i < len(self._targets) else None
 
+    @staticmethod
+    def _methods_for(layer):
+        if layer is not None and layer.kind == "dihedra":
+            from ..core.dihedra import METHODS as DM
+            return DM
+        from ..core.paleostress import METHODS as PM
+        return PM
+
     def _sync_method_combo(self):
         target = self._current_target()
-        self.method_combo.blockSignals(True)
-        self.method_combo.setEnabled(target is not None)
+        mc = self.method_combo
+        mc.blockSignals(True)
+        mc.setEnabled(target is not None)
         if target is not None:
-            self.method_combo.setCurrentIndex(self.method_combo.findData(target[1].style.method))
-        self.method_combo.blockSignals(False)
+            methods = self._methods_for(target[1])
+            if [mc.itemData(i) for i in range(mc.count())] != list(methods):
+                mc.clear()
+                for key, label in methods.items():
+                    mc.addItem(label, key)
+            mc.setCurrentIndex(mc.findData(target[1].style.method))
+        mc.blockSignals(False)
 
     def _method_chosen(self, _i):
         target = self._current_target()
@@ -533,13 +548,13 @@ class PaleostressPanel(_PlotPanel):
         self.ctl.notify_structure()
 
     def _refresh_combo(self):
-        from ..core.paleostress import METHODS
         targets = paleostress_targets(self.ctl.project)
         keep = self.combo.currentData()
         self.combo.blockSignals(True)
         self.combo.clear()
         for i, (item, lyr) in enumerate(targets):
-            self.combo.addItem(f"{item.name} — {METHODS[lyr.style.method]}", i)
+            kind = "right dihedra" if lyr.kind == "dihedra" else "inversion"
+            self.combo.addItem(f"{item.name} — {kind}: {self._methods_for(lyr)[lyr.style.method]}", i)
         self._targets = targets
         # selected layer > first inversion of the selected dataset > previous choice
         # identity, not ==: layers are dataclasses and equal-looking layers of

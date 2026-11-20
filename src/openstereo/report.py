@@ -145,11 +145,20 @@ def item_report(item) -> str:
                     rows.append(_row("  100 % P region", f"none (maximum {res.values.max():.0f} %) - "
                                      "some faults are incompatible"))
                 if res.axes is not None:
+                    cv = res.counting_values(res.axes)
                     for i, lab in enumerate(("σ1", "σ2", "σ3")):
-                        rows.append(_row(f"  {lab}", _att(res.axes[i])))
+                        raw = f"raw {_att(res.raw_axes[i])}, " if i != 1 else ""
+                        rows.append(_row(f"  {lab}", f"{_att(res.axes[i])} ({raw}C.V. {cv[i]:.0f} % P)"))
                 if st.method == "delvaux":
                     rows.append(_row("  Stress ratio R = P%(σ2)/100", f"{res.ratio:.2f} (empirical, ±0.1; "
                                      "reliable for 0.25 < R < 0.75 - Delvaux & Sperner 2003)"))
+                    rp, regime, shmax = res.regime()
+                    rows.append(_row("  R′, regime", f"{rp:.2f}, {regime} (Delvaux et al. 1997)"))
+                    rows.append(_row("  SHmax / SHmin", f"{shmax:05.1f}° / {(shmax + 90) % 180:05.1f}°"))
+                    ok = np.isfinite(res.cd)
+                    rows.append(_row("  Counting deviation (%)", f"mean {np.nanmean(res.cd):.1f} ± "
+                                     f"{np.nanstd(res.cd[res.used]):.1f} (used faults); per row: "
+                                     + ", ".join(f"{i + 1}: {res.cd[i]:.1f}" for i in np.flatnonzero(ok))))
                     if len(res.rejected):
                         rows.append(_row("  Rejected (counting deviation)",
                                          "rows " + ", ".join(str(i + 1) for i in res.rejected)))

@@ -242,9 +242,11 @@ class FaultSet:
             nodes = _density.fibonacci_hemisphere(n_nodes)
             res = _dihedra.right_dihedra_analysis(n[known], s[known], nodes, method, **params)
             idx = np.flatnonzero(known)  # map back to dataset rows
+            cd = np.full(len(self), np.nan)
+            cd[idx] = res.cd  # per dataset row (nan for faults of unknown sense)
             cache[key] = _dihedra.DihedraResult(res.method, res.nodes, res.values, idx[res.used],
-                                                idx[res.rejected], res.cd, res.axes, res.ratio,
-                                                res.sigma1_field, res.sigma3_field, res.info)
+                                                idx[res.rejected], cd, res.axes, res.ratio,
+                                                res.sigma1_field, res.sigma3_field, res.info, res.raw_axes)
         return cache[key]
 
     def paleostress(self, method: str, **params) -> _paleostress.StressResult:

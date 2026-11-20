@@ -243,6 +243,26 @@ diedro extensional, isto é, 100 − P %).
 * O método de inversão de McFarland et al. (2012), por rejeito sem estria, não
   foi implementado: é coberto pela patente US 8.589.080 (SwRI).
 
+### 7.3 Recursos do Win-Tensor
+
+* **Separação de dados**: menu de contexto de um dataset de falhas → *Split by
+  counting deviation*. Gera datasets "CD compatible" e "CD incompatible" (e
+  "unknown sense", se houver), com as camadas do original copiadas e as linhas
+  de origem registradas. Repetir no incompatível separa outra fase.
+* **Página de diedros na aba Paleostress**: as camadas de diedros visíveis
+  aparecem na lista; histograma do CD (usadas × rejeitadas, média e limiar),
+  eixos brutos × ortogonalizados com o valor de contagem (C.V.) em cada eixo,
+  R, R′, regime, SHmax/SHmin. O relatório traz também o CD de cada falha.
+* **Exibição em pontos graduados** (como o TENSOR): área do ponto ∝ % P, numa
+  grade de 400 nós.
+* **Símbolo de tensões horizontais** (opcional, estereograma e aba): setas para
+  dentro (pretas) quando a tensão horizontal é mais compressiva que a vertical,
+  para fora (brancas) quando menos; comprimento ∝ |S − σv|; ponto central
+  preto/cinza/branco = σ1/σ2/σ3 vertical. Essa é a definição adotada aqui — o
+  símbolo publicado (Delvaux et al. 1997) é descrito só graficamente.
+* Não incluídos: pesos 1–9 por falha, fraturas de tração/compressão (cone de
+  16,7°) e a coluna "C.A." do Win-Tensor (definição não verificada).
+
 ## 8. Próximos passos sugeridos
 
 1. Instaladores Windows (`.exe`/MSIX) e macOS (`.app` assinado) no CI.

@@ -13,13 +13,13 @@ __all__ = ["PaleostressRenderer", "paleostress_targets"]
 
 
 def paleostress_targets(project: Project) -> list:
-    """(item, layer) for every visible paleostress layer of visible datasets."""
+    """(item, layer) for every visible paleostress or right-dihedra layer of visible datasets."""
     out = []
     for item in project.items:
         if not item.visible or item.kind != "faults":
             continue
         for lyr in item.layers:
-            if lyr.kind == "paleostress" and lyr.visible:
+            if lyr.kind in ("paleostress", "dihedra") and lyr.visible:
                 out.append((item, lyr))
     return out
 
@@ -42,6 +42,9 @@ class PaleostressRenderer:
             return
         item, layer = target
         st = layer.style
+        if layer.kind == "dihedra":
+            self._draw_dihedra(item, layer, fs)
+            return
         try:
             res = item.data.paleostress(st.method, **st.inversion_kwargs())
         except ValueError as exc:
@@ -100,6 +103,75 @@ class PaleostressRenderer:
                 if b.failed:
                     blines.append(f"{b.failed} replicates failed: {b.first_error}")
             fig.text(0.52, 0.05, "\n".join(blines), fontsize=fs, va="bottom", ha="left", family="monospace")
+
+    def _draw_dihedra(self, item, layer, fs):
+        """Right-dihedra diagnostics, as the Win-Tensor 'Right Dihedron' page:
+        counting-deviation histogram, raw and orthogonalised axes with their
+        counting values, R, R', regime and SHmax."""
+        from ..core.dihedra import METHODS as DMETHODS
+        from ..project import GRID_DETAIL
+        from .stress_symbol import draw_stress_symbol
+        fig, st, d = self.fig, layer.style, item.data
+        try:
+            res = d.dihedra(st.method, GRID_DETAIL[st.grid], **st.analysis_kwargs())
+        except ValueError as exc:
+            self.errors.append(str(exc))
+            fig.text(0.5, 0.5, f"{item.name}: {exc}", ha="center", va="center", fontsize=fs, color="#b2182b")
+            return
+        fig.suptitle(f"{item.name} — right dihedra: {DMETHODS[st.method]} (n = {len(res.used)})", fontsize=fs + 2)
+        lines = []
+        if res.axes is not None:
+            cv = res.counting_values(res.axes)
+            lines.append("       raw          orthogonal    C.V. (% P)")
+            raw = res.raw_axes
+            from ..core.orientation import vector_to_line
+            tr, pr = vector_to_line(raw)
+            for i, (t, p) in enumerate(res.attitudes):
+                rtxt = f"{tr[i]:05.1f}/{pr[i]:04.1f}" if i != 1 else "     -     "
+                lines.append(f"σ{i + 1}   {rtxt}   {t:05.1f}/{p:04.1f}    {cv[i]:5.1f}")
+            inf = res.info
+            lines.append(f"nodes: σ1 field {inf['nodes_sigma1']}, σ3 field {inf['nodes_sigma3']}; "
+                         f"raw σ1–σ3 angle {inf['raw_angle_13']:.1f}° ({inf['fixed_axis']} kept)")
+        if st.method == "delvaux":
+            rp, regime, shmax = res.regime()
+            lines += [f"R = C.V.(σ2)/100 = {res.ratio:.2f}  (empirical ±0.1, 0.25 < R < 0.75)",
+                      f"R′ = {rp:.2f}: {regime} (Delvaux et al. 1997)",
+                      f"SHmax {shmax:05.1f}°   SHmin {(shmax + 90) % 180:05.1f}°"]
+            if len(res.rejected):
+                lines.append(f"rejected (CD): rows {', '.join(str(i + 1) for i in res.rejected)}")
+        elif st.method == "angelier_mechler":
+            lines.append("Counting net only - choose 'Delvaux & Sperner' or 'Lisle'\n"
+                         "in the layer's Method for axes, R and the counting deviation.")
+        elif res.info.get("heterogeneous"):
+            lines.append("σ1 or σ3 field fully eliminated: lower the field threshold.")
+        fig.text(0.06, 0.06, "\n".join(lines), fontsize=fs, va="bottom", ha="left", family="monospace")
+        cd = res.cd[np.isfinite(res.cd)]
+        ah = fig.add_axes([0.08, 0.42, 0.50, 0.44])
+        if len(cd):
+            top = max(10.0, np.ceil(cd.max() / 5.0) * 5.0)
+            bins = np.linspace(0.0, top, 21)
+            used_cd = res.cd[res.used]
+            rej_cd = res.cd[res.rejected] if len(res.rejected) else np.array([])
+            ah.hist([used_cd, rej_cd], bins=bins, stacked=True, color=["#1f3fbf", "#ff7f0e"],
+                    label=["used", "rejected"], edgecolor="white")
+            mu, sd = used_cd.mean(), used_cd.std()
+            ah.axvline(mu, color="black", lw=1.2, label=f"mean {mu:.1f} %")
+            if st.method == "delvaux" and st.reject != "none":
+                k = float(st.reject)
+                ah.axvline(mu + k * sd, color="#d62728", lw=1.2, ls="--", label=f"mean + {k:g} s.d.")
+            ah.legend(fontsize=fs - 2, frameon=False)
+            ah.set_xlabel("counting deviation CD (%)", fontsize=fs)
+            ah.set_ylabel("faults", fontsize=fs)
+            ah.set_title("Counting deviation (Delvaux & Sperner 2003)", fontsize=fs + 1)
+            ah.tick_params(labelsize=fs - 1)
+        else:
+            ah.set_axis_off()
+            ah.text(0.5, 0.5, "Counting deviation is computed by the\nDelvaux & Sperner method",
+                    ha="center", va="center", fontsize=fs, color="#555555", transform=ah.transAxes)
+        if st.method == "delvaux" and res.axes is not None:
+            sym = fig.add_axes([0.68, 0.52, 0.26, 0.32])
+            draw_stress_symbol(sym, res.tensor(), np.array([-1.0, -res.ratio, 0.0]), res.axes)
+            sym.set_title("horizontal stresses", fontsize=fs)
 
     def _mohr(self, ax, res, n, fs):
         ax.set_aspect("equal")
