@@ -103,6 +103,8 @@ class StereonetPanel(_PlotPanel):
         ("measure", "Measure", "Drag between two points: angle and the plane containing both"),
         ("set", "Set window", "Drag between opposite corners to add a set window to the current dataset "
                               "(drag outside the circle to wrap it; Shift: add the window to the selected set)"),
+        ("digitize", "Digitize", "Click to add measurements to a digitized dataset (planes: click the pole); "
+                                 "right-click removes the last one"),
     )
 
     def __init__(self, controller, parent=None):
@@ -275,6 +277,10 @@ class StereonetPanel(_PlotPanel):
         return (item, i) if d2[i] <= tol * tol else None
 
     def _on_press(self, event):
+        if (self.mode == "digitize" and event.inaxes is self.renderer.ax and event.xdata is not None
+                and event.button in (1, 3)):
+            self._digitize(event)
+            return
         if event.inaxes is not self.renderer.ax or event.xdata is None or event.button != 1:
             return
         if self.mode == "info":
@@ -336,6 +342,29 @@ class StereonetPanel(_PlotPanel):
     def _drag_redraw(self):
         self._drag_pending = False
         self.redraw()
+
+    def _digitize(self, event):
+        item = self.ctl.current_item
+        target = item if (item is not None and item.source.get("digitized")) else None
+        if event.button == 3:
+            if not self.ctl.undo_digitize(target):
+                self.ctl.status.emit("Right-click removes the last point of the selected digitized dataset")
+            return
+        if not self._inside(event):
+            return
+        v = self.view.unproject(event.xdata, event.ydata)
+        kind = None
+        if target is None:
+            opts = ["Planes (click their poles)", "Lines"]
+            choice, ok = QInputDialog.getItem(self, "Digitize", "New dataset of:", opts, 0, False)
+            if not ok:
+                return
+            kind = "planes" if choice == opts[0] else "lines"
+        it = self.ctl.digitize(target, v, kind)
+        self.ctl.set_current(it, None)
+        d = it.data
+        last = f"{d.dipdir[-1]:05.1f}/{d.dip[-1]:04.1f}" if d.kind == "planes" else f"{d.trend[-1]:05.1f}/{d.plunge[-1]:04.1f}"
+        self.ctl.status.emit(f"{it.name}: {len(d)} measurements, last {last} (right-click: remove the last)")
 
     def _corner(self, x, y):
         """Plot coordinates -> (trend, plunge) without folding to the lower

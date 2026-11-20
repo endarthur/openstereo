@@ -225,6 +225,40 @@ class ProjectController(QObject):
         self.clear_selection()
         return new
 
+    def digitize(self, item: DatasetItem | None, vector: np.ndarray, kind: str | None = None) -> DatasetItem:
+        """Append one measurement clicked on the stereonet: to ``item`` when it is
+        a digitized dataset, otherwise to a new one of ``kind`` ('planes': the
+        click is the pole; 'lines'). Returns the dataset."""
+        from ..core.datasets import LineSet, PlaneSet
+        from ..core.orientation import vector_to_line
+        t, p = (float(x) for x in vector_to_line(np.asarray(vector, float)))
+        if item is not None and item.source.get("digitized") and item.kind in ("planes", "lines"):
+            d = item.data
+            if d.kind == "planes":
+                item.data = PlaneSet(np.append(d.dipdir, (t + 180.0) % 360.0), np.append(d.dip, 90.0 - p))
+            else:
+                item.data = LineSet(np.append(d.trend, t), np.append(d.plunge, p))
+            self.modified = True
+            self.notify_structure()
+            return item
+        if kind not in ("planes", "lines"):
+            raise ValueError("digitizing creates planes (click their poles) or lines")
+        data = PlaneSet([(t + 180.0) % 360.0], [90.0 - p]) if kind == "planes" else LineSet([t], [p])
+        n = sum(1 for it in self.project.items if it.source.get("digitized")) + 1
+        return self.add_item(f"digitized {kind} {n}", data, {"digitized": True})
+
+    def undo_digitize(self, item: DatasetItem) -> bool:
+        """Remove the last measurement of a digitized dataset (the dataset is kept)."""
+        from ..core.datasets import LineSet, PlaneSet
+        if not (item is not None and item.source.get("digitized") and len(item.data) > 1):
+            return False
+        d = item.data
+        item.data = PlaneSet(d.dipdir[:-1], d.dip[:-1]) if d.kind == "planes" else LineSet(d.trend[:-1], d.plunge[:-1])
+        self.selection.pop(item.uid, None)
+        self.modified = True
+        self.notify_structure()
+        return True
+
     def split_item(self, item: DatasetItem, groups: list, operation: str) -> list:
         """New datasets from row groups [(suffix, rows)], copying the parent's
         layers (styles and visibility)."""

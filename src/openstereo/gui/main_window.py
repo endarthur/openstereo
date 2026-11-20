@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import sqlite3
 import sys
 from dataclasses import replace
 from importlib import resources
@@ -34,7 +35,8 @@ from .theme import THEMES, apply_theme
 
 from .desktop import ORIGINAL_ENV as _ORIGINAL_CURSOR_ENV
 
-DATA_FILTER = "Text data (*.txt *.csv *.tsv *.dat *.prn);;Focal mechanisms, GCMT NDK (*.ndk);;All files (*)"
+DATA_FILTER = ("Text data (*.txt *.csv *.tsv *.dat *.prn);;Focal mechanisms, GCMT NDK (*.ndk);;"
+               "Lineaments (*.shp *.gpkg);;All files (*)")
 PROJECT_FILTER = "OpenStereo project (*.osproj)"
 
 
@@ -118,6 +120,9 @@ class MainWindow(QMainWindow):
         self._act(m, "&Paste data…", self.paste_data, "Ctrl+Shift+V")
         self._act(m, "Import &focal mechanisms (GCMT NDK, ISC CSV)…", self.import_ndk)
         self._act(m, "Fit focal mechanism to first-motion &polarities…", self.fit_polarities_dialog)
+        self._act(m, "Import &lineaments (Shapefile, GeoPackage)…", self.import_lineaments)
+        m.addSeparator()
+        self._act(m, "&New dataset (type attitudes)…", self.new_dataset_dialog, "Ctrl+Shift+N")
         m.addSeparator()
         self._act(m, "&New project", self.new_project, QKeySequence.StandardKey.New)
         self._act(m, "Open p&roject…", self.open_project_dialog, "Ctrl+Shift+O")
@@ -203,6 +208,9 @@ class MainWindow(QMainWindow):
             return
         if path.suffix.lower() == ".ndk":
             self.import_ndk(str(path))
+            return
+        if path.suffix.lower() in (".shp", ".gpkg"):
+            self.import_lineaments(str(path))
             return
         try:
             from ..core.focal import is_isc_focal
@@ -490,6 +498,152 @@ class MainWindow(QMainWindow):
                            else "per event")
         self.ctl.notify_structure()
         self.statusBar().showMessage(f"{item.name}: nodal planes swapped", 8000)
+
+    def import_lineaments(self, path: str | None = None, settings: dict | None = None):
+        """Line features of a shapefile or GeoPackage -> azimuths with lengths."""
+        from PySide6.QtWidgets import QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLabel
+        from ..core.datasets import AzimuthSet
+        from ..core.vector_io import geopackage_layers, line_azimuths, read_geopackage_lines, read_shapefile_lines
+        if path is None:
+            path, _ = QFileDialog.getOpenFileName(self, "Import lineaments", "",
+                                                  "Lines (*.shp *.gpkg);;All files (*)")
+            if not path:
+                return None
+        path = Path(path)
+        gpkg = path.suffix.lower() == ".gpkg"
+        try:
+            layers = [t for t, _, _ in geopackage_layers(path)] if gpkg else [path.stem]
+        except sqlite3.Error as exc:
+            QMessageBox.warning(self, "Import lineaments", f"{path.name}: {exc}")
+            return None
+        if settings is None:
+            dlg = QDialog(self)
+            dlg.setWindowTitle("Import lineaments")
+            form = QFormLayout(dlg)
+            layer = QComboBox()
+            layer.addItems(layers)
+            form.addRow("Layer", layer)
+            mode = QComboBox()
+            mode.addItem("one azimuth per line (first to last vertex), length along the line", "feature")
+            mode.addItem("one azimuth per segment (vertex pair), segment length", "segment")
+            form.addRow("Azimuths", mode)
+            north = QComboBox()
+            north.addItem("true north (geodesic, or grid + meridian convergence for UTM / TM)", True)
+            north.addItem("grid north of the projection", False)
+            form.addRow("Reference", north)
+            form.addRow(QLabel("Geographic coordinates always give true (geodesic) azimuths."))
+            bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+            bb.accepted.connect(dlg.accept)
+            bb.rejected.connect(dlg.reject)
+            form.addRow(bb)
+            if not dlg.exec():
+                return None
+            settings = {"layer": layer.currentText(), "mode": mode.currentData(), "true_north": north.currentData()}
+
+        def read(assume):
+            if gpkg:
+                return read_geopackage_lines(path, settings["layer"], assume_projected=assume)
+            return read_shapefile_lines(path, assume_projected=assume)
+
+        try:
+            try:
+                feats, crs = read(False)
+            except ValueError as exc:
+                if "no coordinate system" not in str(exc):
+                    raise
+                ans = QMessageBox.question(self, "Import lineaments",
+                                           f"{exc}.\n\nTreat the coordinates as a projected plane and use grid "
+                                           "azimuths (lengths in the file's units)?")
+                if ans != QMessageBox.StandardButton.Yes:
+                    return None
+                feats, crs = read(True)
+                settings = dict(settings, true_north=False)
+            true_north = settings["true_north"] and not crs.geographic and crs.tm is not None
+            if settings["true_north"] and not crs.geographic and crs.tm is None:
+                QMessageBox.information(self, "Import lineaments",
+                                        f"{crs.name} is not a Transverse Mercator projection: azimuths are "
+                                        "given from grid north.")
+            az, ln, unit, note = line_azimuths(feats, crs, settings["mode"], true_north)
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            QMessageBox.warning(self, "Import lineaments", f"{path.name}: {exc}")
+            return None
+        name = path.stem if not gpkg else f"{path.stem} {settings['layer']}"
+        src = {"path": str(path), "format": "GeoPackage" if gpkg else "ESRI Shapefile", "layer": settings["layer"],
+               "crs": crs.name, "azimuths": note, "mode": settings["mode"], "length_unit": unit,
+               "features": len(feats)}
+        item = self.ctl.add_item(name, AzimuthSet(az, ln), src)
+        self.tabs.setCurrentWidget(self.rose)
+        self.statusBar().showMessage(f"{len(az)} azimuths from {len(feats)} lines: {note}", 15000)
+        return item
+
+    def new_dataset_dialog(self):
+        """Type attitudes into a table and create a dataset from them."""
+        from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLineEdit,
+                                       QPushButton, QTableWidget, QVBoxLayout)
+        from ..core.io import parse_table
+        from ..importers import IMPORT_TYPES, ImportSpec, build_dataset
+        dlg = QDialog(self)
+        dlg.setWindowTitle("New dataset")
+        dlg.resize(560, 480)
+        lay = QVBoxLayout(dlg)
+        form = QFormLayout()
+        name = QLineEdit("new dataset")
+        kind = QComboBox()
+        for k, (lab, _) in IMPORT_TYPES.items():
+            kind.addItem(lab, k)
+        form.addRow("Name", name)
+        form.addRow("Type", kind)
+        lay.addLayout(form)
+        table = QTableWidget(8, 2)
+        lay.addWidget(table)
+
+        def set_columns():
+            fields = IMPORT_TYPES[kind.currentData()][1]
+            table.setColumnCount(len(fields))
+            table.setHorizontalHeaderLabels(fields)
+
+        kind.currentIndexChanged.connect(lambda _i: set_columns())
+        set_columns()
+        row_bar = QHBoxLayout()
+        add = QPushButton("Add rows")
+        add.clicked.connect(lambda: table.setRowCount(table.rowCount() + 8))
+        row_bar.addWidget(add)
+        row_bar.addStretch(1)
+        lay.addLayout(row_bar)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        lay.addWidget(bb)
+        result = {}
+
+        def accept():
+            rows = []
+            for r in range(table.rowCount()):
+                cells = [table.item(r, c).text().strip() if table.item(r, c) else "" for c in range(table.columnCount())]
+                if not any(cells):
+                    continue
+                if not all(cells):
+                    QMessageBox.warning(dlg, "New dataset", f"row {r + 1} is incomplete")
+                    return
+                rows.append("\t".join(cells))
+            if not rows:
+                QMessageBox.warning(dlg, "New dataset", "type at least one measurement")
+                return
+            try:
+                t = parse_table("\n".join(rows), source="typed")
+                spec = ImportSpec(kind.currentData(), list(range(table.columnCount())))
+                result["data"] = build_dataset(t, spec)
+                result["spec"] = spec
+            except ValueError as exc:
+                QMessageBox.warning(dlg, "New dataset", str(exc))
+                return
+            dlg.accept()
+
+        bb.accepted.connect(accept)
+        bb.rejected.connect(dlg.reject)
+        if not dlg.exec():
+            return None
+        item = self.ctl.add_item(name.text().strip() or "new dataset", result["data"],
+                                 {"typed": True, "import": result["spec"].to_dict()})
+        return item
 
     @staticmethod
     def _looks_like_polarities(table) -> bool:

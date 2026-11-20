@@ -1,5 +1,6 @@
 """Smoke test of the Qt interface (runs offscreen, no display needed)."""
 import os
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -645,3 +646,59 @@ def test_polarity_fit_from_sample(window):
     from openstereo.core.focal import kagan_angle, mechanism_axes
     assert kagan_angle(np.array(mechanism_axes(*fit.best)), np.array(mechanism_axes(30, 60, 90))) < 20
     assert w.stereo.renderer.errors == [] or not [e for e in w.stereo.renderer.errors if "pol" in e]
+
+
+def test_lineament_import_shp_gpkg(window, tmp_path):
+    import sys
+    sys.path.insert(0, str(Path(__file__).parent))
+    from test_vector_io import LINES, UTM23S, write_gpkg, write_shp
+    w, app = window
+    shp = tmp_path / "lin.shp"
+    write_shp(shp, [[LINES[0]], [LINES[1]], [LINES[2]]])
+    (tmp_path / "lin.prj").write_text(UTM23S)
+    it = w.import_lineaments(str(shp), {"layer": "lin", "mode": "feature", "true_north": True})
+    assert it is not None and it.kind == "azimuths" and it.data.has_length and len(it.data) == 3
+    assert abs(it.data.azimuth[0] - 25.784) < 0.01 and "true north" in it.source["azimuths"]
+    gp = tmp_path / "lin.gpkg"
+    write_gpkg(gp, UTM23S, LINES)
+    it2 = w.import_lineaments(str(gp), {"layer": "lineaments", "mode": "segment", "true_north": False})
+    assert len(it2.data) == 4 and "grid north" in it2.source["azimuths"]
+    _process(app)
+    assert w.rose.renderer.errors == []
+
+
+def test_typed_dataset_and_digitize(window, monkeypatch):
+    w, app = window
+    from PySide6.QtWidgets import QDialog, QTableWidget, QTableWidgetItem, QInputDialog
+    ctl = w.ctl
+
+    def fill_and_accept(dlg):
+        tab = dlg.findChild(QTableWidget)
+        for r, row in enumerate((("120", "40"), ("300", "75"))):
+            for c, v in enumerate(row):
+                tab.setItem(r, c, QTableWidgetItem(v))
+        from PySide6.QtWidgets import QDialogButtonBox
+        dlg.findChild(QDialogButtonBox).accepted.emit()
+        return dlg.result()
+
+    monkeypatch.setattr(QDialog, "exec", fill_and_accept)
+    it = w.new_dataset_dialog()
+    assert it is not None and it.kind == "planes" and list(it.data.dipdir) == [120.0, 300.0]
+    # digitize: clicks on the stereonet create and extend a planes dataset (click = pole)
+    monkeypatch.setattr(QInputDialog, "getItem", staticmethod(lambda *a, **k: ("Planes (click their poles)", True)))
+    w.tabs.setCurrentWidget(w.stereo)
+    _process(app)
+    w.stereo.set_mode("digitize")
+    ax = w.stereo.renderer.ax
+
+    class Ev:
+        inaxes, button, xdata, ydata = ax, 1, 0.0, 0.0  # centre: vertical pole -> horizontal plane
+    w.stereo._on_press(Ev)
+    d_item = ctl.current_item
+    assert d_item.source.get("digitized") and abs(d_item.data.dip[0]) < 1e-6
+    Ev.xdata = 0.5
+    w.stereo._on_press(Ev)
+    assert len(d_item.data) == 2 and d_item.data.dip[1] > 0
+    Ev.button = 3
+    w.stereo._on_press(Ev)
+    assert len(d_item.data) == 1

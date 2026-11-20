@@ -359,6 +359,22 @@ diedro extensional, isto é, 100 − P %).
   dados quando a 1.ª coluna era texto (ex.: nome da estação). Agora só é
   cabeçalho se tiver texto numa coluna numérica.
 
+### 7.9 Lineamentos de SIG e criação de datasets
+
+* `core/vector_io.py` lê Shapefile (.shp/.prj; polilinhas 3/13/23) e GeoPackage
+  (blobs "GP" + WKB, LineString/MultiLineString, com Z/M) sem GDAL (só struct
+  e sqlite3 da biblioteca padrão).
+* Azimutes: CRS geográfico → geodésicos (Vincenty 1975) e comprimentos em m;
+  CRS projetado → azimute de quadrícula ou verdadeiro somando a convergência
+  meridiana (Transverse Mercator/UTM: inversa de Snyder 1987). Conferido contra
+  PROJ 9 (pyproj 3.8): inversa < 1e-8°, convergência < 2e-5°, azimute
+  verdadeiro de um segmento a 0,001° do geodésico do PROJ.
+* Um azimute por linha (corda do 1.º ao último vértice, comprimento ao longo da
+  linha) ou por segmento. Sem .prj: só com confirmação, como plano projetado.
+* "New dataset (type attitudes)": tabela para digitar medidas de qualquer tipo
+  de importação. Modo "Digitize" no estereograma: clique = polo (planos) ou
+  linha; botão direito desfaz o último.
+
 ## 8. Próximos passos sugeridos
 
 1. Instaladores Windows (`.exe`/MSIX) e macOS (`.app` assinado) no CI.

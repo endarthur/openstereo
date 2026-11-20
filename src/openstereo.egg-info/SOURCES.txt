@@ -30,6 +30,7 @@ src/openstereo/core/slope.py
 src/openstereo/core/stats.py
 src/openstereo/core/terzaghi.py
 src/openstereo/core/transforms.py
+src/openstereo/core/vector_io.py
 src/openstereo/gui/__init__.py
 src/openstereo/gui/app.py
 src/openstereo/gui/controller.py
@@ -71,3 +72,4 @@ tests/test_gui.py
 tests/test_paleostress.py
 tests/test_sets.py
 tests/test_terzaghi.py
+tests/test_vector_io.py
