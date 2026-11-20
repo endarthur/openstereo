@@ -101,7 +101,7 @@ class DihedraStyle:
         "none": "no", "2": "CD > mean + 2 s.d.", "1": "CD > mean + 1 s.d."})
     field_threshold: float = opt(100.0, "σ1/σ3 field threshold % (Lisle)", "float", min=51.0, max=100.0, step=1.0)
     show_axes: bool = opt(True, "Show σ1/σ2/σ3 (Delvaux, Lisle)", "bool")
-    show_fields: bool = opt(True, "Show σ1/σ3 fields (Lisle)", "bool")
+    show_fields: bool = opt(True, "Show σ1/σ3 regions (Delvaux, Lisle)", "bool")
     grid: str = opt("medium", "Grid detail", "choice", choices={k: k for k in GRID_DETAIL})
     levels: str = opt("custom", "Levels", "choice", choices={
         "zero-max": "zero to maximum", "min-max": "minimum to maximum", "custom": "custom list"})
@@ -324,7 +324,7 @@ class Layer:
 
     @classmethod
     def from_dict(cls, d: dict) -> "Layer":
-        if d["kind"] == "stress":  # OpenStereo 3.0.0a1 projects: Michael inversion layer
+        if d["kind"] == "stress":  # projects from versions up to 3.0.0a12: Michael inversion layer
             old = d["style"]
             style = PaleostressStyle(method="michael", size=old.get("size", 14.0),
                                      color1=old.get("color1", "#d62728"), color2=old.get("color2", "#2ca02c"),

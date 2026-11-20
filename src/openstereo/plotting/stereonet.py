@@ -12,7 +12,7 @@ import numpy as np
 from matplotlib import patheffects
 from matplotlib.collections import LineCollection
 from matplotlib.lines import Line2D
-from matplotlib.patches import Circle
+from matplotlib.patches import Circle, Patch
 from matplotlib.ticker import MaxNLocator
 from matplotlib.tri import Triangulation
 
@@ -274,13 +274,28 @@ class StereonetRenderer:
         handles = []
         if st.method == "angelier_mechler" and st.show_max:
             self._mark_max(DensityResult(res.nodes, res.values, res.values, "%", "dihedra", ()), view, z, fs)
+        red, blue = "#d62728", "#1f77b4"
+        if st.method == "delvaux" and st.show_fields:
+            # regions whose mean orientations give sigma1 (100 % P) and sigma3 (0 % P)
+            for mask, col, lab in ((res.values >= 100.0 - 1e-9, red, "100 % P region → σ1"),
+                                   (res.values <= 1e-9, blue, "0 % P region → σ3")):
+                self._region(res.nodes, mask, view, z, col, fill_alpha=0.35)
+                handles.append(Patch(facecolor=col, alpha=0.35, edgecolor=col, label=lab))
+            if len(res.rejected):
+                X, Y = lower_great_circles(d.planes.vectors[res.rejected], view)
+                (h,) = ax.plot(X, Y, color="#ff7f0e", lw=1.8, ls="--", zorder=z + 0.4,
+                               label="rejected (CD), rows\n" + ", ".join(str(i + 1) for i in res.rejected))
+                handles.append(h)
         if st.method == "lisle" and st.show_fields and res.sigma1_field is not None:
-            for mask, col, lab in ((res.sigma1_field, "#d62728", "σ1 field"), (res.sigma3_field, "#1f77b4", "σ3 field")):
-                if mask.any():
-                    X, Y = view.project_axes(res.nodes[mask])
-                    (h,) = ax.plot(X, Y, ls="none", marker=".", ms=3, color=col, zorder=z + 0.3,
-                                   label=f"{item.name} {lab} (Lisle, {int(mask.sum())} nodes)")
-                    handles.append(h)
+            th = st.field_threshold
+            rd1, rd3 = res.values >= th - 1e-9, res.values <= 100.0 - th + 1e-9
+            for rd, tri_f, col, lab in ((rd1, res.sigma1_field, red, "σ1"), (rd3, res.sigma3_field, blue, "σ3")):
+                # right-dihedra field (dashed outline) and what survives the trihedra test (filled)
+                self._region(res.nodes, rd, view, z, col, fill_alpha=0.0, ls="--", lw=1.2)
+                self._region(res.nodes, tri_f, view, z, col, fill_alpha=0.55)
+                handles.append(Line2D([], [], color=col, ls="--", label=f"{lab} field, right dihedra ({int(rd.sum())})"))
+                handles.append(Patch(facecolor=col, alpha=0.55, edgecolor=col,
+                                     label=f"{lab} field, trihedra ({int(tri_f.sum())})"))
         if res.axes is not None and st.show_axes:
             for i, c in enumerate(("#d62728", "#2ca02c", "#1f77b4")):
                 X, Y = view.project_axes(res.axes[i])
@@ -379,6 +394,24 @@ class StereonetRenderer:
             if cs is None:
                 cs = cl
         return cs
+
+    def _region(self, nodes, mask, view: View, z, color, *, fill_alpha, ls="-", lw=1.4):
+        """Outline (and optionally fill) a set of grid nodes (axial: mask applies to +-nodes)."""
+        if not mask.any():
+            return
+        pts = np.vstack((nodes, -nodes))
+        vals = np.concatenate((mask, mask)).astype(float)
+        dsp = view.to_display(pts)
+        keep = dsp[:, 2] <= 0.08
+        X, Y = view.project_display_lower(dsp[keep])
+        tri = Triangulation(X, Y)
+        if fill_alpha > 0:
+            cf = self.ax.tricontourf(tri, vals[keep], levels=[0.5, 1.5], colors=[color], alpha=fill_alpha,
+                                     zorder=z + 0.2)
+            cf.set_clip_path(self.primitive)
+        cl = self.ax.tricontour(tri, vals[keep], levels=[0.5], colors=[color], linewidths=lw,
+                                linestyles=ls, zorder=z + 0.25)
+        cl.set_clip_path(self.primitive)
 
     def _mark_max(self, res, view, z, fs):
         v, n_top = res.max_direction
