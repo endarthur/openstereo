@@ -228,6 +228,29 @@ class Sphere3DRenderer:
                           label=label))
         return out
 
+    def _directions(self, v, st, label):
+        """Paleomagnetic directions are vectors: drawn at their true end in
+        the whole-sphere view; in a one-hemisphere view the others are
+        mirrored into it (same declination) and drawn open, as on the net."""
+        v = np.atleast_2d(v)
+        lower = v[:, 2] <= 0
+        if self.s.hemisphere == "both":
+            sel = lower if self.half == "lower" else ~lower
+            groups = [(v[sel], True)]
+        else:
+            m = v.copy()
+            m[:, 2] = -np.abs(m[:, 2]) if self.half == "lower" else np.abs(m[:, 2])
+            shown = lower if self.half == "lower" else ~lower
+            groups = [(m[shown], True), (m[~shown], False)]
+        mk = getattr(st, "marker", "o")
+        for p, filled in groups:
+            if len(p) == 0:
+                continue
+            self.ax.scatter(p[:, 0], p[:, 1], p[:, 2], s=st.size ** 2, marker=mk,
+                            c=st.color if filled else "white", edgecolors="black" if filled else st.color,
+                            linewidths=0.6 if filled else 1.0, depthshade=False, zorder=self.z("points"))
+        return [Line2D([], [], ls="none", marker=mk, ms=st.size, mfc=st.color, mec="black", label=label)]
+
     def _planes(self, poles, st, label):
         ax, s = self.ax, self.s
         out = []
@@ -367,11 +390,40 @@ class Sphere3DRenderer:
             return []
         if k == "set_window":
             return []  # set windows are stereonet tools (members keep their dataset colour in 3-D)
+        if k == "pm_directions":
+            return self._directions(d.vectors, st, f"{name} ({'VGPs' if d.coords == 'vgp' else 'directions'})")
+        if k == "pm_mean":
+            groups = d.fisher_groups(st.confidence, st.polarity)
+            out = []
+            for lab, _, f in groups:
+                out += self._directions(f.mean[None, :], _Tmp(st.color, 1.0, "-", 1.0, marker=st.marker,
+                                                              size=st.size), f"{name} mean ({lab})")
+            return out
+        if k == "ams_axes":
+            V = d.principal[1]
+            out = []
+            for i, (show, mk, col) in enumerate(((st.show_k1, st.k1_marker, st.k1_color),
+                                                 (st.show_k2, st.k2_marker, st.k2_color),
+                                                 (st.show_k3, st.k3_marker, st.k3_color))):
+                if not show:
+                    continue
+                p = self._ends(V[:, i, :])
+                self.ax.scatter(p[:, 0], p[:, 1], p[:, 2], s=st.size ** 2, c=col, edgecolors="black", marker=mk,
+                                depthshade=False, zorder=self.z("points"))
+                out.append(Line2D([], [], ls="none", marker=mk, ms=st.size, mfc=col, mec="black",
+                                  label=f"{name} k{i + 1}"))
+            return out
+        if k == "ams_mean":
+            V = d.hext.V if st.method == "hext" else np.array([e.mean for e in d.bootstrap(st.n_boot, st.seed,
+                                                                                          0.95).ellipses])
+            return self._arrows(V, [st.k1_color, st.k2_color, st.k3_color], ["k1", "k2", "k3"], lw=2.5,
+                                name=f"{name} mean")
         raise ValueError(f"layer kind {k!r} has no 3-D representation")
 
 
 class _Tmp:
     """Minimal line style for internal traces."""
 
-    def __init__(self, color, width, linestyle, alpha):
+    def __init__(self, color, width, linestyle, alpha, marker="o", size=6.0):
         self.color, self.width, self.linestyle, self.alpha = color, width, linestyle, alpha
+        self.marker, self.size = marker, size

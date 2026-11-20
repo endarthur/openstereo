@@ -103,6 +103,29 @@ def project_polylines(polylines: np.ndarray, view: View, axial: bool = True) -> 
     return np.concatenate(out_x), np.concatenate(out_y)
 
 
+def project_direction_polylines(polylines: np.ndarray, view: View):
+    """Project 3-D curves around *vectors* (e.g. alpha95 cones of
+    paleomagnetic means). Parts in the displayed hemisphere and parts in the
+    other one (mirrored through the horizontal, drawn dashed by convention)
+    are returned separately: ((X, Y) shown, (X, Y) mirrored)."""
+    polylines = np.asarray(polylines, float)
+    if polylines.ndim == 2:
+        polylines = polylines[None]
+    upper_view = view.hemisphere == "upper"
+    out = {True: ([], []), False: ([], [])}
+    for poly in polylines:
+        d = view.to_display(poly)
+        for seg, upper in _split_at_primitive(d):
+            shown = upper == upper_view
+            m = seg.copy()
+            m[:, 2] = -np.abs(m[:, 2])
+            X, Y = view.proj.forward(m)
+            out[shown][0].extend((X, [np.nan]))
+            out[shown][1].extend((Y, [np.nan]))
+    cat = lambda a: np.concatenate(a) if a else np.array([])  # noqa: E731
+    return (cat(out[True][0]), cat(out[True][1])), (cat(out[False][0]), cat(out[False][1]))
+
+
 def _split_at_primitive(d: np.ndarray) -> list[tuple[np.ndarray, bool]]:
     """Split a display-frame polyline where it crosses z = 0. Each segment is
     returned with a flag telling whether it lies in the upper hemisphere.

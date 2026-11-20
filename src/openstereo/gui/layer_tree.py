@@ -189,6 +189,26 @@ class LayerTree(QTreeWidget):
                                 lambda: self.request_action.emit("swap_plane"))
                     m.addAction("Datasets from Kagan clusters…", lambda: self.request_action.emit("kagan_clusters"))
                     m.addAction("Export for GMT (meca)…", lambda: self.request_action.emit("gmt_meca"))
+                if item.kind == "directions":
+                    d = item.data
+                    emit = self.request_action.emit
+                    if d.coords == "geographic":
+                        m.addAction("Set bedding for all directions…", lambda: emit("pm_bedding"))
+                        if d.has_bedding:
+                            m.addAction("Tilt correction (new dataset)", lambda: emit("pm_tilt"))
+                            m.addAction("Fold test", lambda: emit("pm_add_fold"))
+                    if d.coords != "vgp":
+                        m.addAction("Set site location for all directions…", lambda: emit("pm_site"))
+                        m.addAction("Virtual geomagnetic poles (new dataset)…", lambda: emit("pm_vgp"))
+                        m.addAction("Reversal test", lambda: emit("pm_add_reversal"))
+                        m.addAction("Split by polarity (two datasets)", lambda: emit("pm_split"))
+                    else:
+                        m.addAction("Vandamme (1994) cut-off (new dataset)", lambda: emit("pm_vandamme"))
+                if item.kind == "ams":
+                    if item.data.coords == "geographic" and item.data.has_bedding:
+                        m.addAction("Tilt correction (new dataset)", lambda: self.request_action.emit("ams_tilt"))
+                    if item.data.groups:
+                        m.addAction("Datasets by sample / site", lambda: self.request_action.emit("ams_groups"))
                 if item.kind == "faults":
                     m.addAction("Add paleostress inversion (another method)",
                                 lambda: self.request_action.emit("add_paleostress"))
@@ -196,7 +216,9 @@ class LayerTree(QTreeWidget):
                                 lambda: self.request_action.emit("split_cd"))
                 if item.kind in ("planes", "lines", "faults", "azimuths"):
                     m.addAction("Add rose diagram (half rose)", lambda: self.request_action.emit("add_rose"))
-                m.addAction("Correct magnetic declination…", lambda: self.request_action.emit("declination"))
+                if not (item.kind == "directions" and item.data.coords != "geographic") and not (
+                        item.kind == "ams" and item.data.coords != "geographic"):
+                    m.addAction("Correct magnetic declination…", lambda: self.request_action.emit("declination"))
                 m.addAction("Export data…", lambda: self.request_action.emit("export_data"))
                 m.addSeparator()
                 m.addAction("Remove dataset", lambda: self.request_action.emit("remove"))

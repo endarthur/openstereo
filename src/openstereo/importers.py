@@ -20,6 +20,16 @@ IMPORT_TYPES = {
     "small_circles": ("Small circles - trend / plunge / half-angle", ["Axis trend", "Axis plunge", "Half-angle"]),
     "focal_sdr": ("Focal mechanisms - strike / dip / rake (Aki & Richards)", ["Strike", "Dip", "Rake"]),
     "focal_sdr_mag": ("Focal mechanisms - strike / dip / rake / magnitude", ["Strike", "Dip", "Rake", "Magnitude"]),
+    "pmag_di": ("Paleomag directions - declination / inclination (geographic)", ["Declination", "Inclination"]),
+    "pmag_di_bed": ("Paleomag directions - dec / inc / bedding dip direction / bedding dip",
+                    ["Declination", "Inclination", "Bedding dip direction", "Bedding dip"]),
+    "pmag_di_site": ("Paleomag directions - dec / inc / site latitude / site longitude",
+                     ["Declination", "Inclination", "Site latitude", "Site longitude"]),
+    "pmag_di_tc": ("Paleomag directions - declination / inclination (tilt-corrected)", ["Declination", "Inclination"]),
+    "ams_s": ("Anisotropy tensors (.s) - x11 x22 x33 x12 x23 x13, x1 = N, x2 = E, x3 = down",
+              ["x11", "x22", "x33", "x12", "x23", "x13"]),
+    "ams_s_sigma": ("Anisotropy tensors (.s) with sigma - x11 x22 x33 x12 x23 x13 sigma",
+                    ["x11", "x22", "x33", "x12", "x23", "x13", "sigma"]),
 }
 
 
@@ -47,8 +57,23 @@ def fault_line_misfit(table: Table, spec: ImportSpec) -> tuple[float, float]:
     return float(m.mean()), float(m.max())
 
 
+def _looks_like_s(table: Table) -> bool:
+    """Six (or more) numeric columns whose first three add up to ~1 or to
+    ~3 times the mean (trace-normalised tensors, PmagPy .s files)."""
+    if table.n_columns < 6:
+        return False
+    try:
+        t = sum(np.asarray(table.float_column(i), float) for i in range(3))
+        off = [np.abs(np.asarray(table.float_column(i), float)) for i in range(3, 6)]
+    except ValueError:
+        return False
+    return bool(np.all(np.abs(t - 1.0) < 0.02) and max(o.max() for o in off) < 0.2)
+
+
 def guess_spec(table: Table) -> ImportSpec:
     n = table.n_columns
+    if _looks_like_s(table):
+        return ImportSpec("ams_s_sigma", list(range(7))) if n == 7 else ImportSpec("ams_s", list(range(6)))
     if n >= 5:
         dd = ImportSpec("faults", [0, 1, 2, 3, 4])
         rhr = ImportSpec("faults_rhr", [0, 1, 2, 3, 4])
@@ -101,4 +126,17 @@ def build_dataset(table: Table, spec: ImportSpec):
         rake = np.where(rake > 180, rake - 360, rake)
         meta = {"mw": [float(x) for x in f(c[3])]} if spec.kind == "focal_sdr_mag" else None
         return FocalMechanismSet.from_planes(np.column_stack((strike % 360.0, dip, rake)), meta=meta)
+    if spec.kind in ("pmag_di", "pmag_di_tc"):
+        from .core.datasets import DirectionSet
+        return DirectionSet(f(c[0]), f(c[1]), coords="geographic" if spec.kind == "pmag_di" else "tilt-corrected")
+    if spec.kind == "pmag_di_bed":
+        from .core.datasets import DirectionSet
+        return DirectionSet(f(c[0]), f(c[1]), bed_dipdir=f(c[2]), bed_dip=f(c[3]))
+    if spec.kind == "pmag_di_site":
+        from .core.datasets import DirectionSet
+        return DirectionSet(f(c[0]), f(c[1]), site_lat=f(c[2]), site_lon=f(c[3]))
+    if spec.kind in ("ams_s", "ams_s_sigma"):
+        from .core.datasets import AMSSet
+        S = np.column_stack([f(c[i]) for i in range(6)])
+        return AMSSet(S, sigma=f(c[6]) if spec.kind == "ams_s_sigma" else None)
     raise ValueError(f"unknown import type {spec.kind!r}")

@@ -223,7 +223,7 @@ class PropertyPanel(QScrollArea):
 
         cbtn.colorChanged.connect(set_all)
         form.addRow("Dataset colour", cbtn)
-        if item.selection_vectors() is not None:
+        if item.kind in ("planes", "lines", "faults", "small_circles"):  # kinds with set windows
             from ..core.sets import OVERLAP
             ov = QComboBox()
             ov.setObjectName("set_overlap")
@@ -266,7 +266,12 @@ class PropertyPanel(QScrollArea):
         elif layer is not None:
             target = next((sec for sec in self.sections if sec.layer is layer), None)
             if target is not None:
-                QTimer.singleShot(0, lambda: self.ensureWidgetVisible(target, 0, 0))
+                # the panel may be rebuilt again before the timer fires
+                def show_section():
+                    if isValid(target):
+                        self.ensureWidgetVisible(target, 0, 0)
+                        self.horizontalScrollBar().setValue(0)  # wide sections must not scroll sideways
+                QTimer.singleShot(0, show_section)
 
     def _changed(self, name: str, layer):
         if not layer.visible:

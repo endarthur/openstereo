@@ -144,6 +144,19 @@ class View:
             X, Y = -X, -Y
         return X, Y
 
+    def project_directions(self, v: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Project *vectors* (paleomagnetic directions) with the paleomagnetic
+        convention: a direction in the hidden hemisphere is mirrored through
+        the horizontal plane (same declination, |inclination|), not replaced
+        by its antipode. Returns X, Y and a mask of the directions in the
+        displayed hemisphere (filled symbols; the others are drawn open)."""
+        d = self.to_display(v)
+        shown = d[..., 2] <= 0.0 if self.hemisphere == "lower" else d[..., 2] >= 0.0
+        m = d.copy()
+        m[..., 2] = -np.abs(m[..., 2])
+        X, Y = self.proj.forward(m)
+        return X, Y, shown
+
     def project_display_lower(self, d: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Project display-frame vectors that are already in the lower hemisphere."""
         X, Y = self.proj.forward(d)

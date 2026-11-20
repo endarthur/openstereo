@@ -702,3 +702,90 @@ def test_typed_dataset_and_digitize(window, monkeypatch):
     Ev.button = 3
     w.stereo._on_press(Ev)
     assert len(d_item.data) == 1
+
+
+def test_paleomag_workflow(window, tmp_path, monkeypatch):
+    from openstereo.report import project_report
+    w, app = window
+    ctl = w.ctl
+    samples = Path(__file__).resolve().parents[1] / "sample_data"
+    # open_data recognises MagIC tables
+    called = []
+    monkeypatch.setattr(w, "import_magic", lambda path, settings=None: called.append(path))
+    w.open_data(samples / "pmag_osler_sites_magic.txt")
+    assert called and called[0].endswith("pmag_osler_sites_magic.txt")
+    monkeypatch.undo()
+    it = w.import_magic(str(samples / "pmag_osler_sites_magic.txt"),
+                        {"content": "directions", "tilt_correction": 0.0, "exclude_bad": True})
+    assert it.kind == "directions" and len(it.data) == 30 and it.data.has_bedding
+    assert [lyr.kind for lyr in it.layers] == ["pm_directions", "pm_mean", "pm_fold", "pm_reversal"]
+    w.tabs.setCurrentWidget(w.stereo)
+    _process(app)
+    assert w.stereo.renderer.errors == []
+    assert w.stereo._describe(it, 0).startswith("1: D/I")
+    # fold test in the Paleomagnetism tab
+    lyr = w.paleomag_action(it, "pm_add_fold")
+    assert lyr.kind == "pm_fold" and w.tabs.currentWidget() is w.pmag
+    lyr.style.n_boot = 200
+    ctl.notify()
+    _process(app)
+    target = w.pmag._current_target()
+    assert target is not None and target[1] is lyr
+    assert len(w.pmag.canvas.figure.axes) >= 4  # two nets, tau1 and CDF axes
+    w.paleomag_action(it, "pm_add_reversal")
+    _process(app)
+    assert w.pmag._current_target()[1].kind == "pm_reversal"
+    # new datasets: tilt correction, VGPs, Vandamme, polarity split
+    tc = w.paleomag_action(it, "pm_tilt")
+    assert tc.data.coords == "tilt-corrected" and tc.layer("pm_fold") is None
+    vg = w.paleomag_action(it, "pm_vgp")
+    assert vg.data.coords == "vgp" and vg.layer("pm_reversal") is None
+    vd = w.paleomag_action(vg, "pm_vandamme")
+    assert vd is not None and len(vd.data) <= len(vg.data)
+    modes = w.paleomag_action(it, "pm_split")
+    assert len(modes) == 2 and sum(len(m.data) for m in modes) == 30
+    # directions without bedding/site: set them for all rows
+    from openstereo.core.datasets import DirectionSet
+    plain = ctl.add_item("plain", DirectionSet([10, 20, 15, 190, 200], [40, 50, 45, -40, -45]))
+    assert plain.layer("pm_fold") is None
+    w.paleomag_action(plain, "pm_bedding", settings=[90.0, 20.0])
+    assert plain.data.has_bedding and plain.layer("pm_fold") is not None
+    vp = w.paleomag_action(plain, "pm_vgp", settings=[-23.5, -46.6])
+    assert vp.data.coords == "vgp"
+    # anisotropy
+    ams = w.import_magic(str(samples / "ams_dike_specimens_magic.txt"),
+                         {"content": "anisotropy", "tilt_correction": 0.0, "exclude_bad": True, "aniso_type": "AMS"})
+    assert ams.kind == "ams" and len(ams.data) == 6
+    ams.layer("ams_mean").style.method = "bootstrap"
+    ams.layer("ams_mean").style.n_boot = 200
+    ams.layer("ams_mean").style.cloud = True
+    ctl.set_current(ams, ams.layer("ams_shape"))
+    w.tabs.setCurrentWidget(w.pmag)
+    _process(app)
+    assert w.pmag._current_target()[1].kind == "ams_shape"
+    w.tabs.setCurrentWidget(w.stereo)
+    _process(app)
+    assert w.stereo.renderer.errors == []
+    w.tabs.setCurrentWidget(w.view3d)
+    _process(app)
+    # (other datasets of the shared window may report their own 3-D limits)
+    assert not [e for e in w.view3d.renderer.errors if e.startswith((ams.name, it.name))]
+    groups = w.paleomag_action(ams, "ams_groups")
+    assert len(groups) == 4
+    # report and CSV export
+    html = project_report(ctl.project, [it, vg, ams])
+    assert "Fold test (Tauxe &amp; Watson 1994)" in html and "Paleopole" in html and "Hext / Jelinek" in html
+    for item, name in ((it, "dirs.csv"), (ams, "ams.csv")):
+        out = tmp_path / name
+        monkeypatch.setattr("openstereo.gui.main_window.QFileDialog.getSaveFileName",
+                            staticmethod(lambda *a, **k: (str(out), "")))
+        w.export_data(item)
+        rows = out.read_text().splitlines()
+        assert len(rows) == len(item.data) + 1
+    assert "vgp_lat" in (tmp_path / "dirs.csv").read_text().splitlines()[0]
+    # projects keep everything
+    path = tmp_path / "pm.osproj"
+    ctl.save_project(path)
+    ctl.load_project(path)
+    kinds = [i.kind for i in ctl.project.items]
+    assert kinds.count("directions") >= 6 and kinds.count("ams") >= 5

@@ -375,6 +375,39 @@ diedro extensional, isto é, 100 − P %).
   de importação. Modo "Digitize" no estereograma: clique = polo (planos) ou
   linha; botão direito desfaz o último.
 
+### 7.10 Paleomagnetismo e ASM
+
+* `core/paleomag.py`: direções são **vetores** (D, I > 0 para baixo; x = E,
+  y = N, z = up). Fisher (1953), correção de acamamento (rotação em torno da
+  direção do acamamento; parcial = fração do mergulho), separação de polaridade
+  como o `flip` do PmagPy, VGP com dp/dm (Butler 1992, calculado por vetores,
+  sem o teste de ramo da longitude), polo médio com os VGPs reversos invertidos,
+  corte de Vandamme (1994, média recalculada a cada passo) e envelope de
+  Deenen et al. (2011).
+* Testes de campo: dobra por bootstrap (Tauxe & Watson 1994; τ1 calculado com
+  as somas dos produtos externos e contagens de reamostragem, vetorizado) e
+  McElhinny (1964, com polaridades reunidas); reversão por Watson V_w com a
+  classificação de McFadden & McElhinny (1990) e por bootstrap das componentes
+  cartesianas (Tauxe 2010). Todos com semente explícita.
+* `core/ams.py`: tensores no formato do PmagPy/MagIC (x11 x22 x33 x12 x23 x13
+  em N, E, baixo), convertidos para E, N, up. Pj e T (Jelinek 1981),
+  estatística de Hext/Jelinek (σ pela dispersão entre espécimes, nf = 6(N−1)),
+  bootstrap simples (Constable & Tauxe 1990) com elipses de Kent.
+* `core/distributions.py`: quantis da distribuição F sem SciPy (beta
+  incompleta por fração contínua + bissecção; fórmula fechada para d1 = 2).
+* `core/pmag_io.py`: tabelas MagIC 3.0 e 2.5 (sites/samples/specimens; a linha
+  de acamamento e a de direção do mesmo site são reunidas). Tensores em
+  coordenadas de espécime são recusados (precisam da orientação da amostra).
+* No estereograma, direções para cima ficam na mesma declinação com símbolo
+  vazado e o α95 tracejado (convenção paleomagnética: espelho no plano
+  horizontal, não antípoda). Aba "Paleomagnetism": teste da dobra, teste de
+  reversão e diagramas Pj-T/Flinn.
+* Conferido contra PmagPy 4.x nos arquivos de exemplo dele: Fisher, dotilt,
+  dia_vgp e eixos/elipses de Hext coincidem até o arredondamento (o PmagPy
+  calcula autovalores em float32); limites do teste da dobra iguais (83–119 %);
+  ângulo crítico de Watson dentro da variação de Monte Carlo. A correção de
+  acamamento reproduz as direções corrigidas gravadas no arquivo MagIC do Osler.
+
 ## 8. Próximos passos sugeridos
 
 1. Instaladores Windows (`.exe`/MSIX) e macOS (`.app` assinado) no CI.

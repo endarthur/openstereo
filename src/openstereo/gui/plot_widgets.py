@@ -217,7 +217,7 @@ class StereonetPanel(_PlotPanel):
         item = self._target()
         if item is None or len(verts) < 3:
             return
-        X, Y = self.view.project_axes(item.selection_vectors())
+        X, Y = item.plot_xy(self.view)
         mask = MplPath(verts).contains_points(np.column_stack((X, Y)))
         self._apply_mask(item, mask)
 
@@ -265,13 +265,22 @@ class StereonetPanel(_PlotPanel):
             return f"{d.dipdir[i]:05.1f}/{d.dip[i]:04.1f}  {d.trend[i]:05.1f}/{d.plunge[i]:04.1f}  {d.sense[i]}"
         if d.kind == "small_circles":
             return f"{d.trend[i]:05.1f}/{d.plunge[i]:04.1f} α={d.alpha[i]:g}"
+        if d.kind == "directions":
+            if d.coords == "vgp":
+                return f"{d.names[i]}: pole {d.inc[i]:+.1f}°N {d.dec[i]:.1f}°E"
+            return f"{d.names[i]}: D/I {d.dec[i]:05.1f}/{d.inc[i]:+05.1f}"
+        if d.kind == "ams":
+            from ..core.orientation import vector_to_line
+            t, p = vector_to_line(d.principal[1][i])
+            k1, k2, k3 = (f"{float(a):05.1f}/{float(b):04.1f}" for a, b in zip(t, p))
+            return f"{d.names[i]}: k1 {k1}, k2 {k2}, k3 {k3}, Pj {d.shape.Pj[i]:.3f}, T {d.shape.T[i]:+.2f}"
         return ""
 
     def _nearest(self, x, y, tol=0.03):
         item = self.ctl.current_item
         if item is None or not item.visible or item.selection_vectors() is None:
             return None
-        X, Y = self.view.project_axes(item.selection_vectors())
+        X, Y = item.plot_xy(self.view)
         d2 = (X - x) ** 2 + (Y - y) ** 2
         i = int(np.argmin(d2))
         return (item, i) if d2[i] <= tol * tol else None
@@ -864,4 +873,64 @@ class FocalPanel(_PlotPanel):
         self.page.blockSignals(True)
         self.page.setRange(1, max(1, pages))
         self.page.blockSignals(False)
+        self.canvas.draw_idle()
+
+
+# ====================================================================== paleomagnetism
+class PaleomagPanel(_PlotPanel):
+    """Fold test, reversal test and AMS shape diagrams of one dataset."""
+
+    def __init__(self, controller, parent=None):
+        super().__init__(controller, parent)
+        from ..plotting.paleomag_plot import PaleomagRenderer
+        self.renderer = PaleomagRenderer(self.canvas.figure)
+        self.combo = QComboBox()
+        self.combo.setMinimumWidth(320)
+        self.combo.currentIndexChanged.connect(lambda _i: self._draw())
+        self.toolbar.addWidget(QLabel(" Dataset / analysis: "))
+        self.toolbar.addWidget(self.combo)
+        self.toolbar.addSeparator()
+        self.toolbar.addAction("Export…", lambda: export_figure(self, self.canvas.figure))
+        self.ctl.current_changed.connect(self._on_changed)
+        self._targets: list = []
+
+    def _current_target(self):
+        i = self.combo.currentIndex()
+        return self._targets[i] if 0 <= i < len(self._targets) else None
+
+    def _refresh_combo(self):
+        from ..plotting.paleomag_plot import paleomag_targets
+        targets = paleomag_targets(self.ctl.project)
+        prev = self._current_target()
+        self.combo.blockSignals(True)
+        self.combo.clear()
+        for item, lyr in targets:
+            self.combo.addItem(f"{item.name} — {lyr.label}")
+        self._targets = targets
+        # selected layer > previous choice > first analysis of the selected dataset
+        idx = next((i for i, (_, lyr) in enumerate(targets) if lyr is self.ctl.current_layer), None)
+        if idx is None and prev is not None:
+            idx = next((i for i, (it, lyr) in enumerate(targets) if lyr is prev[1]
+                        and it is self.ctl.current_item), None)
+        if idx is None:
+            idx = next((i for i, (it, _) in enumerate(targets) if it is self.ctl.current_item), None)
+        if idx is None and prev is not None:
+            idx = next((i for i, (_, lyr) in enumerate(targets) if lyr is prev[1]), 0)
+        if targets:
+            self.combo.setCurrentIndex(idx or 0)
+        self.combo.blockSignals(False)
+
+    def redraw(self):
+        self._dirty = False
+        self._refresh_combo()
+        self._draw()
+
+    def _draw(self):
+        from PySide6.QtCore import Qt as _Qt
+        from PySide6.QtGui import QGuiApplication as _G
+        _G.setOverrideCursor(_Qt.CursorShape.WaitCursor)
+        try:
+            self.renderer.draw(self.ctl.project, self._current_target())
+        finally:
+            _G.restoreOverrideCursor()
         self.canvas.draw_idle()

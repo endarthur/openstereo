@@ -109,4 +109,24 @@ def correct_declination(data, declination_east_deg: float):
     if data.kind == "faults":
         return FaultSet((data.dipdir + dlt) % 360.0, data.dip, (data.trend + dlt) % 360.0, data.plunge,
                         tuple(data.sense))
+    if data.kind == "directions":
+        # compass-oriented samples: the declination and the bedding dip
+        # direction rotate together about the vertical
+        from .datasets import replace_data
+        if data.coords != "geographic":
+            raise ValueError("the declination correction applies to geographic (in situ) directions; "
+                             f"these are {data.coords}")
+        return replace_data(data, dec=(data.dec + dlt) % 360.0, parent_index=None,
+                            bed_dipdir=None if data.bed_dipdir is None else (data.bed_dipdir + dlt) % 360.0)
+    if data.kind == "ams":
+        from .ams import tensor_to_s6
+        from .datasets import replace_data
+        if data.coords != "geographic":
+            raise ValueError("the declination correction applies to tensors in geographic coordinates")
+        a = np.radians(dlt)
+        # clockwise (seen from above) rotation by dlt about the vertical, x = E, y = N, z = up
+        R = np.array([[np.cos(a), np.sin(a), 0.0], [-np.sin(a), np.cos(a), 0.0], [0.0, 0.0, 1.0]])
+        T = R @ data.tensors @ R.T
+        return replace_data(data, s=tensor_to_s6(T), parent_index=None,
+                            bed_dipdir=None if data.bed_dipdir is None else (data.bed_dipdir + dlt) % 360.0)
     raise ValueError(f"cannot correct {data.kind} data")
