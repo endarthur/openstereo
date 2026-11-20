@@ -101,6 +101,8 @@ class StereonetPanel(_PlotPanel):
         ("polygon", "Polygon", "Polygon selection: click vertices, close on the first one"),
         ("cone", "Cone", "Drag from a centre to select measurements inside a cone (small circle)"),
         ("measure", "Measure", "Drag between two points: angle and the plane containing both"),
+        ("set", "Set window", "Drag between opposite corners to add a set window to the current dataset "
+                              "(drag outside the circle to wrap it; Shift: add the window to the selected set)"),
     )
 
     def __init__(self, controller, parent=None):
@@ -235,6 +237,9 @@ class StereonetPanel(_PlotPanel):
         if self.mode in ("cone", "measure") and self._press is not None:
             self._preview(event)
             return
+        if self.mode == "set" and self._press is not None:
+            self._preview_set(event)
+            return
         if x * x + y * y > 1.0:
             return
         v = self.view.unproject(x, y)
@@ -283,6 +288,8 @@ class StereonetPanel(_PlotPanel):
                            spin, np.arctan2(event.ydata, event.xdata))
         elif self.mode in ("cone", "measure") and self._inside(event):
             self._press = self._display_vec(event.xdata, event.ydata)
+        elif self.mode == "set":
+            self._press = self._corner(event.xdata, event.ydata)
 
     def _on_release(self, event):
         if self._press is None:
@@ -293,6 +300,10 @@ class StereonetPanel(_PlotPanel):
             return
         if event.xdata is None:
             self._clear_overlay()
+            return
+        if self.mode == "set":
+            self._clear_overlay()
+            self._finish_set(press, self._corner(event.xdata, event.ydata))
             return
         p1 = self._display_vec(event.xdata, event.ydata)
         a = self.view.from_display(press)
@@ -325,6 +336,48 @@ class StereonetPanel(_PlotPanel):
     def _drag_redraw(self):
         self._drag_pending = False
         self.redraw()
+
+    def _corner(self, x, y):
+        """Plot coordinates -> (trend, plunge) without folding to the lower
+        hemisphere: outside the primitive the plunge is negative (wrapped window)."""
+        from ..core.sets import vector_to_trend_plunge
+        X, Y = (-x, -y) if self.view.hemisphere == "upper" else (x, y)
+        d = self.view.proj.inverse(X, Y)
+        t, p = vector_to_trend_plunge(self.view.from_display(d))
+        return float(t), float(max(-89.0, p))
+
+    def _set_target(self):
+        item = self.ctl.current_item
+        if item is None or item.selection_vectors() is None:
+            QMessageBox.information(self, "Set window",
+                                    "Choose a dataset of planes, lines, faults or small circles in Layers first.")
+            return None
+        return item
+
+    def _preview_set(self, event):
+        from ..core.sets import SetWindow, window_outline
+        if event.xdata is None:
+            return
+        self._clear_overlay()
+        t1, p1 = self._press
+        t2, p2 = self._corner(event.xdata, event.ydata)
+        w = SetWindow("preview", t1, p1, t2, p2)
+        X, Y = project_polylines(window_outline(w)[None], self.view, axial=True)
+        self._overlay += self.renderer.ax.plot(X, Y, color="#e6550d", lw=1.5, zorder=900)
+        self.ctl.status.emit(f"Set window {t1:05.1f}/{p1:04.1f} to {t2:05.1f}/{p2:04.1f}"
+                             + ("  (wrapped)" if min(p1, p2) < 0 else ""))
+        self.canvas.draw_idle()
+
+    def _finish_set(self, c1, c2):
+        item = self._set_target()
+        if item is None:
+            return
+        if abs(c1[0] - c2[0]) < 0.5 and abs(c1[1] - c2[1]) < 0.5:
+            return  # a click, not a drag
+        cur = self.ctl.current_layer
+        join = cur if (cur is not None and cur.kind == "set_window" and cur in item.layers and
+                       QGuiApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier) else None
+        self.ctl.add_set_window(item, (*c1, *c2), same_set_as=join)
 
     def _clear_overlay(self):
         for a in self._overlay:

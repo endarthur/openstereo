@@ -263,6 +263,21 @@ diedro extensional, isto é, 100 − P %).
 * Não incluídos: pesos 1–9 por falha, fraturas de tração/compressão (cone de
   16,7°) e a coluna "C.A." do Win-Tensor (definição não verificada).
 
+### 7.4 Janelas de conjunto (como as "curved set windows" do Dips)
+
+* Camada `set_window` por janela (modo "Set window" no estereograma: arrastar
+  entre cantos opostos; fora do círculo = janela que atravessa a primitiva, com
+  plunge negativo; Shift junta a janela ao conjunto selecionado). Cantos, nome e
+  cor editáveis nas propriedades. Faixa de trend = arco menor entre os cantos.
+* Janelas com o mesmo nome formam um conjunto (união, cada ponto conta uma vez).
+  Sobreposição entre conjuntos diferentes, opção do dataset: a mais recente
+  leva (regra do Dips), a primeira mantém, ou o ponto fica em todos.
+  A pertença é recalculada da lista ordenada de janelas — apagar uma janela
+  nunca deixa pontos "órfãos" (problema descrito na documentação do Dips).
+* Estatísticas por conjunto (Fisher 1953): n, polo/plano médio, K, cone α,
+  θ63 = 81°/√K; no estereograma, relatório, exportação (coluna `set`) e
+  "Datasets from sets".
+
 ## 8. Próximos passos sugeridos
 
 1. Instaladores Windows (`.exe`/MSIX) e macOS (`.app` assinado) no CI.

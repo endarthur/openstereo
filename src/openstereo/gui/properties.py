@@ -221,6 +221,21 @@ class PropertyPanel(QScrollArea):
 
         cbtn.colorChanged.connect(set_all)
         form.addRow("Dataset colour", cbtn)
+        if item.selection_vectors() is not None:
+            from ..core.sets import OVERLAP
+            ov = QComboBox()
+            ov.setObjectName("set_overlap")
+            for k, lab in OVERLAP.items():
+                ov.addItem(lab, k)
+            ov.setCurrentIndex(ov.findData(item.set_overlap))
+            ov.setToolTip("How measurements inside overlapping set windows of different sets are assigned")
+
+            def set_overlap(_i, ov=ov):
+                item.set_overlap = ov.currentData()
+                ctl.notify()
+
+            ov.currentIndexChanged.connect(set_overlap)
+            form.addRow("Overlapping sets", ov)
         lay.addLayout(form)
 
         for lyr in item.layers:
@@ -251,7 +266,7 @@ class PropertyPanel(QScrollArea):
             layer.visible = True
             self.ctl.status.emit(f"Layer '{layer.display_label}' switched on")
             QTimer.singleShot(0, self._relabel)
-        elif name == "method":
+        elif name in ("method", "set_name", "trend1", "plunge1", "trend2", "plunge2"):
             # the method is part of the layer's name: update the tree and the
             # section titles after the combo box has finished emitting its signal,
             # without rebuilding this panel (no flicker, scroll position kept)

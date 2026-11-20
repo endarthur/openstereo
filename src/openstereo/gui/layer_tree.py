@@ -181,6 +181,9 @@ class LayerTree(QTreeWidget):
                     m.addAction("Add kinematic analysis (slope)…", lambda: self.request_action.emit("slope"))
                 if item.kind in ("planes", "lines", "faults", "small_circles"):
                     m.addAction("Rotate dataset…", lambda: self.request_action.emit("rotate"))
+                    m.addAction("Add set window", lambda: self.request_action.emit("add_set"))
+                    if any(lyr.kind == "set_window" for lyr in item.layers):
+                        m.addAction("Datasets from sets", lambda: self.request_action.emit("sets_to_datasets"))
                 if item.kind == "faults":
                     m.addAction("Add paleostress inversion (another method)",
                                 lambda: self.request_action.emit("add_paleostress"))
@@ -193,6 +196,9 @@ class LayerTree(QTreeWidget):
                 m.addAction("Remove dataset", lambda: self.request_action.emit("remove"))
             elif layer.kind == "slope":
                 m.addAction("Remove this analysis", lambda: self.ctl.remove_layer(item, layer))
+            elif layer.kind == "set_window":
+                m.addAction("Remove this set window", lambda: self.ctl.remove_layer(item, layer))
+                m.addAction("Datasets from sets", lambda: self.request_action.emit("sets_to_datasets"))
             elif layer.kind == "paleostress" and sum(lyr.kind == "paleostress" for lyr in item.layers) > 1:
                 m.addAction("Remove this inversion", lambda: self.ctl.remove_layer(item, layer))
             elif layer.kind == "rose" and sum(lyr.kind == "rose" for lyr in item.layers) > 1:

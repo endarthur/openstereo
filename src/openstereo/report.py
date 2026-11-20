@@ -197,6 +197,23 @@ def item_report(item) -> str:
             for k, (c, tot, pct) in res.summary().items():
                 note = " (random sample of pairs)" if k.startswith("Wedge") and res.pairs_sampled else ""
                 rows.append(_row(f"  · {k}", f"{c} / {tot} ({pct:.1f} %){note}"))
+    set_layers = [lyr for lyr in item.layers if lyr.kind == "set_window"]
+    if set_layers:
+        from .core.sets import OVERLAP
+        conf = set_layers[0].style.confidence
+        rows.append(_row("Sets (set windows)", f"overlap: {OVERLAP[item.set_overlap]}"))
+        planes = d.kind in ("planes", "faults")
+        assigned = np.zeros(len(d), bool)
+        for name, idx, f in item.set_statistics(conf):
+            assigned[idx] = True
+            if f is None:
+                rows.append(_row(f"  {html.escape(name)}", f"n = {len(idx)} (need 2 for statistics)"))
+                continue
+            mean = _att(f.mean) + (f" (plane {_att_plane(f.mean)})" if planes else "")
+            th = 81.0 / np.sqrt(f.kappa) if np.isfinite(f.kappa) and f.kappa > 0 else 0.0
+            rows.append(_row(f"  {html.escape(name)}", f"n = {len(idx)}, mean {'pole ' if planes else ''}{mean}, "
+                             f"K = {f.kappa:.1f}, α{100 * conf:g} = {f.alpha:.1f}°, θ63 = {th:.1f}°"))
+        rows.append(_row("  Not in any set", f"{int((~assigned).sum())} of {len(d)}"))
     if d.kind == "small_circles":
         for i in range(len(d)):
             rows.append(_row(f"Circle {i + 1}", f"axis {d.trend[i]:05.1f}/{d.plunge[i]:04.1f}, half-angle {d.alpha[i]:g}°"))

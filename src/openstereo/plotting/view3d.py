@@ -365,6 +365,8 @@ class Sphere3DRenderer:
         if k == "slope":
             self.errors.append(f"{name}: the kinematic analysis is shown on the stereonet only")
             return []
+        if k == "set_window":
+            return []  # set windows are stereonet tools (members keep their dataset colour in 3-D)
         raise ValueError(f"layer kind {k!r} has no 3-D representation")
 
 

@@ -24,6 +24,7 @@ src/openstereo/core/io.py
 src/openstereo/core/orientation.py
 src/openstereo/core/paleostress.py
 src/openstereo/core/projection.py
+src/openstereo/core/sets.py
 src/openstereo/core/slope.py
 src/openstereo/core/stats.py
 src/openstereo/core/transforms.py
@@ -61,3 +62,4 @@ tests/test_desktop.py
 tests/test_dihedra.py
 tests/test_gui.py
 tests/test_paleostress.py
+tests/test_sets.py

@@ -248,6 +248,36 @@ class ProjectController(QObject):
             self.current_changed.emit()
         return made
 
+    def add_set_window(self, item: DatasetItem, corners=None, same_set_as: Layer | None = None) -> Layer:
+        """New set-window layer. ``corners`` = (t1, p1, t2, p2); ``same_set_as``:
+        a set-window layer whose set the new window joins (union)."""
+        from ..project import PALETTE, SetWindowStyle
+        if same_set_as is not None:
+            name, color = same_set_as.style.set_name, same_set_as.style.color
+        else:
+            used = {lyr.style.set_name for lyr in item.layers if lyr.kind == "set_window"}
+            k = 1
+            while f"Set {k}" in used:
+                k += 1
+            name = f"Set {k}"
+            color = PALETTE[(k - 1) % len(PALETTE)]
+        st = SetWindowStyle(set_name=name, color=color)
+        if corners is not None:
+            st.trend1, st.plunge1, st.trend2, st.plunge2 = (float(x) for x in corners)
+        layer = Layer("set_window", st, True)
+        self.add_layer(item, layer)
+        return layer
+
+    def sets_to_datasets(self, item: DatasetItem) -> list:
+        groups = [(name, np.flatnonzero(mask)) for name, mask in item.set_membership().items()]
+        if not groups:
+            raise ValueError("this dataset has no set windows")
+        made = self.split_item(item, groups, f"set windows (overlap: {item.set_overlap})")
+        for new in made:  # the new datasets are the sets themselves: drop the windows
+            new.layers = [lyr for lyr in new.layers if lyr.kind != "set_window"]
+        self.notify_structure()
+        return made
+
     def split_by_cd(self, item: DatasetItem, k: float, n_nodes: int) -> list:
         res = item.data.dihedra("delvaux", n_nodes, reject_k=k)
         n, s, known, _ = item.data.kinematics

@@ -39,7 +39,7 @@ LAYER_ZBASE = {
     "great_circles": 200, "fault_planes": 200, "small_circles": 200, "slope": 250,
     "poles": 300, "points": 300, "slickenlines": 300, "angelier": 300, "slip_linear": 300,
     "pt_axes": 350,
-    "eigen": 400, "fisher": 400, "paleostress": 400,
+    "eigen": 400, "fisher": 400, "paleostress": 400, "set_window": 450,
 }
 GRID_Z = 180
 
@@ -265,6 +265,8 @@ class StereonetRenderer:
             handles += h_p
         elif k == "slope":
             handles += self._slope(item, layer, view, z, fs)
+        elif k == "set_window":
+            handles += self._set_window(item, layer, view, z)
         else:
             raise ValueError(f"layer kind {k!r} cannot be drawn on a stereonet")
         return handles, cs
@@ -433,6 +435,57 @@ class StereonetRenderer:
         if st.stress_symbol and res.tensor is not None:
             self._stress_symbol(res.tensor, res.values, res.axes)
         return handles, cs
+
+    def _set_window(self, item, layer, view: View, z):
+        from ..core.sets import window_outline
+        from ..core.stats import fisher_stats
+        ax, st = self.ax, layer.style
+        w = st.window_def()
+        handles = []
+        if item.selection_vectors() is None:
+            raise ValueError("set windows need planes, lines, faults or small circles")
+        if st.window:
+            X, Y = project_polylines(window_outline(w)[None], view, axial=True)
+            (h,) = ax.plot(X, Y, color=st.color, lw=st.window_width, zorder=z + 0.2,
+                           label=f"{w.name} window" + (" (wrapped)" if w.wrapped else ""))
+            handles.append(h)
+        # members, mean and cones once per set: by its first window layer
+        first = next(lyr for lyr in item.layers if lyr.kind == "set_window" and lyr.style.window_def().name == w.name)
+        if first is not layer:
+            return handles
+        v = item.selection_vectors()
+        idx = np.flatnonzero(item.set_membership()[w.name])
+        if st.members and len(idx):
+            X, Y = view.project_axes(v[idx])
+            (h,) = ax.plot(X, Y, ls="none", marker="o", ms=st.member_size, mfc=st.color, mec="black", mew=0.4,
+                           zorder=z + 0.3, clip_on=False, label=f"{item.name} {w.name}: n = {len(idx)}")
+            handles.append(h)
+        if len(idx) >= 2 and (st.mean or st.mean_plane or st.cone or st.variability):
+            f = fisher_stats(v[idx], st.confidence)
+            t, p = f.mean_attitude
+            planes = item.kind in ("planes", "faults")
+            if st.mean:
+                X, Y = view.project_axes(f.mean)
+                what = f"mean pole {t:05.1f}/{p:04.1f} = plane {(t + 180) % 360:05.1f}/{90 - p:04.1f}" if planes \
+                    else f"mean {t:05.1f}/{p:04.1f}"
+                (h,) = ax.plot([X], [Y], ls="none", marker="s", ms=8, mfc=st.color, mec="black", mew=1.0,
+                               zorder=z + 0.6, clip_on=False, label=f"{w.name} {what}, K = {f.kappa:.1f}")
+                handles.append(h)
+            if st.mean_plane and planes:
+                X, Y = project_polylines(great_circle_points(f.mean[None]), view, axial=False)
+                ax.plot(X, Y, color=st.color, lw=2.0, ls="-", zorder=z + 0.5)
+            if st.cone and 0 < f.alpha < 90:
+                X, Y = project_polylines(small_circle_points(f.mean, f.alpha), view, axial=True)
+                (h,) = ax.plot(X, Y, color=st.color, lw=1.2, ls="--", zorder=z + 0.4,
+                               label=f"{w.name} α{100 * st.confidence:g} = {f.alpha:.1f}°")
+                handles.append(h)
+            if st.variability and np.isfinite(f.kappa) and f.kappa > 0:
+                th = min(89.0, 81.0 / np.sqrt(f.kappa))
+                X, Y = project_polylines(small_circle_points(f.mean, th), view, axial=True)
+                (h,) = ax.plot(X, Y, color=st.color, lw=1.0, ls=":", zorder=z + 0.4,
+                               label=f"{w.name} θ63 = {th:.1f}°")
+                handles.append(h)
+        return handles
 
     # ------------------------------------------------------------------ helpers
     def _shmax_arrows(self, shmax, view: View, z):

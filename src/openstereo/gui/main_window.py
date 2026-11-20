@@ -267,6 +267,16 @@ class MainWindow(QMainWindow):
             self.tabs.setCurrentWidget(self.stereo)
         elif action == "split_cd":
             self.split_by_cd(item)
+        elif action == "add_set":
+            self.ctl.add_set_window(item)
+            self.tabs.setCurrentWidget(self.stereo)
+        elif action == "sets_to_datasets":
+            try:
+                made = self.ctl.sets_to_datasets(item)
+            except ValueError as exc:
+                QMessageBox.information(self, "Sets", str(exc))
+            else:
+                self.statusBar().showMessage(f"{len(made)} datasets created from the sets of {item.name}", 8000)
         elif action == "add_rose":
             self.add_half_rose(item)
         elif action == "export_data":
@@ -306,6 +316,17 @@ class MainWindow(QMainWindow):
         else:
             header, data = ["dipdir", "dip", "trend", "plunge", "sense"], [d.dipdir, d.dip, d.trend, d.plunge,
                                                                           np.array(d.sense)]
+        sets = item.set_membership()
+        if sets:  # set column(s), as the Set column of Dips
+            if item.set_overlap == "all":
+                for name, mask in sets.items():
+                    header = header + [f"set:{name}"]
+                    data = data + [np.where(mask, 1, 0)]
+            else:
+                col = np.full(len(d), "", dtype=object)
+                for name, mask in sets.items():
+                    col[mask] = name
+                header, data = header + ["set"], data + [col]
         with open(path, "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
             w.writerow(header)

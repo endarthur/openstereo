@@ -276,7 +276,31 @@ class SlopeStyle:
     size: float = opt(5.0, "Critical marker size", "float", min=1.0, max=20.0, step=0.5)
 
 
-STYLE_TYPES = {cls.__name__: cls for cls in (
+@dataclass
+class SetWindowStyle:
+    """One set window (Dips-like 'curved set window'); several windows may share a set name."""
+    set_name: str = opt("Set 1", "Set name (windows with the same name form one set)", "text")
+    trend1: float = opt(60.0, "Corner 1 trend", "float", min=0.0, max=360.0, step=1.0)
+    plunge1: float = opt(50.0, "Corner 1 plunge (< 0: past the primitive)", "float", min=-89.0, max=90.0, step=1.0)
+    trend2: float = opt(100.0, "Corner 2 trend", "float", min=0.0, max=360.0, step=1.0)
+    plunge2: float = opt(30.0, "Corner 2 plunge (< 0: past the primitive)", "float", min=-89.0, max=90.0, step=1.0)
+    color: str = opt("#1f77b4", "Set colour", "color")
+    window: bool = opt(True, "Window outline", "bool")
+    window_width: float = opt(1.5, "Outline width", "float", min=0.1, max=6.0, step=0.1)
+    members: bool = opt(True, "Colour the set members", "bool")
+    member_size: float = opt(6.0, "Member marker size", "float", min=1.0, max=30.0, step=0.5)
+    mean: bool = opt(True, "Mean pole / line", "bool")
+    mean_plane: bool = opt(True, "Mean plane (planes)", "bool")
+    confidence: float = opt(0.95, "Confidence level (Fisher cone)", "float", min=0.5, max=0.999, step=0.01)
+    cone: bool = opt(True, "Fisher confidence cone", "bool")
+    variability: bool = opt(False, "Variability cone (θ63 = 81°/√K)", "bool")
+
+    def window_def(self):
+        from .core.sets import SetWindow
+        return SetWindow(self.set_name.strip() or "Set", self.trend1, self.plunge1, self.trend2, self.plunge2)
+
+
+STYLE_TYPES = {cls.__name__: cls for cls in (SetWindowStyle, 
     PointStyle, LineStyle, ContourStyle, DihedraStyle, EigenStyle, FisherStyle, RoseStyle,
     FabricStyle, SmallCircleStyle, ArrowStyle, PTStyle, PaleostressStyle, SlopeStyle)}
 
@@ -297,6 +321,7 @@ LAYER_KINDS = {
     "dihedra": ("Right dihedra", DihedraStyle, "stereonet"),
     "paleostress": ("Paleostress inversion", PaleostressStyle, "stereonet"),
     "slope": ("Kinematic analysis (slope)", SlopeStyle, "stereonet"),
+    "set_window": ("Set window", SetWindowStyle, "stereonet"),
     "rose": ("Rose diagram", RoseStyle, "rose"),
     "fabric": ("Fabric diagrams", FabricStyle, "fabric"),
 }
@@ -332,6 +357,9 @@ class Layer:
         if self.kind == "paleostress":
             from .core.paleostress import METHODS
             return f"Paleostress — {METHODS[self.style.method]}"
+        if self.kind == "set_window":
+            st = self.style
+            return f"Set window — {st.set_name} ({st.trend1:.0f}/{st.plunge1:.0f} to {st.trend2:.0f}/{st.plunge2:.0f})"
         if self.kind == "dihedra" and self.style.method != "angelier_mechler":
             from .core.dihedra import METHODS as DM
             return f"{self.label} — {DM[self.style.method]}"
@@ -370,10 +398,42 @@ class DatasetItem:
     visible: bool = True
     source: dict = field(default_factory=dict)
     uid: int = field(default_factory=lambda: next(_ids))
+    set_overlap: str = "last"  # policy for overlapping set windows (core.sets.OVERLAP)
 
     @property
     def kind(self) -> str:
         return self.data.kind
+
+    def set_windows(self) -> list:
+        return [lyr.style.window_def() for lyr in self.layers if lyr.kind == "set_window"]
+
+    def set_membership(self) -> dict:
+        """{set name: boolean mask over the measurements} from the set-window layers
+        (in layer order; hidden windows count too: visibility is only display)."""
+        from .core.sets import membership
+        v = self.selection_vectors()
+        windows = self.set_windows()
+        if v is None or not windows:
+            return {}
+        return membership(v, windows, self.set_overlap)
+
+    def set_statistics(self, confidence: float) -> list:
+        """[(set name, row indices, FisherStats or None)] - Fisher (1953) statistics of each set."""
+        from .core.stats import fisher_stats
+        v = self.selection_vectors()
+        out = []
+        for name, mask in self.set_membership().items():
+            idx = np.flatnonzero(mask)
+            f = fisher_stats(v[idx], confidence) if len(idx) >= 2 else None
+            out.append((name, idx, f))
+        return out
+
+    def set_colors(self) -> dict:
+        out = {}
+        for lyr in self.layers:
+            if lyr.kind == "set_window":
+                out.setdefault(lyr.style.window_def().name, lyr.style.color)
+        return out
 
     def layer(self, kind: str) -> Layer | None:
         for lyr in self.layers:
@@ -510,6 +570,7 @@ class Project:
                     "name": it.name,
                     "visible": it.visible,
                     "source": it.source,
+                    "set_overlap": it.set_overlap,
                     "data": _data_to_dict(it.data),
                     "layers": [lyr.to_dict() for lyr in it.layers],
                 }
@@ -538,7 +599,7 @@ class Project:
         for it in d["items"]:
             data = _data_from_dict(it["data"])
             item = DatasetItem(it["name"], data, [Layer.from_dict(x) for x in it["layers"]],
-                               it["visible"], it.get("source", {}))
+                               it["visible"], it.get("source", {}), set_overlap=it.get("set_overlap", "last"))
             p.items.append(item)
         p.path = path
         return p

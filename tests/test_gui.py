@@ -454,3 +454,41 @@ def test_method_change_relabels_without_rebuilding_properties(window):
     assert pp.widget() is box  # not rebuilt -> no jump to the top
     sec = [s for s in pp.sections if s.layer is lyr][0]
     assert "Michael" in sec.header.text()
+
+
+def test_set_windows_workflow(window, tmp_path):
+    w, app = window
+    ctl = w.ctl
+    t = read_table(DATA / "tocher.txt")
+    from openstereo.importers import guess_spec
+    item = ctl.add_item("sets", build_dataset(t, guess_spec(t)))
+    w.tabs.setCurrentWidget(w.stereo)
+    _process(app)
+    w.stereo.set_mode("set")
+    w.stereo._finish_set((300.0, 50.0), (20.0, 85.0))
+    l1 = ctl.current_layer
+    w.stereo._finish_set((150.0, -20.0), (200.0, 30.0))  # wrapped
+    _process(app)
+    assert [lyr.style.set_name for lyr in item.layers if lyr.kind == "set_window"] == ["Set 1", "Set 2"]
+    assert w.stereo.renderer.errors == []
+    sizes = {k: int(v.sum()) for k, v in item.set_membership().items()}
+    assert sizes == {"Set 1": 6, "Set 2": 49}
+    # the 3-D view ignores set windows quietly
+    w.tabs.setCurrentWidget(w.view3d)
+    _process(app)
+    assert w.view3d.renderer.errors == []
+    # report and datasets from sets
+    from openstereo.report import item_report
+    assert "Set 2" in item_report(item) and "θ63" in item_report(item)
+    made = ctl.sets_to_datasets(item)
+    assert [len(m.data) for m in made] == [6, 49]
+    assert all(not any(lyr.kind == "set_window" for lyr in m.layers) for m in made)
+    # project round trip keeps windows and overlap policy
+    item.set_overlap = "all"
+    path = tmp_path / "p.osproj"
+    ctl.project.save(path)
+    from openstereo.project import Project
+    p2 = Project.load(path)
+    it2 = [i for i in p2.items if i.name == "sets"][0]
+    assert it2.set_overlap == "all" and len(it2.set_windows()) == 2
+    assert l1.style.set_name == "Set 1"
