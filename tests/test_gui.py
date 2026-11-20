@@ -431,3 +431,26 @@ def test_wintensor_split_and_dihedra_page(window):
     assert len(made[0].data) + len(made[1].data) == len(item.data)
     assert made[1].source["parent_rows"] == [6, 23]
     assert made[0].layer("dihedra").style.method == "delvaux"  # layers copied
+
+
+def test_method_change_relabels_without_rebuilding_properties(window):
+    w, app = window
+    from PySide6.QtWidgets import QComboBox
+    from openstereo.gui.properties import PropertyPanel
+    ctl = w.ctl
+    t = read_table(DATA / "angelier_1979.txt")
+    from openstereo.importers import guess_spec
+    item = ctl.add_item("relabel", build_dataset(t, guess_spec(t)))
+    lyr = item.layer("paleostress")
+    lyr.visible = True
+    ctl.set_current(item, lyr)
+    _process(app)
+    pp = w.findChildren(PropertyPanel)[0]
+    box = pp.widget()
+    combo = [c for c in pp.findChildren(QComboBox) if c.findData("michael") >= 0][0]
+    combo.setCurrentIndex(combo.findData("michael"))
+    _process(app)
+    _process(app)
+    assert pp.widget() is box  # not rebuilt -> no jump to the top
+    sec = [s for s in pp.sections if s.layer is lyr][0]
+    assert "Michael" in sec.header.text()

@@ -232,9 +232,14 @@ class PropertyPanel(QScrollArea):
             lay.addWidget(sec)
             self.sections.append(sec)
         lay.addStretch(1)
+        if same:
+            self.setUpdatesEnabled(False)  # repaint only once the old position is restored
         self.setWidget(box)
         if same:
-            QTimer.singleShot(0, lambda: self.verticalScrollBar().setValue(scroll))
+            def restore():
+                self.verticalScrollBar().setValue(scroll)
+                self.setUpdatesEnabled(True)
+            QTimer.singleShot(0, restore)
         elif layer is not None:
             target = next((sec for sec in self.sections if sec.layer is layer), None)
             if target is not None:
@@ -245,13 +250,24 @@ class PropertyPanel(QScrollArea):
             # editing a hidden layer: show it, otherwise the change has no visible effect
             layer.visible = True
             self.ctl.status.emit(f"Layer '{layer.display_label}' switched on")
-            QTimer.singleShot(0, self.ctl.notify_structure)
+            QTimer.singleShot(0, self._relabel)
         elif name == "method":
-            # the method is part of the layer's name in the tree: rebuild after
-            # the combo box has finished emitting its signal
-            QTimer.singleShot(0, self.ctl.notify_structure)
+            # the method is part of the layer's name: update the tree and the
+            # section titles after the combo box has finished emitting its signal,
+            # without rebuilding this panel (no flicker, scroll position kept)
+            QTimer.singleShot(0, self._relabel)
         else:
             self.ctl.notify()
+
+    def _relabel(self):
+        self._internal = True
+        try:
+            self.ctl.notify_structure()  # layer tree rebuild + redraw; this panel is skipped
+        finally:
+            self._internal = False
+        for sec in self.sections:
+            lyr = sec.layer
+            sec.header.setText(lyr.display_label + ("" if lyr.target == "stereonet" else f"  [{lyr.target}]"))
 
     def reveal(self, layer):
         """Open the section of ``layer`` (if shown) and scroll to it."""
