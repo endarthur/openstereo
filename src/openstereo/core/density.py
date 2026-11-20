@@ -29,6 +29,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import functools
+
 import numpy as np
 
 from .orientation import normalize
@@ -105,6 +107,36 @@ class DensityResult:
         return (v if v[2] <= 0 else -v), len(top)
 
 
+@functools.lru_cache(maxsize=16)
+def dips_fisher_influence(cone_deg: float, n_table: int = 201) -> tuple[np.ndarray, np.ndarray, float]:
+    """Influence function of the Fisher contouring of DIPS (Diederichs 1990,
+    sec. 5.3.5 and appendix): each pole is a Fisher distribution truncated at
+    the counting-cone angle p, with K chosen so that the density at p is 5 %
+    of its maximum, K = ln(0.05)/(cos p - 1). The influence on a grid node at
+    angular distance xi is the probability of that distribution falling inside
+    the node's counting circle (radius p); it is zero beyond 2p and its
+    integral equals the Schmidt (0/1) cylinder's. Computed by quadrature.
+
+    Returns (xi table in degrees, influence values, K).
+    """
+    p = np.radians(cone_deg)
+    K = float(np.log(0.05) / (np.cos(p) - 1.0))
+    # quadrature over the truncated cap (theta, phi) around the pole (z axis)
+    th = (np.arange(400) + 0.5) * (p / 400)
+    ph = (np.arange(720) + 0.5) * (2 * np.pi / 720)
+    TH, PH = np.meshgrid(th, ph, indexing="ij")
+    dens = np.exp(K * (np.cos(TH) - 1.0)) * np.sin(TH)  # Fisher density x area element
+    dens /= dens.sum()
+    pts = np.stack((np.sin(TH) * np.cos(PH), np.sin(TH) * np.sin(PH), np.cos(TH)), axis=-1)
+    xi = np.linspace(0.0, 2.0 * p, n_table)
+    cos_p = np.cos(p)
+    infl = np.empty(n_table)
+    for i, x in enumerate(xi):
+        g = np.array([np.sin(x), 0.0, np.cos(x)])  # grid node at distance x from the pole
+        infl[i] = dens[(pts @ g) >= cos_p].sum()
+    return np.degrees(xi), infl, K
+
+
 def _kernel_sum(nodes: np.ndarray, data: np.ndarray, kernel, weights=None) -> np.ndarray:
     out = np.zeros(nodes.shape[0])
     step = max(1, _CHUNK_ELEMENTS // max(1, nodes.shape[0]))
@@ -178,6 +210,21 @@ def density(
         counts = _kernel_sum(nodes, data, lambda c: (c >= cos_a).astype(float), weights)
         values = counts / (n * (1.0 - cos_a))
         units = "MUD"
+    elif method == "dips_fisher":
+        if area_percent is None:
+            raise ValueError("dips_fisher method needs area_percent")
+        angle = counting_cone_from_area(area_percent / 100.0)
+        xi_tab, infl_tab, K = dips_fisher_influence(round(angle, 6))
+        cos_lim = np.cos(np.radians(xi_tab[-1]))
+
+        def kernel(c):
+            out = np.interp(np.degrees(np.arccos(c)), xi_tab, infl_tab)
+            out[c < cos_lim] = 0.0
+            return out
+
+        counts = _kernel_sum(nodes, data, kernel, weights)
+        values = counts / (n * (1.0 - np.cos(np.radians(angle))))  # MUD (= % per 1 % area for 1 %)
+        units, params = "MUD", (area_percent, K)
     elif method == "kamb":
         if sigma is None or sigma <= 0:
             raise ValueError("kamb method needs sigma > 0")

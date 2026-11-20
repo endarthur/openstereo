@@ -62,10 +62,11 @@ class LineStyle:
 class ContourStyle:
     method: str = opt("fisher", "Counting method", "choice", choices={
         "fisher": "Fisher kernel", "cosine": "Cosine sums", "cone_area": "Counting cone (% area)",
-        "cone_angle": "Counting cone (angle)", "kamb": "Kamb (sigma)"})
+        "cone_angle": "Counting cone (angle)", "kamb": "Kamb (sigma)",
+        "dips_fisher": "Fisher, DIPS (Diederichs 1990; uses cone area)"})
     k: float = opt(100.0, "Fisher k", "float", min=1.0, max=1000.0, step=5.0)
     exponent: float = opt(20.0, "Cosine exponent", "float", min=1.0, max=500.0, step=1.0)
-    area_percent: float = opt(1.0, "Cone area (%)", "float", min=0.1, max=20.0, step=0.1)
+    area_percent: float = opt(1.0, "Cone area (%) (counting cone, DIPS)", "float", min=0.1, max=20.0, step=0.1)
     angle_deg: float = opt(10.0, "Cone angle (deg)", "float", min=1.0, max=45.0, step=0.5)
     sigma: float = opt(3.0, "Kamb sigma", "float", min=1.0, max=10.0, step=0.5)
     grid: str = opt("medium", "Grid detail", "choice", choices={k: k for k in GRID_DETAIL})
@@ -86,6 +87,7 @@ class ContourStyle:
             "fisher": {"k": self.k},
             "cosine": {"exponent": self.exponent},
             "cone_area": {"area_percent": self.area_percent},
+            "dips_fisher": {"area_percent": self.area_percent},
             "cone_angle": {"angle_deg": self.angle_deg},
             "kamb": {"sigma": self.sigma},
         }[self.method]
@@ -444,19 +446,19 @@ class DatasetItem:
         return membership(v, windows, self.set_overlap)
 
     def set_statistics(self, confidence: float) -> list:
-        """[(set name, row indices, FisherStats or None, Terzaghi-weighted mean or None)]:
-        Fisher (1953) statistics of each set (unweighted) and, when the
-        Terzaghi weighting is on, the weighted mean axis (as Dips' weighted
-        mean vector)."""
-        from .core.stats import fisher_stats, weighted_mean_axis
+        """[(set name, row indices, FisherStats or None, weighted FisherStats or None)]:
+        Fisher (1953) statistics of each set, and - when the Terzaghi weighting
+        is on - the weighted statistics (Diederichs 1990, eqs. 3.6-3.7: weights
+        normalised to sum N; DIPS shows weighted and unweighted means together)."""
+        from .core.stats import fisher_stats
         v = self.selection_vectors()
         tw = self.terzaghi_weights()
         out = []
         for name, mask in self.set_membership().items():
             idx = np.flatnonzero(mask)
             f = fisher_stats(v[idx], confidence) if len(idx) >= 2 else None
-            wm = weighted_mean_axis(v[idx], tw[idx]) if (tw is not None and len(idx) >= 2) else None
-            out.append((name, idx, f, wm))
+            fw = fisher_stats(v[idx], confidence, weights=tw[idx]) if (tw is not None and len(idx) >= 2) else None
+            out.append((name, idx, f, fw))
         return out
 
     def set_colors(self) -> dict:

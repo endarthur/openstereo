@@ -267,6 +267,8 @@ class MainWindow(QMainWindow):
             self.tabs.setCurrentWidget(self.stereo)
         elif action == "split_cd":
             self.split_by_cd(item)
+        elif action == "declination":
+            self.correct_declination(item)
         elif action == "add_set":
             self.ctl.add_set_window(item)
             self.tabs.setCurrentWidget(self.stereo)
@@ -350,6 +352,51 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Merge", str(exc))
             return
         self.ctl.add_item(dlg.name.text(), data, {"operation": "merge of " + ", ".join(it.name for it in items)})
+
+    def correct_declination(self, item):
+        """New dataset with azimuths converted from magnetic to true north
+        (the original stays as it is, like Rotate)."""
+        import copy
+        from PySide6.QtWidgets import QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout
+        from ..core.transforms import DECLINATION_CONVENTIONS, correct_declination, declination_to_east
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Correct magnetic declination")
+        form = QFormLayout(dlg)
+        val = QDoubleSpinBox()
+        val.setRange(-90.0, 90.0)
+        val.setDecimals(2)
+        val.setSuffix(" °")
+        conv = QComboBox()
+        for k, lab in DECLINATION_CONVENTIONS.items():
+            conv.addItem(lab, k)
+        form.addRow("Declination", val)
+        form.addRow("Sign convention", conv)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(dlg.accept)
+        bb.rejected.connect(dlg.reject)
+        form.addRow(bb)
+        if not dlg.exec():
+            return
+        east = declination_to_east(val.value(), conv.currentData())
+        try:
+            data = correct_declination(item.data, east)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Declination", str(exc))
+            return
+        src = dict(item.source)
+        src["operation"] = (f"declination correction of '{item.name}': {val.value():g}° "
+                            f"({conv.currentData()} positive) = {east:+g}° east, true = magnetic {east:+g}°")
+        new = self.ctl.add_item(f"{item.name} [true north]", data, src)
+        new.layers = copy.deepcopy(item.layers)
+        new.set_overlap = item.set_overlap
+        new.traverse = copy.deepcopy(item.traverse)
+        new.traverse.trend = (new.traverse.trend + east) % 360.0  # traverses were measured with the same compass
+        new.traverse.dipdir = (new.traverse.dipdir + east) % 360.0
+        for lyr in new.layers:  # set windows follow the data, so the sets stay the same
+            if lyr.kind == "set_window":
+                lyr.style.trend1 = (lyr.style.trend1 + east) % 360.0
+                lyr.style.trend2 = (lyr.style.trend2 + east) % 360.0
+        self.ctl.notify_structure()
 
     def split_by_cd(self, item):
         """Win-Tensor 'data separation': two new datasets with the faults kept and

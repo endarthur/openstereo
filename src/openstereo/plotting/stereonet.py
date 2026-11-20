@@ -478,13 +478,12 @@ class StereonetRenderer:
                 handles.append(h)
             tw = item.terzaghi_weights()
             if tw is not None:
-                from ..core.stats import weighted_mean_axis
-                wm = weighted_mean_axis(v[idx], tw[idx])
-                Xw, Yw = view.project_axes(wm)
-                tw_, pw_ = vector_to_line(wm)
+                fw = fisher_stats(v[idx], st.confidence, weights=tw[idx])
+                Xw, Yw = view.project_axes(fw.mean)
+                tw_, pw_ = fw.mean_attitude
                 (h,) = ax.plot([Xw], [Yw], ls="none", marker="D", ms=7, mfc="white", mec=st.color, mew=1.8,
                                zorder=z + 0.6, clip_on=False,
-                               label=f"{w.name} Terzaghi-weighted mean {float(tw_):05.1f}/{float(pw_):04.1f}")
+                               label=f"{w.name} Terzaghi-weighted mean {tw_:05.1f}/{pw_:04.1f}, K = {fw.kappa:.1f}")
                 handles.append(h)
             if st.mean_plane and planes:
                 X, Y = project_polylines(great_circle_points(f.mean[None]), view, axial=False)

@@ -102,11 +102,15 @@ def eigen_stats(v: np.ndarray) -> EigenStats:
     return EigenStats(n, vals, vecs, K, C, P, G, R, P + G)
 
 
-def fisher_stats(v: np.ndarray, confidence: float, axial: bool = True) -> FisherStats:
+def fisher_stats(v: np.ndarray, confidence: float, axial: bool = True,
+                 weights: np.ndarray | None = None) -> FisherStats:
     """Fisher mean vector, concentration and confidence cone.
 
     alpha = arccos(1 - (n - R)/R * ((1/p)^(1/(n-1)) - 1)),  p = 1 - confidence
     (Fisher 1953, eq. 5.30 of Fisher et al. 1987).
+
+    ``weights`` (e.g. Terzaghi): normalised to w' = w N / sum(w) so that they
+    add up to N, and R = |sum w' v| (Diederichs 1990, eqs. 3.6-3.7).
     """
     if not 0.0 < confidence < 1.0:
         raise ValueError("confidence must be in (0, 1)")
@@ -114,10 +118,20 @@ def fisher_stats(v: np.ndarray, confidence: float, axial: bool = True) -> Fisher
     n = v.shape[0]
     if n < 2:
         raise ValueError("Fisher statistics need at least 2 measurements")
+    if weights is not None:
+        weights = np.asarray(weights, float)
+        if weights.shape != (n,) or np.any(weights <= 0):
+            raise ValueError("one positive weight per vector is needed")
+        wn = weights * n / weights.sum()
+    else:
+        wn = np.ones(n)
     if axial:
-        ref = eigen_stats(v).eigenvectors[0] if n >= 3 else v[0]
+        if weights is None:
+            ref = eigen_stats(v).eigenvectors[0] if n >= 3 else v[0]
+        else:
+            ref = np.linalg.eigh((v * wn[:, None]).T @ v)[1][:, -1]
         v = np.where((v @ ref < 0.0)[:, None], -v, v)
-    s = v.sum(axis=0)
+    s = (v * wn[:, None]).sum(axis=0)
     R = float(np.linalg.norm(s))
     mean = to_lower_hemisphere(s / R) if axial else s / R
     p = 1.0 - confidence

@@ -191,6 +191,7 @@ class LayerTree(QTreeWidget):
                                 lambda: self.request_action.emit("split_cd"))
                 if item.kind in ("planes", "lines", "faults", "azimuths"):
                     m.addAction("Add rose diagram (half rose)", lambda: self.request_action.emit("add_rose"))
+                m.addAction("Correct magnetic declination…", lambda: self.request_action.emit("declination"))
                 m.addAction("Export data…", lambda: self.request_action.emit("export_data"))
                 m.addSeparator()
                 m.addAction("Remove dataset", lambda: self.request_action.emit("remove"))

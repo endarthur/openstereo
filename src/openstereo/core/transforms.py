@@ -76,3 +76,37 @@ def merge_datasets(datasets: list):
                         cat([d.trend for d in datasets]), cat([d.plunge for d in datasets]),
                         sum((list(d.sense) for d in datasets), []))
     raise ValueError(kind)
+
+
+DECLINATION_CONVENTIONS = {
+    "east": "east declination positive (IGRF / NOAA convention)",
+    "west": "west declination positive (Diederichs 1990, DIPS)",
+}
+
+
+def declination_to_east(declination_deg: float, convention: str) -> float:
+    """Declination as the angle from true north to magnetic north, east positive."""
+    if convention == "east":
+        return float(declination_deg)
+    if convention == "west":
+        return -float(declination_deg)
+    raise ValueError(f"unknown declination convention {convention!r}; choose from {list(DECLINATION_CONVENTIONS)}")
+
+
+def correct_declination(data, declination_east_deg: float):
+    """New dataset with magnetic azimuths converted to true azimuths:
+    true = magnetic + declination (east positive). Dips, plunges, fault
+    senses, small-circle angles and lengths are unchanged."""
+    dlt = float(declination_east_deg)
+    if data.kind == "planes":
+        return PlaneSet((data.dipdir + dlt) % 360.0, data.dip)
+    if data.kind == "lines":
+        return LineSet((data.trend + dlt) % 360.0, data.plunge)
+    if data.kind == "small_circles":
+        return SmallCircleSet((data.trend + dlt) % 360.0, data.plunge, data.alpha)
+    if data.kind == "azimuths":
+        return AzimuthSet((data.azimuth + dlt) % 360.0, data.length)
+    if data.kind == "faults":
+        return FaultSet((data.dipdir + dlt) % 360.0, data.dip, (data.trend + dlt) % 360.0, data.plunge,
+                        tuple(data.sense))
+    raise ValueError(f"cannot correct {data.kind} data")

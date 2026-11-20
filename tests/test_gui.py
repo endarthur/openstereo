@@ -514,3 +514,19 @@ def test_terzaghi_traverse(window):
     assert "Sampling traverse" in rep and "applied" in rep
     from openstereo.plotting.rose import rose_values
     assert rose_values(item, item.layer("rose").style)[-1] == "Terzaghi-weighted"
+
+
+def test_declination_action(window, monkeypatch):
+    w, app = window
+    from PySide6.QtWidgets import QDialog
+    ctl = w.ctl
+    t = read_table(DATA / "tocher.txt")
+    from openstereo.importers import guess_spec
+    item = ctl.add_item("decl", build_dataset(t, guess_spec(t)))
+    ctl.add_set_window(item, (300, 50, 20, 85))
+    monkeypatch.setattr(QDialog, "exec", lambda self: 1)  # accept with the default 0 deg
+    w.correct_declination(item)
+    _process(app)
+    new = ctl.project.items[-1]
+    assert new.name == "decl [true north]" and np.allclose(new.data.dipdir, item.data.dipdir)
+    assert {k: v.sum() for k, v in new.set_membership().items()} == {k: v.sum() for k, v in item.set_membership().items()}

@@ -291,6 +291,23 @@ diedro extensional, isto é, 100 − P %).
   e média ponderada dos conjuntos (marcador losango). Exportação ganha a coluna
   `terzaghi_weight`. Posições dos polos e estatísticas de Fisher não mudam.
 
+### 7.6 Conferência com a dissertação do DIPS (Diederichs 1990)
+
+* Terzaghi (p. 107–108): linear w = 1/A, planar w = 1/√(1 − A²), A = |polo·eixo|;
+  limites e normalização pelo total ponderado conferem com a implementação.
+* Janelas (p. 114–116): faixas de trend e plunge; parte "dobrada" invertida;
+  média por soma vetorial, ponderada e não ponderada — confere.
+* K de Fisher ponderado (eqs. 3.6–3.7): pesos normalizados para somar N,
+  R = |Σ w′v|, K = (N − 1)/(N − R); usado nos conjuntos com Terzaghi ligado.
+* Contorno "Fisher, DIPS" (sec. 5.3.5 e apêndice): K = ln 0,05/(cos p − 1) a
+  partir do cone de contagem p (área %), distribuição truncada em p, influência
+  = probabilidade de cair no círculo de contagem do nó (até 2p), calculada por
+  quadratura; a integral iguala o cilindro de Schmidt (testado, erro < 0,1 %).
+  Saída em MUD (= % por 1 % de área para cone de 1 %).
+* Declinação: "Correct magnetic declination…" cria um dataset novo (true =
+  magnético + declinação leste); convenção escolhida explicitamente — a
+  dissertação usa oeste positiva. Travessia e janelas de conjunto acompanham.
+
 ## 8. Próximos passos sugeridos
 
 1. Instaladores Windows (`.exe`/MSIX) e macOS (`.app` assinado) no CI.
