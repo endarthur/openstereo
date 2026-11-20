@@ -10,7 +10,7 @@ Responder ao usuário em português; código, comentários e interface em inglê
 OpenStereo/
 ├── openstereo/      ← este repositório (git local, ainda sem remoto)
 ├── releases/        ← pacotes .tar.xz testados pelo usuário (fora do git)
-├── historico-zips/  ← zips de código antigos (só backup)
+├── historico-zips/  ← zip do código de cada versão (openstereo-<versão>-src.zip)
 └── etc/             ← backups antigos: NUNCA ler, alterar, mover ou apagar
 ```
 
@@ -26,8 +26,12 @@ e está tudo bem assim).
   entrega:
   1. rodar a suíte inteira de testes;
   2. gerar o pacote (`build_bundle.sh`), que usa a versão atual;
-  3. commit e tag `v3.0.0aNN`;
-  4. mover o `.tar.xz` de `dist/` para `../releases/`;
+  3. commit e tag `v3.0.0aNN` (a tag é obrigatória: o zip do código sai dela);
+  4. guardar os arquivos da versão (interrompe se faltar a tag; não sobrescreve nada):
+     ```bash
+     V=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/openstereo/__init__.py); Z=../historico-zips/openstereo-$V-src.zip; git rev-parse -q --verify "refs/tags/v$V" >/dev/null || { echo "falta a tag v$V"; false; } && { [ -s "$Z" ] || git archive --format=zip --prefix=openstereo/ -o "$Z" "v$V"; } && mv -n dist/OpenStereo-$V-linux-x86_64.tar.xz ../releases/
+     ```
+     (código da tag em `../historico-zips/openstereo-<versão>-src.zip`, pacote em `../releases/`);
   5. subir a versão para aNN+1 nos dois arquivos e fazer commit.
   Não incrementar de novo antes do próximo pacote.
 * Commits pequenos e descritivos. Ainda não há remoto; quando houver, push
