@@ -88,3 +88,34 @@ def test_fclvd():
     assert abs(fclvd([1.0, -0.5, -0.5]) - 0.5) < 1e-12
     M = dc_tensor(10, 50, 30)
     assert abs(fclvd(np.linalg.eigvalsh(M))) < 1e-12
+
+
+ISC = Path(__file__).resolve().parents[1] / "sample_data" / "isc_focal_south_america.csv"
+
+
+def test_isc_parse_and_consistency():
+    from openstereo.core.focal import parse_isc_focal, select_isc
+    sols = parse_isc_focal(ISC.read_text())
+    assert len(sols) == 119 and len({s.event_id for s in sols}) == 42
+    for s in sols:
+        if s.tensor is not None:
+            P, B, T, _ = pbt_axes(s.tensor)
+            # ISC order MRR MTT MPP MRT MTP MPR: the tensor agrees with the nodal planes
+            assert kagan_angle(np.array(mechanism_axes(*s.plane1)), np.array([P, B, T])) < 5.0
+            if s.t_axis is not None:
+                assert angle_between_axes(T, line_to_vector(s.t_axis[1], s.t_axis[0])) < 2.0
+    pref = select_isc(sols, "preferred")
+    assert len(pref) == 42 and sum(s.author == "GCMT" for s in pref) == 30
+    # event 636141766: GCMT preferred over the earlier NEIC/GFZ/IPGP rows
+    assert [s.author for s in pref if s.event_id == "636141766"] == ["GCMT"]
+
+
+def test_isc_dataset_with_missing_tensor_and_plane():
+    from openstereo.core.datasets import focal_from_isc
+    from openstereo.core.focal import parse_isc_focal, select_isc
+    fs = focal_from_isc(select_isc(parse_isc_focal(ISC.read_text()), "all"))
+    i = fs.meta["name"].index("636361654 IPGP")  # IPGP: one plane and no tensor in the file
+    assert not fs.has_tensor(i)
+    a = auxiliary_plane(109.0, 90.0, 156.0)
+    assert np.allclose(fs.nodal[i, 1], [float(x) for x in a])
+    assert len(fs.classes) == len(fs) and np.all(np.isfinite(fs.axes_pbt[0]))

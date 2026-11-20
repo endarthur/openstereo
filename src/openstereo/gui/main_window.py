@@ -116,7 +116,7 @@ class MainWindow(QMainWindow):
         m = mb.addMenu("&File")
         self._act(m, "&Open data…", self.open_data_dialog, QKeySequence.StandardKey.Open)
         self._act(m, "&Paste data…", self.paste_data, "Ctrl+Shift+V")
-        self._act(m, "Import &focal mechanisms (GCMT NDK)…", self.import_ndk)
+        self._act(m, "Import &focal mechanisms (GCMT NDK, ISC CSV)…", self.import_ndk)
         m.addSeparator()
         self._act(m, "&New project", self.new_project, QKeySequence.StandardKey.New)
         self._act(m, "Open p&roject…", self.open_project_dialog, "Ctrl+Shift+O")
@@ -171,7 +171,7 @@ class MainWindow(QMainWindow):
 
         m = mb.addMenu("&Help")
         sm = m.addMenu("Sample data")
-        for f in sorted(list(self._sample_dir().glob("*.txt")) + list(self._sample_dir().glob("*.ndk"))):
+        for f in sorted(p for ext in ("*.txt", "*.ndk", "*.csv") for p in self._sample_dir().glob(ext)):
             sm.addAction(f.name, lambda p=f: self.open_data(p))
         self._act(m, "About OpenStereo", self.about)
 
@@ -203,6 +203,14 @@ class MainWindow(QMainWindow):
         if path.suffix.lower() == ".ndk":
             self.import_ndk(str(path))
             return
+        try:
+            from ..core.focal import is_isc_focal
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                if is_isc_focal(fh.read(4000)):
+                    self.import_ndk(str(path))
+                    return
+        except OSError:
+            pass  # read_table below reports the problem
         try:
             table = read_table(path)
         except (OSError, ValueError) as exc:
@@ -406,31 +414,58 @@ class MainWindow(QMainWindow):
                 lyr.style.trend2 = (lyr.style.trend2 + east) % 360.0
         self.ctl.notify_structure()
 
-    def import_ndk(self, path: str | None = None, fault_plane: int | None = None):
-        """GCMT NDK catalogue -> focal-mechanism dataset."""
-        from PySide6.QtWidgets import QInputDialog
-        from ..core.datasets import focal_from_ndk
-        from ..core.focal import parse_ndk
+    def import_ndk(self, path: str | None = None, fault_plane: int | None = None, selection: str | None = None):
+        """Focal-mechanism catalogue (GCMT NDK or ISC Bulletin CSV) -> dataset."""
+        from PySide6.QtWidgets import QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLabel
+        from ..core.datasets import focal_from_isc, focal_from_ndk
+        from ..core.focal import DEFAULT_AUTHOR_PRIORITY, is_isc_focal, parse_isc_focal, parse_ndk, select_isc
         if path is None:
             path, _ = QFileDialog.getOpenFileName(self, "Import focal mechanisms", "",
-                                                  "GCMT NDK (*.ndk *.txt);;All files (*)")
+                                                  "Focal mechanisms (*.ndk *.csv *.txt);;All files (*)")
             if not path:
                 return None
-        if fault_plane is None:
-            opts = ["Nodal plane 1", "Nodal plane 2"]
-            choice, ok = QInputDialog.getItem(
-                self, "Fault plane", "Which nodal plane is the fault (for the fault tools, P/T, "
-                "dihedra, paleostress)? It can be changed later in the dataset's menu.", opts, 0, False)
-            if not ok:
-                return None
-            fault_plane = 1 if choice == opts[0] else 2
         try:
-            data = focal_from_ndk(parse_ndk(Path(path).read_text(encoding="utf-8", errors="replace")), fault_plane)
-        except (OSError, ValueError) as exc:
+            text = Path(path).read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
             QMessageBox.warning(self, "Import focal mechanisms", str(exc))
             return None
-        item = self.ctl.add_item(Path(path).stem, data, {"path": str(path), "format": "GCMT NDK",
-                                                          "fault_plane": fault_plane})
+        isc = is_isc_focal(text)
+        if fault_plane is None or (isc and selection is None):
+            dlg = QDialog(self)
+            dlg.setWindowTitle("Import focal mechanisms")
+            form = QFormLayout(dlg)
+            form.addRow(QLabel(f"Format: {'ISC Bulletin (CSV)' if isc else 'GCMT NDK'}"))
+            plane = QComboBox()
+            plane.addItem("nodal plane 1", 1)
+            plane.addItem("nodal plane 2", 2)
+            plane.setToolTip("Used by the fault tools (P/T, dihedra, paleostress); can be changed later")
+            form.addRow("Fault plane", plane)
+            sel = QComboBox()
+            if isc:
+                sel.addItem("one per event, preferred author: " + " > ".join(DEFAULT_AUTHOR_PRIORITY), "preferred")
+                sel.addItem("all solutions (several per event)", "all")
+                form.addRow("Solutions", sel)
+            bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+            bb.accepted.connect(dlg.accept)
+            bb.rejected.connect(dlg.reject)
+            form.addRow(bb)
+            if not dlg.exec():
+                return None
+            fault_plane = plane.currentData()
+            selection = sel.currentData() if isc else None
+        try:
+            if isc:
+                sols = select_isc(parse_isc_focal(text), selection)
+                data = focal_from_isc(sols, fault_plane)
+                src = {"path": str(path), "format": "ISC Bulletin CSV", "solutions": selection,
+                       "author_priority": list(DEFAULT_AUTHOR_PRIORITY), "fault_plane": fault_plane}
+            else:
+                data = focal_from_ndk(parse_ndk(text), fault_plane)
+                src = {"path": str(path), "format": "GCMT NDK", "fault_plane": fault_plane}
+        except ValueError as exc:
+            QMessageBox.warning(self, "Import focal mechanisms", str(exc))
+            return None
+        item = self.ctl.add_item(Path(path).stem, data, src)
         self.tabs.setCurrentWidget(self.focal)
         return item
 

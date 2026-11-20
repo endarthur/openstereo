@@ -52,6 +52,7 @@ src/openstereo/resources/check_light.svg
 src/openstereo/resources/openstereo.svg
 src/openstereo/resources/sample_data/angelier_1979.txt
 src/openstereo/resources/sample_data/gcmt_2026_05.ndk
+src/openstereo/resources/sample_data/isc_focal_south_america.csv
 src/openstereo/resources/sample_data/lineaments.txt
 src/openstereo/resources/sample_data/lineaments_length.txt
 src/openstereo/resources/sample_data/normal_faults.txt

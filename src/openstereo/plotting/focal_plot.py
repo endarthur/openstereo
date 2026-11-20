@@ -78,15 +78,20 @@ class FocalRenderer:
         ax.axis("off")
         classes = d.classes
         use_mt = tensor == "full" and d.tensors is not None
+        n_dc = 0
         for k, i in enumerate(idx):
             cx, cy = k % columns + 0.5, -(k // columns) - 0.45
-            M = d.tensors[i] if use_mt else dc_tensor(*d.nodal[i, 0])
+            if use_mt and d.has_tensor(i):
+                M = d.tensors[i]
+            else:
+                M = dc_tensor(*d.nodal[i, 0])
+                n_dc += use_mt
             col = CLASS_COLORS[classes[i]] if color_by == "class" else color
             draw_beachball(ax, M, cx, cy, 0.33, col)
             lab = []
             if "time" in meta:
                 lab.append(str(meta["time"][i]).split()[0])
-            if "mw" in meta:
+            if "mw" in meta and np.isfinite(meta["mw"][i]):
                 lab.append(f"Mw {meta['mw'][i]:.1f}")
             if "depth" in meta:
                 lab.append(f"{meta['depth'][i]:.0f} km")
@@ -98,6 +103,8 @@ class FocalRenderer:
                 ax.text(cx, cy + 0.36, str(meta["region"][i])[:22], ha="center", va="bottom",
                         fontsize=max(5, fs - 4), color="#444444")
         what = "moment tensor" if use_mt else "double couple of nodal plane 1"
+        if n_dc:
+            what += f"; {n_dc} without tensor drawn as double couple"
         fig.suptitle(f"{item.name}: events {page * per_page + 1}-{page * per_page + len(idx)} of {n} "
                      f"({what}; shaded = compression / T quadrants)", fontsize=fs)
         return pages
@@ -131,7 +138,11 @@ class FocalRenderer:
         pl = lambda v: np.degrees(np.arcsin(np.clip(-v[:, 2], -1, 1)))  # noqa: E731
         x, y = kaverina_xy(pl(T), pl(B), pl(P))
         meta = d.meta or {}
-        size = 12.0 + 18.0 * (np.asarray(meta["mw"], float) - 4.0) ** 2 if "mw" in meta else np.full(len(d), 30.0)
+        if "mw" in meta:
+            mw = np.asarray(meta["mw"], float)
+            size = np.where(np.isfinite(mw), 12.0 + 18.0 * (np.nan_to_num(mw, nan=4.0) - 4.0) ** 2, 30.0)
+        else:
+            size = np.full(len(d), 30.0)
         cols = [CLASS_COLORS[c] for c in d.classes] if color_by == "class" else color
         ax.scatter(x, y, s=size, c=cols, edgecolors="black", linewidths=0.5, zorder=3)
         ax.text(-1.0, -0.62, "Normal", ha="center", fontsize=fs + 1)
@@ -143,7 +154,7 @@ class FocalRenderer:
         counts = {c: d.classes.count(c) for c in FMC_CLASSES}
         lines = [f"{c:5s} {FMC_CLASSES[c]:24s} {counts[c]:4d}" for c in FMC_CLASSES]
         if d.tensors is not None:
-            fc = np.array([fclvd(np.linalg.eigvalsh(M)) for M in d.tensors])
+            fc = np.array([fclvd(np.linalg.eigvalsh(M)) for M in d.tensors if np.all(np.isfinite(M))])
             lines += ["", "CLVD ratio fclvd (Frohlich & Davis 1999):", f"  median {np.median(np.abs(fc)):.2f} "
                       f"(|fclvd|), max {np.abs(fc).max():.2f}"]
         fig.text(0.70, 0.5, "\n".join(lines), family="monospace", fontsize=fs - 1, va="center")

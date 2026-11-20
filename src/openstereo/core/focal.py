@@ -230,3 +230,105 @@ def mechanism_axes(strike, dip, rake) -> tuple[np.ndarray, np.ndarray, np.ndarra
     P = normalize(n - s)
     B = normalize(np.cross(T, P))
     return to_lower_hemisphere(P), to_lower_hemisphere(B), to_lower_hemisphere(T)
+
+
+# ---------------------------------------------------------------------- ISC bulletin
+ISC_COLUMNS = ["EVENT_ID", "TYPE", "AUTHOR", "DATE", "TIME", "LAT", "LON", "DEPTH", "CENTROID", "AUTHOR",
+               "EX", "MO", "MW", "EX", "MRR", "MTT", "MPP", "MRT", "MTP", "MPR", "STRIKE", "DIP", "RAKE",
+               "STRIKE", "DIP", "RAKE", "EX", "T_VAL", "T_PL", "T_AZM", "P_VAL", "P_PL", "P_AZM",
+               "N_VAL", "N_PL", "N_AZM"]
+
+
+@dataclass(frozen=True)
+class IscSolution:
+    event_id: str
+    author: str  # author of the focal mechanism
+    time: str
+    lat: float
+    lon: float
+    depth: float
+    mw: float  # nan if not given (computed from M0 when possible)
+    tensor: np.ndarray | None  # E, N, Up in dyne-cm (ISC gives N m), or None
+    plane1: tuple
+    plane2: tuple | None
+    t_axis: tuple | None  # plunge, azimuth
+    p_axis: tuple | None
+
+
+def is_isc_focal(text: str) -> bool:
+    head = text[:2000]
+    return "FOCAL_MECHANISM_SOLUTIONS" in head or ("EVENT_ID" in head and "STRIKE" in head and "MRR" in head)
+
+
+def parse_isc_focal(text: str) -> list[IscSolution]:
+    """Parse the CSV output of the ISC Bulletin search for focal mechanism
+    solutions (one row per solution; several agencies per event)."""
+    lines = text.splitlines()
+    try:
+        h = next(i for i, ln in enumerate(lines) if "EVENT_ID" in ln and "STRIKE" in ln)
+    except StopIteration:
+        raise ValueError("no ISC focal-mechanism header (EVENT_ID ... STRIKE) found") from None
+    cols = [c.strip() for c in lines[h].split(",")]
+    if cols != ISC_COLUMNS:
+        raise ValueError("unexpected ISC column layout:\n" + ", ".join(cols))
+
+    def num(x):
+        x = x.strip()
+        return float(x) if x else float("nan")
+
+    out = []
+    for k in range(h + 1, len(lines)):
+        ln = lines[k]
+        if not ln.strip():
+            continue
+        if ln.strip() == "STOP":
+            break
+        f = ln.split(",")
+        if len(f) < len(ISC_COLUMNS):
+            raise ValueError(f"line {k + 1}: {len(f)} fields, {len(ISC_COLUMNS)} expected")
+        p1 = (num(f[20]), num(f[21]), num(f[22]))
+        if not np.all(np.isfinite(p1)):
+            raise ValueError(f"line {k + 1}: no nodal plane")
+        p2 = (num(f[23]), num(f[24]), num(f[25]))
+        p2 = p2 if np.all(np.isfinite(p2)) else None
+        ex_mt = f[13].strip()
+        comps = [num(f[i]) for i in range(14, 20)]  # MRR MTT MPP MRT MTP MPR
+        tensor = None
+        if ex_mt and np.all(np.isfinite(comps)):
+            mrr, mtt, mpp, mrt, mtp, mpr = comps
+            tensor = mt_use_to_enu(mrr, mtt, mpp, mrt, mpr, mtp) * 10.0 ** int(ex_mt) * 1e7  # N m -> dyne-cm
+        mw = num(f[12])
+        if not np.isfinite(mw) and f[10].strip() and np.isfinite(num(f[11])):
+            m0_nm = num(f[11]) * 10.0 ** int(f[10])
+            mw = 2.0 / 3.0 * (np.log10(m0_nm) - 9.1)  # Hanks & Kanamori (1979), M0 in N m
+        t_ax = (num(f[28]), num(f[29])) if np.isfinite(num(f[28])) else None
+        p_ax = (num(f[31]), num(f[32])) if np.isfinite(num(f[31])) else None
+        out.append(IscSolution(f[0].strip(), f[9].strip(), f"{f[3].strip()} {f[4].strip()}", num(f[5]), num(f[6]),
+                               num(f[7]), float(mw), tensor, p1, p2, t_ax, p_ax))
+    if not out:
+        raise ValueError("no focal mechanism solutions in the ISC file")
+    return out
+
+
+DEFAULT_AUTHOR_PRIORITY = ("GCMT", "NEIC", "GFZ", "IPGP", "ISC-PPSM")
+
+
+def select_isc(solutions: list[IscSolution], mode: str, priority=DEFAULT_AUTHOR_PRIORITY) -> list[IscSolution]:
+    """``mode`` 'all': every solution; 'preferred': one per event - the first
+    author in ``priority`` that has a solution (other authors after them, in
+    file order); several solutions of the same author: the first in the file."""
+    if mode == "all":
+        return list(solutions)
+    if mode != "preferred":
+        raise ValueError(f"unknown selection {mode!r}")
+    rank = {a: i for i, a in enumerate(priority)}
+    best: dict[str, tuple] = {}
+    order = []
+    for k, s in enumerate(solutions):
+        key = (rank.get(s.author, len(rank)), k)
+        if s.event_id not in best:
+            order.append(s.event_id)
+            best[s.event_id] = (key, s)
+        elif key < best[s.event_id][0]:
+            best[s.event_id] = (key, s)
+    return [best[e][1] for e in order]

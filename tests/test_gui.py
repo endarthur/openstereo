@@ -557,3 +557,23 @@ def test_focal_mechanisms_workflow(window, tmp_path):
     from openstereo.project import Project
     it2 = [i for i in Project.load(path).items if i.name == item.name][0]
     assert getattr(it2.data, "is_focal", False) and it2.data.fault_plane == 2 and it2.data.meta["name"][0] == "C202605010049A"
+
+
+def test_isc_import_via_open_data(window, monkeypatch, tmp_path):
+    w, app = window
+    from PySide6.QtWidgets import QDialog
+    monkeypatch.setattr(QDialog, "exec", lambda self: 1)  # accept defaults: plane 1, preferred author
+    n0 = len(w.ctl.project.items)
+    w.open_data(DATA / "isc_focal_south_america.csv")
+    _process(app)
+    item = w.ctl.project.items[-1]
+    assert len(w.ctl.project.items) == n0 + 1 and len(item.data) == 42
+    assert item.source["solutions"] == "preferred"
+    w.focal.tensor_combo.setCurrentIndex(0)
+    _process(app)
+    assert w.focal.renderer.errors == []
+    path = tmp_path / "isc.osproj"
+    w.ctl.project.save(path)
+    from openstereo.project import Project
+    it2 = [i for i in Project.load(path).items if i.name == item.name][0]
+    assert it2.data.meta["author"] == item.data.meta["author"]

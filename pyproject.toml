@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openstereo"
-version = "3.0.0a24"
+version = "3.0.0a25"
 description = "Open-source, multiplatform stereonet analysis for structural geology"
 readme = "README.md"
 license = { text = "GPL-3.0-or-later" }
@@ -26,7 +26,7 @@ openstereo = "openstereo.gui.app:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-openstereo = ["resources/*.svg", "resources/sample_data/*.txt", "resources/sample_data/*.ndk"]
+openstereo = ["resources/*.svg", "resources/sample_data/*.txt", "resources/sample_data/*.ndk", "resources/sample_data/*.csv"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

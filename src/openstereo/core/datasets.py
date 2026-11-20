@@ -363,12 +363,20 @@ class FocalMechanismSet(FaultSet):
 
     @cached_property
     def axes_pbt(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """P, B, T axes: of the moment tensor when available, else of the double couple."""
+        """P, B, T axes: of the moment tensor when available (tensors with NaN
+        = not given for that event), else of the double couple."""
         from .focal import mechanism_axes, pbt_axes
+        P, B, T = mechanism_axes(self.nodal[:, 0, 0], self.nodal[:, 0, 1], self.nodal[:, 0, 2])
         if self.tensors is not None:
-            P, B, T, _ = pbt_axes(self.tensors)
-            return P, B, T
-        return mechanism_axes(self.nodal[:, 0, 0], self.nodal[:, 0, 1], self.nodal[:, 0, 2])
+            ok = np.all(np.isfinite(self.tensors), axis=(1, 2))
+            if ok.any():
+                Pm, Bm, Tm, _ = pbt_axes(self.tensors[ok])
+                P, B, T = P.copy(), B.copy(), T.copy()
+                P[ok], B[ok], T[ok] = Pm, Bm, Tm
+        return P, B, T
+
+    def has_tensor(self, i: int) -> bool:
+        return self.tensors is not None and bool(np.all(np.isfinite(self.tensors[i])))
 
     @cached_property
     def classes(self) -> list[str]:
@@ -400,3 +408,20 @@ def focal_from_ndk(events, fault_plane: int = 1) -> FocalMechanismSet:
             "depth": [e.depth for e in events], "mw": [round(e.mw, 2) for e in events],
             "region": [e.region for e in events]}
     return FocalMechanismSet.from_planes(sdr1, sdr2, fault_plane, tens, meta)
+
+
+def focal_from_isc(solutions, fault_plane: int = 1) -> FocalMechanismSet:
+    """FocalMechanismSet from parsed ISC solutions (:func:`focal.parse_isc_focal`).
+    Missing second planes are computed; missing tensors are NaN."""
+    from .focal import auxiliary_plane
+    sdr1 = np.array([s.plane1 for s in solutions], float)
+    sdr2 = np.array([s.plane2 if s.plane2 is not None else
+                     tuple(float(x) for x in auxiliary_plane(*s.plane1)) for s in solutions], float)
+    tens = np.array([s.tensor if s.tensor is not None else np.full((3, 3), np.nan) for s in solutions])
+    meta = {"name": [f"{s.event_id} {s.author}" for s in solutions], "event_id": [s.event_id for s in solutions],
+            "author": [s.author for s in solutions], "time": [s.time for s in solutions],
+            "lat": [s.lat for s in solutions], "lon": [s.lon for s in solutions],
+            "depth": [s.depth for s in solutions],
+            "mw": [round(s.mw, 2) if np.isfinite(s.mw) else float("nan") for s in solutions],
+            "region": [s.author for s in solutions]}
+    return FocalMechanismSet.from_planes(sdr1, sdr2, fault_plane, tens if np.isfinite(tens).any() else None, meta)

@@ -321,6 +321,13 @@ diedro extensional, isto é, 100 − P %).
 * Validação com o catálogo de exemplo (GCMT, maio de 2026, 200 eventos):
   plano auxiliar e eixos P/T calculados a menos de 2° dos do GCMT (planos
   arredondados a graus); autovetores dos tensores a menos de 1°.
+* ISC Bulletin (CSV de "focal mechanism solutions"): várias soluções por
+  evento (agências). Na importação: uma por evento, com prioridade de autor
+  GCMT > NEIC > GFZ > IPGP > ISC-PPSM (mesmo autor repetido: a primeira do
+  arquivo), ou todas. Ordem ISC dos componentes: MRR MTT MPP MRT MTP MPR; M0 em
+  N·m (convertido a dyne·cm). Plano 2 ou tensor ausentes: plano calculado,
+  beach ball pelo duplo-casal. Conferido no exemplo: tensor × planos (Kagan
+  < 5°) e eixo T × T do arquivo (< 2°) em todas as 119 soluções.
 * Aba "Focal mechanisms": beach balls (tensor completo ou duplo-casal; quadrantes
   de compressão/T pintados), por classe ou cor única, ordenação e páginas;
   diagrama de Kaverina com campos das classes.

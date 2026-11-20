@@ -38,8 +38,12 @@ def item_report(item) -> str:
         from .core.focal import FMC_CLASSES, fclvd
         meta = d.meta or {}
         rows.append(_row("Focal mechanisms", f"{len(d)} events; fault tools use nodal plane {d.fault_plane}"))
+        if "author" in meta:
+            from collections import Counter
+            rows.append(_row("  Authors", ", ".join(f"{a} {n}" for a, n in Counter(meta["author"]).items())))
         if "mw" in meta:
             mw = np.asarray(meta["mw"], float)
+            mw = mw[np.isfinite(mw)]
             rows.append(_row("  Mw", f"{mw.min():.1f} – {mw.max():.1f} (median {np.median(mw):.1f})"))
         if "depth" in meta:
             dep = np.asarray(meta["depth"], float)
@@ -48,7 +52,7 @@ def item_report(item) -> str:
         rows.append(_row("  Rupture classes (Álvarez-Gómez 2019)",
                          ", ".join(f"{FMC_CLASSES[c]} {n}" for c, n in counts.items() if n)))
         if d.tensors is not None:
-            fc = np.abs([fclvd(np.linalg.eigvalsh(M)) for M in d.tensors])
+            fc = np.abs([fclvd(np.linalg.eigvalsh(M)) for M in d.tensors if np.all(np.isfinite(M))])
             rows.append(_row("  |fclvd| (Frohlich & Davis 1999)", f"median {np.median(fc):.2f}, max {fc.max():.2f} "
                              "(0 = pure double couple, 0.5 = pure CLVD)"))
     vec_data = d.planes if d.kind == "faults" else d
