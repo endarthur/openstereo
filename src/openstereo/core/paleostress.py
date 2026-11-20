@@ -59,7 +59,8 @@ import numpy as np
 
 from .orientation import angle_between_vectors, normalize, to_lower_hemisphere, vector_to_line
 
-__all__ = ["METHODS", "StressResult", "invert", "stress_regime", "shmax_azimuth", "mohr_points"]
+__all__ = ["METHODS", "StressResult", "invert", "stress_regime", "shmax_azimuth", "mohr_points",
+           "dilation_tendency", "BootstrapResult", "bootstrap"]
 
 METHODS = {
     "angelier": "Angelier (1990) direct inversion",
@@ -343,13 +344,94 @@ def invert(n_all: np.ndarray, s_all: np.ndarray, known: np.ndarray, method: str,
     raise ValueError(f"unknown inversion method {method!r}; choose from {list(METHODS)}")
 
 
+def _normalised_compressive(result: StressResult) -> np.ndarray:
+    """Tensor scaled so that sigma1 = 1 and sigma3 = 0, compression positive."""
+    if result.tensor is None:
+        raise ValueError(f"{METHODS[result.method]} gives no stress ratio - choose another inversion method")
+    v = result.values
+    return -(result.tensor - v[2] * _E) / (v[2] - v[0])
+
+
+def dilation_tendency(result: StressResult, n: np.ndarray) -> np.ndarray:
+    """Dilation tendency Td = (sigma1 - sigma_n)/(sigma1 - sigma3) of planes
+    with unit normals ``n`` (Ferrill et al. 1999, GSA Today 9(5)). Depends only
+    on the orientation of the principal axes and the stress ratio, so it is
+    defined by any inversion that gives a reduced tensor. 0 for planes normal
+    to sigma1, 1 for planes normal to sigma3."""
+    T = _normalised_compressive(result)
+    n = np.asarray(n, float)
+    sn = np.einsum("ij,jk,ik->i", n, T, n)
+    return 1.0 - sn
+
+
+@dataclass(frozen=True)
+class BootstrapResult:
+    """Non-parametric bootstrap of a stress inversion (Efron & Tibshirani 1993):
+    faults resampled with replacement, the inversion repeated for each
+    replicate. Measures the uncertainty due to the finite number of faults
+    only (not the misfit of the model or errors common to all data)."""
+    method: str
+    n_boot: int
+    seed: int
+    axes: np.ndarray  # (k, 3, 3) replicate axes (rows sigma1..3, lower hemisphere)
+    phi: np.ndarray  # (k,) replicate stress ratio (nan without magnitudes)
+    failed: int  # replicates where the inversion raised (degenerate resample)
+    first_error: str
+
+    def cone(self, reference_axes: np.ndarray, confidence_pct: float) -> np.ndarray:
+        """Angle (deg) containing ``confidence_pct`` % of the replicate axes
+        around each reference axis (sigma1, sigma2, sigma3)."""
+        cosang = np.abs(np.einsum("kij,ij->ki", self.axes, reference_axes))
+        ang = np.degrees(np.arccos(np.clip(cosang, -1.0, 1.0)))
+        return np.percentile(ang, confidence_pct, axis=0)
+
+    def phi_interval(self, confidence_pct: float) -> tuple[float, float]:
+        ok = self.phi[np.isfinite(self.phi)]
+        if len(ok) == 0:
+            return float("nan"), float("nan")
+        a = (100.0 - confidence_pct) / 2.0
+        lo, hi = np.percentile(ok, [a, 100.0 - a])
+        return float(lo), float(hi)
+
+
+def bootstrap(n_all: np.ndarray, s_all: np.ndarray, known: np.ndarray, method: str, *,
+              n_boot: int, seed: int, progress=None, **params) -> BootstrapResult:
+    """Repeat ``invert`` on ``n_boot`` resamples (with replacement) of the
+    faults, using ``numpy.random.default_rng(seed)``. ``progress(i, n_boot)``
+    is called after each replicate if given."""
+    if n_boot < 1:
+        raise ValueError("number of bootstrap replicates must be >= 1")
+    n_all = np.asarray(n_all, float)
+    s_all = np.asarray(s_all, float)
+    known = np.asarray(known, bool)
+    rng = np.random.default_rng(seed)
+    m = len(n_all)
+    axes, phis = [], []
+    failed, first_error = 0, ""
+    for _ in range(n_boot):
+        idx = rng.integers(0, m, m)
+        try:
+            r = invert(n_all[idx], s_all[idx], known[idx], method, **params)
+        except (ValueError, np.linalg.LinAlgError) as exc:  # degenerate resample: counted and reported
+            failed += 1
+            first_error = first_error or str(exc)
+        else:
+            axes.append(r.axes)
+            phis.append(r.phi)
+        finally:
+            if progress is not None:
+                progress(len(axes) + failed, n_boot)
+    if not axes:
+        raise ValueError(f"all bootstrap replicates failed: {first_error}")
+    return BootstrapResult(method, n_boot, seed, np.array(axes), np.array(phis), failed, first_error)
+
+
 def mohr_points(result: StressResult, n: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Normalised (sigma_n, tau) of each fault: sigma3 = 0, sigma1 = 1,
     compression positive (the usual Mohr-diagram convention)."""
     if result.tensor is None:
         raise ValueError("no stress magnitudes for this method (Mohr diagram unavailable)")
-    v = result.values
-    T = -(result.tensor - v[2] * _E) / (v[2] - v[0])  # sigma1 -> 1, sigma3 -> 0, compression +
+    T = _normalised_compressive(result)  # sigma1 -> 1, sigma3 -> 0, compression +
     t = n @ T.T
     sn = np.sum(t * n, axis=1)
     tau = np.linalg.norm(t - sn[:, None] * n, axis=1)

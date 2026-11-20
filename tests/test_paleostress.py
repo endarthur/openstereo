@@ -11,7 +11,7 @@ import pytest
 
 from openstereo.core.datasets import FaultSet
 from openstereo.core.io import read_table
-from openstereo.core.orientation import angle_between_axes, plane_to_pole, vector_to_line
+from openstereo.core.orientation import angle_between_axes, normalize, plane_to_pole, vector_to_line
 from openstereo.core.faults import shear_direction
 from openstereo.core.paleostress import LAMBDA_ANGELIER, METHODS, invert, mohr_points, stress_regime
 
@@ -154,3 +154,49 @@ def test_regime_index():
 
 def test_all_methods_listed():
     assert set(METHODS) == set(PARAMS)
+
+
+# ---------------------------------------------------------------- dilation tendency, bootstrap
+def _synthetic_faults(n_faults, seed, noise_deg=0.0):
+    from openstereo.core.faults import shear_direction
+    from openstereo.core.orientation import plane_to_pole
+    rng = np.random.default_rng(seed)
+    S = np.diag([0.0, -0.4, -1.0])  # tension positive: sigma1 vertical, sigma3 E-W, R = 0.4
+    n = -plane_to_pole(rng.uniform(0, 360, n_faults), rng.uniform(25, 85, n_faults))
+    s = shear_direction(S, n)
+    if noise_deg:
+        # rotate each slip vector within its fault plane by a random angle
+        a = np.radians(rng.normal(0.0, noise_deg, n_faults))
+        o = np.cross(n, s)
+        s = s * np.cos(a)[:, None] + o * np.sin(a)[:, None]
+    return n, s, np.ones(n_faults, bool)
+
+
+def test_dilation_tendency_analytic():
+    from openstereo.core.paleostress import dilation_tendency
+    n, s, known = _synthetic_faults(30, 1)
+    r = invert(n, s, known, "michael")
+    ax = r.axes
+    td = dilation_tendency(r, ax)
+    # planes normal to sigma1, sigma2, sigma3: Td = 0, 1 - R, 1 (Ferrill et al. 1999)
+    assert np.allclose(td, [0.0, 1.0 - r.phi, 1.0], atol=1e-9)
+    assert abs(r.phi - 0.4) < 0.05  # Michael (1984) is approximate even for exact data
+    u = normalize(ax[0] + ax[2])  # 45 deg between sigma1 and sigma3: sigma_n = 1/2
+    assert abs(dilation_tendency(r, u[None])[0] - 0.5) < 1e-9
+
+
+def test_bootstrap_reproducible_and_shrinks_with_n():
+    from openstereo.core.paleostress import bootstrap
+    n, s, known = _synthetic_faults(30, 2, noise_deg=10.0)
+    b1 = bootstrap(n, s, known, "michael", n_boot=200, seed=7)
+    b2 = bootstrap(n, s, known, "michael", n_boot=200, seed=7)
+    assert np.array_equal(b1.axes, b2.axes)  # same seed -> identical replicates
+    best = invert(n, s, known, "michael").axes
+    c30 = b1.cone(best, 95.0)
+    n2, s2, k2 = _synthetic_faults(300, 3, noise_deg=10.0)
+    b3 = bootstrap(n2, s2, k2, "michael", n_boot=200, seed=7)
+    c300 = b3.cone(invert(n2, s2, k2, "michael").axes, 95.0)
+    assert np.all(c300 < c30)  # roughly 1/sqrt(n)
+    assert len(b1.axes) == 200 and b1.failed == 0
+    lo, hi = b1.phi_interval(95.0)
+    assert lo <= 0.4 <= hi

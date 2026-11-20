@@ -8,7 +8,7 @@ import numpy as np
 from . import __version__
 from .core.orientation import vector_to_line
 from .core.dihedra import METHODS as DMETHODS
-from .core.paleostress import METHODS
+from .core.paleostress import METHODS, dilation_tendency
 from .core.slope import SlopeParameters, kinematic_analysis
 from .plotting.rose import rose_values
 from .project import GRID_DETAIL, Project
@@ -104,6 +104,29 @@ def item_report(item) -> str:
             if "iterations" in res.info:
                 rows.append(_row("  Iterations", f"{res.info['iterations']}"
                                  + ("" if res.info["converged"] else " <b>(not converged)</b>")))
+            if st.bootstrap:
+                try:
+                    b = d.paleostress_bootstrap(st.method, compute=False, **st.bootstrap_kwargs())
+                except ValueError as exc:
+                    b = html.escape(f"failed: {exc}")
+                if isinstance(b, str):
+                    rows.append(_row("  Bootstrap", b))
+                elif b is None:
+                    rows.append(_row("  Bootstrap", "not computed yet (open the stereonet or Paleostress tab)"))
+                else:
+                    cones = b.cone(res.axes, st.confidence)
+                    txt = (f"{len(b.axes)} of {b.n_boot} replicates (seed {b.seed}); {st.confidence:g} % of "
+                           "replicate axes within " + ", ".join(f"σ{k + 1} {cones[k]:.1f}°" for k in range(3)))
+                    lo, hi = b.phi_interval(st.confidence)
+                    if np.isfinite(lo):
+                        txt += f"; R {lo:.2f}–{hi:.2f}"
+                    if b.failed:
+                        txt += f"; {b.failed} failed ({html.escape(b.first_error)})"
+                    rows.append(_row("  Bootstrap (faults resampled)", txt))
+            if st.tendency and res.tensor is not None:
+                td = dilation_tendency(res, d.kinematics[0])
+                rows.append(_row("  Dilation tendency of the faults", f"median {np.median(td):.2f}, "
+                                 f"range {td.min():.2f}–{td.max():.2f}"))
         dl = item.layer("dihedra")
         if dl is not None and dl.visible:
             st = dl.style

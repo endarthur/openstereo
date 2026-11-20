@@ -226,6 +226,19 @@ class PaleostressStyle:
     shmax: bool = opt(True, "SHmax / SHmin arrows", "bool")
     resolved_shear: bool = opt(False, "Resolved shear direction on each fault", "bool")
     shear_color: str = opt("#d62728", "Resolved shear colour", "color")
+    bootstrap: bool = opt(False, "Bootstrap uncertainty (σ axis clouds)", "bool")
+    n_boot: int = opt(500, "Bootstrap replicates", "int", min=20, max=20000)
+    boot_seed: int = opt(1, "Bootstrap random seed", "int", min=0, max=2**31 - 1)
+    confidence: float = opt(95.0, "Confidence level (%)", "float", min=50.0, max=99.9, step=0.5)
+    cloud_size: float = opt(2.0, "Cloud point size", "float", min=0.5, max=10.0, step=0.5)
+    tendency: bool = opt(False, "Dilation tendency map (planes by pole)", "bool")
+    tendency_cmap: str = opt("turbo", "Tendency colour map", "choice", choices={c: c for c in CMAPS})
+    tendency_alpha: float = opt(0.85, "Tendency opacity", "float", min=0.05, max=1.0, step=0.05)
+    tendency_poles: bool = opt(True, "Fault poles on the tendency map", "bool")
+    colorbar: bool = opt(True, "Colour bar (tendency)", "bool")
+
+    def bootstrap_kwargs(self) -> dict:
+        return {"n_boot": self.n_boot, "seed": self.boot_seed, **self.inversion_kwargs()}
 
     def inversion_kwargs(self) -> dict:
         m = self.method

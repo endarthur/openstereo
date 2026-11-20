@@ -313,3 +313,35 @@ def test_paleostress_tab_method_list_and_dihedra_variants(window):
         ctl.notify()
         _process(app)
         assert w.stereo.renderer.errors == [], (m, w.stereo.renderer.errors)
+
+
+def test_bootstrap_in_background_and_dilation_tendency(window):
+    import time
+    w, app = window
+    ctl = w.ctl
+    t = read_table(DATA / "angelier_1979.txt")
+    from openstereo.importers import guess_spec
+    item = ctl.add_item("boot", build_dataset(t, guess_spec(t)))
+    lyr = item.layer("paleostress")
+    lyr.visible = True
+    lyr.style.method = "michael"
+    lyr.style.bootstrap = True
+    lyr.style.n_boot = 50
+    lyr.style.tendency = True
+    ctl.set_current(item, lyr)
+    w.tabs.setCurrentWidget(w.stereo)
+    _process(app)
+    t0 = time.time()
+    while ctl.bootstrap_busy() and time.time() - t0 < 60:
+        _process(app)
+        time.sleep(0.05)
+    _process(app)
+    assert not ctl.bootstrap_busy()
+    assert w.stereo.renderer.errors == []
+    assert w.stereo.renderer.pending_bootstrap == []
+    labels = [h.get_label() for h in w.stereo.renderer.ax.get_legend().get_lines()] \
+        if w.stereo.renderer.ax.get_legend() else []
+    assert any("bootstrap 50/50" in s for s in labels), labels
+    w.tabs.setCurrentWidget(w.paleo)
+    _process(app)
+    assert w.paleo.renderer.errors == [] and w.paleo.renderer.pending_bootstrap == []

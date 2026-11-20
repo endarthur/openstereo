@@ -7,6 +7,8 @@ loop iteration cause a single redraw.
 """
 from __future__ import annotations
 
+import queue
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -22,6 +24,7 @@ class ProjectController(QObject):
     current_changed = Signal()
     status = Signal(str)
     error = Signal(str)
+    _bootstrap_done = Signal(str)  # emitted from the worker thread (queued to the GUI thread)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -34,6 +37,53 @@ class ProjectController(QObject):
         self._timer.setSingleShot(True)
         self._timer.setInterval(0)
         self._timer.timeout.connect(self.changed.emit)
+        # bootstrap jobs run one at a time in a daemon thread so the GUI stays responsive
+        self._jobs: queue.Queue = queue.Queue()
+        self._job_keys: set = set()
+        self._worker: threading.Thread | None = None
+        self._bootstrap_done.connect(self._on_bootstrap_done)
+
+    # ------------------------------------------------------------ background bootstrap
+    def request_bootstrap(self, item: DatasetItem, layer: Layer):
+        st = layer.style
+        kw = st.bootstrap_kwargs()
+        key = (id(item.data), st.method, tuple(sorted(kw.items())))
+        if key in self._job_keys:
+            return
+        self._job_keys.add(key)
+        self._jobs.put((key, item.name, item.data, st.method, kw))
+        if self._worker is None or not self._worker.is_alive():
+            self._worker = threading.Thread(target=self._work, name="bootstrap", daemon=True)
+            self._worker.start()
+
+    def bootstrap_busy(self) -> bool:
+        return bool(self._job_keys)
+
+    def _work(self):
+        while True:
+            try:
+                key, name, data, method, kw = self._jobs.get(timeout=0.5)
+            except queue.Empty:
+                return
+            step = max(1, kw["n_boot"] // 20)
+
+            def progress(i, n, name=name):
+                if i % step == 0 or i == n:
+                    self.status.emit(f"Bootstrap of {name}: {i}/{n}")
+            try:
+                data.paleostress_bootstrap(method, progress=progress, **kw)
+                msg = ""
+            except ValueError as exc:  # e.g. every replicate failed (cached; plots show it too)
+                msg = f"Bootstrap of {name} failed: {exc}"
+            self._job_keys.discard(key)
+            self._bootstrap_done.emit(msg)
+
+    def _on_bootstrap_done(self, msg: str):
+        if msg:
+            self.error.emit(msg)
+        else:
+            self.status.emit("Bootstrap finished")
+        self.notify(modified=False)
 
     # ------------------------------------------------------------ notifications
     def notify(self, modified: bool = True):

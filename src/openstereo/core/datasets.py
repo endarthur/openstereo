@@ -256,6 +256,27 @@ class FaultSet:
             cache[key] = _paleostress.invert(n, s, known, method, **params)
         return cache[key]
 
+    def paleostress_bootstrap(self, method: str, n_boot: int, seed: int, *, compute: bool = True,
+                              progress=None, **params) -> _paleostress.BootstrapResult | None:
+        """Bootstrap of a stress inversion (cached per method, parameters, size
+        and seed). With ``compute=False`` only a cached result is returned
+        (None if not computed yet) - used by the plots, while the GUI computes
+        it in a background thread."""
+        cache = self.__dict__.setdefault("_bootstrap_cache", {})
+        key = (method, n_boot, seed, tuple(sorted(params.items())))
+        if key not in cache:
+            if not compute:
+                return None
+            n, s, known, _ = self.kinematics
+            try:
+                cache[key] = _paleostress.bootstrap(n, s, known, method, n_boot=n_boot, seed=seed,
+                                                    progress=progress, **params)
+            except ValueError as exc:
+                cache[key] = exc  # remembered so that a failed bootstrap is not restarted
+        if isinstance(cache[key], ValueError):
+            raise cache[key]
+        return cache[key]
+
     def subset(self, index) -> "FaultSet":
         index = np.asarray(index)
         if index.dtype == bool:

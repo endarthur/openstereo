@@ -39,7 +39,8 @@ GIS-like layer interface and interactive stereonets.
   right dihedra (Angelier & Mechler 1977; Delvaux & Sperner 2003 improved
   right dihedron with R estimate and counting-deviation rejection; Lisle 1988 right trihedra) and paleostress inversion with
   seven methods - Angelier (1990), Mostafa (2005), Michael (1984), Fry
-  (1999), Shan et al. (2004), Spang (1972) and Turner (1953) - chosen per
+  (1999), Shan et al. (2004), Spang (1972) and Turner (1953) - with bootstrap
+  confidence clouds of the principal axes and dilation-tendency maps - chosen per
   layer (several can be compared). Stress ratio, regime (Delvaux et al.
   1997), SHmax/SHmin, ANG and RUP estimators, resolved shear directions,
   and a Paleostress tab with the Mohr diagram and ANG/RUP histograms.

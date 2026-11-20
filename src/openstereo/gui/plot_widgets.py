@@ -142,6 +142,8 @@ class StereonetPanel(_PlotPanel):
     def redraw(self):
         self._dirty = False
         self.renderer.draw(self.ctl.project, self.ctl.selection)
+        for it, lyr in getattr(self.renderer, "pending_bootstrap", []):
+            self.ctl.request_bootstrap(it, lyr)
         self._overlay = []
         if self._measure is not None:
             self._draw_measure(*self._measure)
@@ -480,6 +482,8 @@ class View3DPanel(_PlotPanel):
     def redraw(self):
         self._dirty = False
         self.renderer.draw(self.ctl.project, self.ctl.selection)
+        for it, lyr in getattr(self.renderer, "pending_bootstrap", []):
+            self.ctl.request_bootstrap(it, lyr)
         self.canvas.draw_idle()
 
 
@@ -564,6 +568,8 @@ class PaleostressPanel(_PlotPanel):
         target = self._current_target()
         self._sync_method_combo()
         self.renderer.draw(self.ctl.project, target)
+        for it, lyr in self.renderer.pending_bootstrap:
+            self.ctl.request_bootstrap(it, lyr)
         self.canvas.draw_idle()
 
 

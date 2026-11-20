@@ -220,6 +220,29 @@ diedro extensional, isto é, 100 − P %).
   falhas violam a regra mesmo com o tensor ótimo, por desvios ANG de 5–30°);
   com 90–97 % dá σ1 subvertical e σ3 ≈ 324/7.
 
+### 7.2 Incerteza por bootstrap e dilation tendency
+
+* **Bootstrap** (`paleostress.bootstrap`): as falhas são reamostradas com
+  reposição e a inversão é repetida *n* vezes (padrão 500, semente explícita,
+  `numpy.random.default_rng(seed)`). O estereograma mostra as nuvens de σ1, σ2
+  e σ3; a aba Paleostress e o relatório dão o ângulo que contém X % das réplicas
+  em torno de cada eixo e o intervalo de R. Mede só a incerteza pelo número
+  finito de falhas — não o erro do modelo nem erros comuns a todos os dados.
+  Roda numa thread em segundo plano (barra de status). Réplicas degeneradas são
+  contadas e informadas, nunca descartadas em silêncio. Custo nos dados de
+  Angelier (38 falhas), por 1000 réplicas: Michael, Fry, Shan, Spang, Turner
+  < 1 s; Angelier ≈ 15 s; Mostafa ≈ 14 min (iterativo).
+  Nas réplicas de Michael/Fry/Shan/Mostafa os cones de σ2 e σ3 passam de 50°:
+  com R ≈ 0,1 o tensor é quase uniaxial e σ2/σ3 são mal definidos — é
+  informação real, não defeito.
+* **Dilation tendency** Td = (σ1 − σn)/(σ1 − σ3) (Ferrill et al. 1999), mapa em
+  função do polo do plano. Depende só dos eixos e de R, portanto sai direto de
+  qualquer inversão com razão de tensões (não de Turner). A *slip tendency*
+  Ts = τ/σn (Morris et al. 1996) precisaria também de σ3/σ1, que a inversão de
+  estrias não dá — ficou de fora.
+* O método de inversão de McFarland et al. (2012), por rejeito sem estria, não
+  foi implementado: é coberto pela patente US 8.589.080 (SwRI).
+
 ## 8. Próximos passos sugeridos
 
 1. Instaladores Windows (`.exe`/MSIX) e macOS (`.app` assinado) no CI.

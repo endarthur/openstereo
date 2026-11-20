@@ -25,6 +25,7 @@ from ..core.geometry import (
     small_circle_points,
 )
 from ..core.orientation import line_to_vector, plane_to_pole, to_lower_hemisphere, vector_to_line
+from ..core.density import fibonacci_hemisphere
 from ..core.projection import View
 from ..core.slope import SlopeParameters, kinematic_analysis
 from ..project import GRID_DETAIL, Project
@@ -91,6 +92,7 @@ class StereonetRenderer:
         vs = project.view
         self.view = view = view_from_settings(vs)
         self.errors = []
+        self.pending_bootstrap = []  # (item, layer) whose bootstrap is not computed yet
         self.setup_axes(vs)
         ax = self.ax
         fs = vs.font_size
@@ -258,7 +260,8 @@ class StereonetRenderer:
                                zorder=z, label=f"{name} {lab} axes", clip_on=False)
                 handles.append(h)
         elif k == "paleostress":
-            handles += self._paleostress(item, layer, view, z, fs)
+            h_p, cs = self._paleostress(item, layer, view, z, fs)
+            handles += h_p
         elif k == "slope":
             handles += self._slope(item, layer, view, z, fs)
         else:
@@ -315,10 +318,58 @@ class StereonetRenderer:
         return handles, cs
 
     def _paleostress(self, item, layer, view: View, z, fs):
-        from ..core.paleostress import METHODS
+        from ..core.paleostress import METHODS, dilation_tendency
         ax, st, d = self.ax, layer.style, item.data
         res = d.paleostress(st.method, **st.inversion_kwargs())
         handles = []
+        cs = None
+        if st.tendency:
+            # dilation tendency of planes as a function of their pole (Ferrill et al. 1999)
+            nodes = fibonacci_hemisphere(GRID_DETAIL["high"])
+            td = dilation_tendency(res, nodes)
+            zt = LAYER_ZBASE["contours"] - 50  # under every other layer
+            pts = np.vstack((nodes, -nodes))
+            vals = np.concatenate((td, td))
+            dsp = view.to_display(pts)
+            keep = dsp[:, 2] <= 0.08
+            X, Y = view.project_display_lower(dsp[keep])
+            cs = ax.tricontourf(Triangulation(X, Y), vals[keep], levels=np.linspace(0.0, 1.0, 11),
+                                cmap=st.tendency_cmap, alpha=st.tendency_alpha, zorder=zt)
+            cs.set_clip_path(self.primitive)
+            if st.tendency_poles:
+                n_all = d.kinematics[0]
+                Xp, Yp = view.project_axes(to_lower_hemisphere(n_all))
+                (h,) = ax.plot(Xp, Yp, ls="none", marker="o", ms=3.5, mfc="black", mec="white", mew=0.4,
+                               zorder=zt + 1, label=f"{item.name} fault poles")
+                handles.append(h)
+            td_f = dilation_tendency(res, d.kinematics[0])
+            handles.append(Line2D([], [], ls="none", label=f"Dilation tendency (colours)\n"
+                                                           f"faults: median Td = {np.median(td_f):.2f}"))
+        if st.bootstrap:
+            try:
+                b = d.paleostress_bootstrap(st.method, compute=False, **st.bootstrap_kwargs())
+            except ValueError as exc:
+                self.errors.append(f"{item.name}: bootstrap failed: {exc}")
+                b = False
+            if b is False:
+                pass
+            elif b is None:
+                self.pending_bootstrap.append((item, layer))
+                handles.append(Line2D([], [], ls="none", label=f"bootstrap ({st.n_boot}): computing…"))
+            else:
+                cones = b.cone(res.axes, st.confidence)
+                for i, c in enumerate((st.color1, st.color2, st.color3)):
+                    Xb, Yb = view.project_axes(b.axes[:, i, :])
+                    ax.plot(Xb, Yb, ls="none", marker=".", ms=st.cloud_size, color=c, alpha=0.5,
+                            zorder=z + 0.1, clip_on=False, rasterized=len(Xb) > 2000)
+                note = (f"bootstrap {len(b.axes)}/{b.n_boot} (seed {b.seed})\n{st.confidence:g} % within "
+                        + ", ".join(f"{SIGMA_LABELS[i]} {cones[i]:.0f}°" for i in range(3)))
+                lo, hi = b.phi_interval(st.confidence)
+                if np.isfinite(lo):
+                    note += f"\nφ {lo:.2f}–{hi:.2f}"
+                if b.failed:
+                    note += f"\n{b.failed} replicates failed"
+                handles.append(Line2D([], [], ls="none", label=note))
         short = METHODS[st.method].split(" (")[0] if "(" in METHODS[st.method] else METHODS[st.method]
         if st.resolved_shear and res.tensor is not None:
             # predicted (resolved shear) slip of each fault, drawn like the
@@ -367,7 +418,7 @@ class StereonetRenderer:
                                 zorder=z + 1, annotation_clip=False)
             handles.append(Line2D([], [], ls="none", label=f"SHmax {res.shmax:05.1f}° (black), "
                                                            f"SHmin {(res.shmax + 90) % 180:05.1f}° (white)"))
-        return handles
+        return handles, cs
 
     # ------------------------------------------------------------------ helpers
     def _label(self, X, Y, text, fs, z):
@@ -426,6 +477,8 @@ class StereonetRenderer:
         cb.ax.tick_params(labelsize=fs - 1)
         if layer.kind == "dihedra":
             units = "% compressional"
+        elif layer.kind == "paleostress":
+            units = "dilation tendency"
         elif layer.style.method == "kamb":
             units = "σ (Kamb)"
         else:

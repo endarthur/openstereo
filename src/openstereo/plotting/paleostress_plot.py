@@ -34,6 +34,7 @@ class PaleostressRenderer:
         fig.clear()
         fs = project.view.font_size
         self.errors = []
+        self.pending_bootstrap = []
         if target is None:
             fig.text(0.5, 0.5, "No paleostress inversion to show.\n\nRight-click a fault dataset → "
                      "'Add paleostress inversion', or check its 'Paleostress inversion' layer.",
@@ -77,6 +78,28 @@ class PaleostressRenderer:
             lines.append(f"Iterations: {res.info['iterations']}"
                          + ("" if res.info["converged"] else " (not converged)"))
         fig.text(0.06, 0.05, "\n".join(lines), fontsize=fs, va="bottom", ha="left", family="monospace")
+        if st.bootstrap:
+            try:
+                b = item.data.paleostress_bootstrap(st.method, compute=False, **st.bootstrap_kwargs())
+            except ValueError as exc:
+                self.errors.append(f"bootstrap failed: {exc}")
+                b = False
+            if b is False:
+                blines = [f"Bootstrap failed: {self.errors[-1]}"]
+            elif b is None:
+                self.pending_bootstrap.append((item, layer))
+                blines = [f"Bootstrap ({st.n_boot} replicates): computing…"]
+            else:
+                cones = b.cone(res.axes, st.confidence)
+                blines = [f"Bootstrap: {len(b.axes)} of {b.n_boot} replicates, seed {b.seed}",
+                          f"{st.confidence:g} % of the replicate axes within:"]
+                blines += [f"  σ{i + 1}: {cones[i]:.1f}°" for i in range(3)]
+                lo, hi = b.phi_interval(st.confidence)
+                if np.isfinite(lo):
+                    blines.append(f"R: {lo:.2f} – {hi:.2f} ({st.confidence:g} % interval)")
+                if b.failed:
+                    blines.append(f"{b.failed} replicates failed: {b.first_error}")
+            fig.text(0.52, 0.05, "\n".join(blines), fontsize=fs, va="bottom", ha="left", family="monospace")
 
     def _mohr(self, ax, res, n, fs):
         ax.set_aspect("equal")
