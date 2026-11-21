@@ -51,7 +51,20 @@ PY="$B/python/bin/python3"
 echo "==> dependencies (pinned in packaging/requirements-bundle.txt)"
 "$PY" -m pip install --quiet --no-compile --no-warn-script-location --only-binary=:all: \
       -r "$REPO/packaging/requirements-bundle.txt"
+# setuptools reuses build/lib without removing what no longer exists in src/
+# (deleted modules, removed plugins): start from a clean build every time
+rm -rf "$REPO/build/lib" "$REPO"/build/bdist.* "$REPO"/src/*.egg-info
 "$PY" -m pip install --quiet --no-compile --no-warn-script-location --no-deps "$REPO"
+# nothing in the package that is not in the source tree (stale files would be loaded, e.g. old plugins)
+"$PY" - "$REPO/src/openstereo" "$B/python/lib/python3.12/site-packages/openstereo" <<'PYCHK'
+import sys
+from pathlib import Path
+src, inst = Path(sys.argv[1]), Path(sys.argv[2])
+extra = sorted(str(p.relative_to(inst)) for p in inst.rglob("*")
+               if p.is_file() and "__pycache__" not in p.parts and not (src / p.relative_to(inst)).exists())
+if extra:
+    sys.exit("files in the package that are not in src/openstereo: " + ", ".join(extra))
+PYCHK
 
 echo "==> X11 helper libraries"
 QTLIB="$B/python/lib/python3.12/site-packages/PySide6/Qt/lib"

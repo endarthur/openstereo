@@ -44,8 +44,20 @@ WINPIP=(--quiet --no-compile --no-warn-script-location --disable-pip-version-che
         --target "$SP" --platform win_amd64 --python-version 3.12 --implementation cp --abi cp312
         --only-binary=:all:)
 python3 -m pip install "${WINPIP[@]}" -r "$REPO/packaging/requirements-bundle.txt"
+# setuptools reuses build/lib without removing what no longer exists in src/
+# (deleted modules, removed plugins): start from a clean build every time
+rm -rf "$REPO/build/lib" "$REPO"/build/bdist.* "$REPO"/src/*.egg-info
 rm -rf "$WORK/wheel" && python3 -m pip wheel --quiet --no-deps -w "$WORK/wheel" "$REPO"
 python3 -m pip install "${WINPIP[@]}" --no-deps --upgrade "$WORK/wheel"/openstereo-*.whl
+python3 - "$REPO/src/openstereo" "$SP/openstereo" <<'PYCHK'
+import sys
+from pathlib import Path
+src, inst = Path(sys.argv[1]), Path(sys.argv[2])
+extra = sorted(str(p.relative_to(inst)) for p in inst.rglob("*")
+               if p.is_file() and "__pycache__" not in p.parts and not (src / p.relative_to(inst)).exists())
+if extra:
+    sys.exit("files in the package that are not in src/openstereo: " + ", ".join(extra))
+PYCHK
 
 echo "==> plugins (visible folder next to OpenStereo.exe)"
 mv "$SP/openstereo/plugins" "$B/plugins"
