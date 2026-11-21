@@ -39,14 +39,20 @@ class LayerTree(QTreeWidget):
         self.rebuild()
 
     # ------------------------------------------------------------------
-    def with_toolbar(self) -> QWidget:
-        """The tree with a QGIS-like toolbar (expand/collapse, show/hide all)."""
+    def with_toolbar(self, open_data=None) -> QWidget:
+        """The tree with a QGIS-like toolbar (open data, expand/collapse, show/hide all).
+
+        ``open_data`` is the main window's File > Open data slot; without it
+        the toolbar has no open button.
+        """
         w = QWidget()
         lay = QVBoxLayout(w)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
         from .icons import IconToolbar
         bar = IconToolbar()
+        if open_data is not None:
+            bar.add_tool("open", "Open data", "Open data files (Ctrl+O)", open_data)
         for icon_name, text, tip, slot in (
             ("expand", "Expand", "Expand all", self.expandAll),
             ("collapse", "Collapse", "Collapse all", self.collapseAll),

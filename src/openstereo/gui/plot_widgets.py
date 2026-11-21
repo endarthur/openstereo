@@ -97,7 +97,7 @@ PlotPanel = _PlotPanel  # public name: base class for the plot panels of plugins
 class StereonetPanel(_PlotPanel):
     # toolbar, in this order: (key, icon, text, tooltip); a key in MODES is a
     # mouse mode (checkable), the others are actions; None separates groups
-    MODES = ("info", "rotate", "measure", "digitize", "lasso", "polygon", "cone", "set")
+    MODES = ("info", "rotate", "measure", "digitize", "digitize_gc", "lasso", "polygon", "cone", "set")
     TOOLS = (
         ("info", "info", "Info", "Info: hover to read the attitude under the cursor; click to pick the "
                                  "nearest measurement"),
@@ -109,6 +109,9 @@ class StereonetPanel(_PlotPanel):
                                           "containing both"),
         ("digitize", "digitize", "Digitize", "Digitize: click to add measurements to a digitized dataset "
                                              "(planes: click the pole); right-click removes the last one"),
+        ("digitize_gc", "digitize_gc", "Digitize great circle",
+         "Digitize great circle: drag between two points of a great circle to add its plane to a digitized "
+         "planes dataset; right-click removes the last one"),
         None,
         ("lasso", "lasso", "Lasso", "Lasso selection: freehand selection of the current dataset "
                                     "(Shift: add, Ctrl: remove)"),
@@ -256,7 +259,7 @@ class StereonetPanel(_PlotPanel):
         if self.mode == "rotate" and self._press is not None:
             self._rotate_drag(event)
             return
-        if self.mode in ("cone", "measure") and self._press is not None:
+        if self.mode in ("cone", "measure", "digitize_gc") and self._press is not None:
             self._preview(event)
             return
         if self.mode == "set" and self._press is not None:
@@ -304,6 +307,9 @@ class StereonetPanel(_PlotPanel):
                 and event.button in (1, 3)):
             self._digitize(event)
             return
+        if self.mode == "digitize_gc" and event.button == 3:
+            self._undo_digitize()
+            return
         if event.inaxes is not self.renderer.ax or event.xdata is None or event.button != 1:
             return
         if self.mode == "info":
@@ -315,7 +321,7 @@ class StereonetPanel(_PlotPanel):
             spin = bool(QGuiApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier)
             self._press = (self._display_vec(event.xdata, event.ydata), np.asarray(self.ctl.project.view.rotation),
                            spin, np.arctan2(event.ydata, event.xdata))
-        elif self.mode in ("cone", "measure") and self._inside(event):
+        elif self.mode in ("cone", "measure", "digitize_gc") and self._inside(event):
             self._press = self._display_vec(event.xdata, event.ydata)
         elif self.mode == "set":
             self._press = self._corner(event.xdata, event.ydata)
@@ -346,6 +352,9 @@ class StereonetPanel(_PlotPanel):
         elif self.mode == "measure":
             self._measure = (a, b)
             self.redraw()
+        elif self.mode == "digitize_gc":
+            self._clear_overlay()
+            self._digitize_great_circle(a, b)
 
     def _rotate_drag(self, event):
         p0, R0, spin, ang0 = self._press
@@ -370,8 +379,7 @@ class StereonetPanel(_PlotPanel):
         item = self.ctl.current_item
         target = item if (item is not None and item.source.get("digitized")) else None
         if event.button == 3:
-            if not self.ctl.undo_digitize(target):
-                self.ctl.status.emit("Right-click removes the last point of the selected digitized dataset")
+            self._undo_digitize()
             return
         if not self._inside(event):
             return
@@ -383,7 +391,24 @@ class StereonetPanel(_PlotPanel):
             if not ok:
                 return
             kind = "planes" if choice == opts[0] else "lines"
-        it = self.ctl.digitize(target, v, kind)
+        self._report_digitized(self.ctl.digitize(target, v, kind))
+
+    def _digitize_great_circle(self, a, b):
+        """Add the plane through data-frame axes ``a`` and ``b`` (its pole is
+        a x b) to the current digitized planes dataset, or to a new one."""
+        n = np.cross(a, b)
+        if np.linalg.norm(n) < 1e-6:  # a click, or two points on one axis: no plane
+            self.ctl.status.emit("Drag between two different points of the great circle")
+            return
+        item = self.ctl.current_item
+        target = item if (item is not None and item.source.get("digitized") and item.kind == "planes") else None
+        self._report_digitized(self.ctl.digitize(target, normalize(n), "planes"))
+
+    def _undo_digitize(self):
+        if not self.ctl.undo_digitize(self.ctl.current_item):
+            self.ctl.status.emit("Right-click removes the last measurement of the selected digitized dataset")
+
+    def _report_digitized(self, it):
         self.ctl.set_current(it, None)
         d = it.data
         last = f"{d.dipdir[-1]:05.1f}/{d.dip[-1]:04.1f}" if d.kind == "planes" else f"{d.trend[-1]:05.1f}/{d.plunge[-1]:04.1f}"

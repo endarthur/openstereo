@@ -7,12 +7,13 @@ Responder ao usuário em português; código, comentários e interface em inglê
 
 ## Organização local
 
+Os comandos abaixo rodam de dentro de `openstereo/` (o repositório).
+
 ```
-OpenStereo/
-├── openstereo/      ← este repositório (git local, ainda sem remoto)
+openstereo_claude/
+├── openstereo/      ← o repositório (git local, ainda sem remoto; contém este CLAUDE.md)
 ├── releases/        ← pacotes testados pelo usuário: Linux .tar.xz, Windows .zip (fora do git)
-├── historico-zips/  ← zip do código de cada versão (openstereo-<versão>-src.zip)
-└── etc/             ← backups antigos: NUNCA ler, alterar, mover ou apagar
+└── historico-zips/  ← zip do código de cada versão (openstereo-<versão>-src.zip)
 ```
 
 O repositório foi criado a partir dos zips das versões anteriores; as tags
@@ -34,8 +35,9 @@ e está tudo bem assim).
   o zip do código da tag em `../historico-zips/` e move os pacotes para
   `../releases/`; (7) sobe a versão para aNN+1 e faz commit. Para no primeiro
   erro e não sobrescreve nada (recusa tag, zip ou pacote já existentes).
-  Quando o Claude gera o pacote no ambiente dele, os passos são os mesmos,
-  mas commit/tag/zip ficam com o usuário (passar os comandos).
+  **Pacotes e entrega são sempre do usuário** (para poupar cota): o Claude
+  não roda `release.sh` nem os `build_bundle.sh`; ao terminar uma mudança,
+  sugere a mensagem de commit e o comando de release.
   Não incrementar a versão de novo antes do próximo pacote.
 * Commits pequenos e descritivos. Ainda não há remoto; quando houver, push
   só quando o usuário pedir.
@@ -70,7 +72,19 @@ Pasta portátil (sem instalador) com `OpenStereo.exe`, compilada no Linux
 Requisitos do build: curl, objdump, rsvg-convert, zip, python3 com Pillow e
 ziglang. Não dá para rodar o resultado aqui: o teste é o usuário no Windows.
 
-Rodar a suíte inteira antes de cada entrega; ela não pode quebrar.
+## Testes
+
+* Ambiente: conda env `openstereo` (Python 3.12, mesmas versões de
+  `packaging/requirements-bundle.txt`, mais pytest). O Claude chama o Python
+  dele direto: `~/miniconda3/envs/openstereo/bin/python -m pytest ...`.
+  Recriar: `conda create -n openstereo python=3.12`, depois
+  `pip install -r packaging/requirements-bundle.txt pytest`.
+* O Claude roda só os testes do que mudou ou é novo
+  (`python -m pytest tests/test_x.py -k ...`), não a suíte inteira.
+  Testes de `test_gui.py` dependem do estado deixado pelos anteriores
+  (fixture por módulo): se um falhar sozinho, rodar o arquivo inteiro.
+* A suíte inteira roda no `release.sh`, na máquina do usuário; se quebrar,
+  o usuário avisa e o Claude corrige. Ela não pode quebrar.
 
 ## Arquitetura (detalhes em docs/ARQUITETURA.md)
 
@@ -139,7 +153,6 @@ shell.
 * Validar contra referências externas e registrar nos testes os valores de
   referência: SG2PS (paleotensão), GCMT/ISC, RFOC, FMC, PROJ (geodésia),
   PmagPy (paleomag/AMS).
-* Mudanças visíveis: conferir com captura de tela offscreen antes de entregar.
 * Listas de métodos na interface em ordem cronológica (paleotensão, diedros).
 * Barras de ferramentas: só ícones (`gui/icons.py`: SVGs na cor do texto do
   tema; `IconToolbar.add_tool` com tooltip descritivo), em todos os painéis,

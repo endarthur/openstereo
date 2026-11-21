@@ -95,7 +95,7 @@ class MainWindow(QMainWindow):
         self.tree.request_action.connect(self._tree_action)
         d1 = QDockWidget("Layers", self)
         d1.setObjectName("layers")
-        d1.setWidget(self.tree.with_toolbar())
+        d1.setWidget(self.tree.with_toolbar(open_data=self.open_data_dialog))
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, d1)
         d2 = QDockWidget("Properties", self)
         d2.setObjectName("properties")

@@ -142,6 +142,9 @@ def test_layer_toolbar_and_report_filter(window):
     w, app = window
     ctl = w.ctl
     tree = w.tree
+    from openstereo.gui.icons import IconToolbar
+    bar = tree.parentWidget().findChild(IconToolbar)
+    assert [a.text() for a in bar.actions()][:2] == ["Open data", "Expand"]
     tree.set_all_visible(False)
     _process(app)
     assert not any(it.visible for it in ctl.project.items)
@@ -707,6 +710,40 @@ def test_typed_dataset_and_digitize(window, monkeypatch):
     Ev.button = 3
     w.stereo._on_press(Ev)
     assert len(d_item.data) == 1
+    # digitize great circle: a drag between two points adds the plane containing both
+    from openstereo.core.orientation import angle_between_axes, plane_to_pole
+    w.stereo.set_mode("digitize_gc")
+    view = w.stereo.view
+    for (x0, y0), (x1, y1) in (((0.0, 0.0), (0.6, 0.0)), ((0.3, 0.5), (-0.4, 0.2))):
+        Ev.button, Ev.xdata, Ev.ydata = 1, x0, y0
+        w.stereo._on_press(Ev)
+        Ev.xdata, Ev.ydata = x1, y1
+        w.stereo._on_release(Ev)
+        a, b = view.unproject(x0, y0), view.unproject(x1, y1)
+        pole = plane_to_pole(d_item.data.dipdir[-1], d_item.data.dip[-1])
+        assert ctl.current_item is d_item
+        assert abs(float(angle_between_axes(pole, np.cross(a, b))) - 0.0) < 1e-6
+        assert abs(float(np.dot(pole, a))) < 1e-9 and abs(float(np.dot(pole, b))) < 1e-9
+    assert len(d_item.data) == 3
+    assert abs(d_item.data.dip[1] - 90.0) < 1e-6  # centre and an E point: vertical E-W plane
+    # a click without a drag adds nothing; right-click removes the last plane
+    Ev.xdata, Ev.ydata = 0.2, 0.2
+    w.stereo._on_press(Ev)
+    w.stereo._on_release(Ev)
+    assert len(d_item.data) == 3
+    Ev.button = 3
+    w.stereo._on_press(Ev)
+    assert len(d_item.data) == 2
+    # with a digitized lines dataset current, the drag starts a new planes dataset
+    lines = ctl.digitize(None, np.array([0.0, 0.0, -1.0]), "lines")
+    ctl.set_current(lines, None)
+    Ev.button, Ev.xdata, Ev.ydata = 1, 0.0, 0.0
+    w.stereo._on_press(Ev)
+    Ev.xdata = 0.5
+    w.stereo._on_release(Ev)
+    new = ctl.current_item
+    assert new is not lines and new is not d_item and new.kind == "planes" and len(new.data) == 1
+    assert len(lines.data) == 1
 
 
 def test_paleomag_workflow(window, tmp_path, monkeypatch):

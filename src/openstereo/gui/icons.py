@@ -35,6 +35,9 @@ SVG = {
     # digitize: pencil adding a point
     "digitize": f'<path d="M14.5 4.5 L19.5 9.5 L9 20 L4 20 L4 15 Z" {_S}/><line x1="12.5" y1="6.5" '
                 f'x2="17.5" y2="11.5" {_S}/><circle cx="19" cy="19" r="1.7" {_F}/>',
+    # digitize a great circle: primitive, a great circle and its two points
+    "digitize_gc": f'<circle cx="12" cy="12" r="9" {_S}/><path d="M12 3 Q4.5 12 12 21" {_S}/>'
+                   f'<circle cx="8.6" cy="8" r="1.9" {_F}/><circle cx="8.6" cy="16" r="1.9" {_F}/>',
     # lasso: free loop with a tail
     "lasso": f'<path d="M7 15.5 C2 13 3 5 12 4.5 C20 4 22 11 16 14 C13 15.5 9 15.8 7 15.5 Z" {_S}/>'
              f'<path d="M7 15.5 C6 18 8 19.5 6.5 21.5" {_S}/>',
@@ -79,6 +82,9 @@ SVG = {
     # save: floppy disk
     "save": f'<path d="M4 4 L17 4 L20 7 L20 20 L4 20 Z" {_S}/><rect x="8" y="4" width="7" height="5" {_S}/>'
             f'<rect x="7" y="13" width="10" height="7" {_S}/>',
+    # open data: open folder
+    "open": f'<path d="M3 19 L3 5.5 Q3 4.5 4 4.5 L9 4.5 L11 7 L18 7 Q19 7 19 8 L19 10.5" {_S}/>'
+            f'<path d="M3 19 L6.5 11 Q6.9 10.3 7.7 10.3 L21 10.3 L17.5 18.4 Q17.2 19 16.4 19 Z" {_S}/>',
     # layers: expand / collapse all, show / hide all, invert visibility
     "expand": f'<path d="M7 5 L12 10 L17 5 M7 13 L12 18 L17 13" {_S}/>',
     "collapse": f'<path d="M7 11 L12 6 L17 11 M7 19 L12 14 L17 19" {_S}/>',
