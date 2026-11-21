@@ -1,4 +1,4 @@
-"""Dialogs: data import (file or pasted text), rotation, merge."""
+"""Dialogs: data import (file or pasted text), rotation, merge, intersections."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -224,6 +224,59 @@ class MergeDialog(QDialog):
     def selected(self):
         return [self.list.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.list.count())
                 if self.list.item(i).checkState() == Qt.CheckState.Checked]
+
+
+class IntersectionDialog(QDialog):
+    """Choose one dataset (all pairs within it) or two (every row of the first
+    with every row of the second) for :func:`core.transforms.intersections`."""
+
+    SAME = None  # second-combo entry for "within the first dataset"
+
+    def __init__(self, items, current, min_angle: float, parent=None):
+        from ..core.transforms import INTERSECTION_GEOMETRY
+        super().__init__(parent)
+        self.setWindowTitle("Intersections")
+        self.items = [it for it in items if it.data.kind in INTERSECTION_GEOMETRY]
+        form = QFormLayout(self)
+        form.addRow(QLabel("Planes × planes give their intersection lines (β axes);\n"
+                           "lines × lines give the plane containing both.\n"
+                           "Fault datasets count as their fault planes."))
+        self.first = QComboBox()
+        self.second = QComboBox()
+        self.second.addItem("(same dataset: all pairs within it)", self.SAME)
+        for it in self.items:
+            label = f"{it.name}  ({it.kind}, n={len(it.data)})"
+            self.first.addItem(label, it)
+            self.second.addItem(label, it)
+        if current in self.items:
+            self.first.setCurrentIndex(self.items.index(current))
+        self.min_angle = _spin(0.1, 89.9, min_angle, step=1.0)
+        self.min_angle.setToolTip("Pairs closer than this to parallel are skipped: "
+                                  "their intersection is undefined or unstable")
+        self.name = QLineEdit()
+        form.addRow("Dataset", self.first)
+        form.addRow("Intersect with", self.second)
+        form.addRow("Minimum angle between pair", self.min_angle)
+        form.addRow("Name of the new dataset", self.name)
+        self.first.currentIndexChanged.connect(self._update_name)
+        self.second.currentIndexChanged.connect(self._update_name)
+        self._update_name()
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        form.addRow(bb)
+
+    def _update_name(self):
+        a, b = self.first.currentData(), self.second.currentData()
+        if a is None:
+            return
+        self.name.setText(f"{a.name} [intersections]" if b is None or b is a
+                          else f"{a.name} × {b.name} [intersections]")
+
+    def values(self):
+        """(first item, second item or None for pairs within the first, minimum angle, name)."""
+        a, b = self.first.currentData(), self.second.currentData()
+        return a, (None if b is a else b), self.min_angle.value(), self.name.text().strip()
 
 
 def default_name(path: str | Path) -> str:

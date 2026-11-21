@@ -59,6 +59,10 @@ GIS-like layer interface and interactive stereonets.
   The import dialog checks that slickenlines lie on their planes and picks
   the dip-direction or strike (RHR) convention accordingly.
 * Rotation (e.g. tilt correction) and merging of datasets.
+* Intersections (Data > Intersections): planes × planes give intersection
+  lines (β diagram), lines × lines the plane containing both; all pairs
+  within one dataset or every row of one dataset with every row of another.
+  Nearly parallel pairs are skipped and counted.
 * Projects saved as self-contained JSON (`.osproj`), figures exported to
   PNG, SVG, PDF, EPS or TIFF.
 
@@ -100,7 +104,7 @@ src/openstereo/
     density.py      density on a Fibonacci grid (cached, rotation-independent)
     faults.py       sense of slip, P/T, right dihedra, Michael inversion
     circular.py     rose-diagram statistics
-    transforms.py   rotation and merging of datasets
+    transforms.py   rotation, merging and intersections of datasets
     datasets.py     immutable datasets with cached derived quantities
     io.py           text/CSV reader
   project.py     project model: datasets, layers, styles (with UI metadata)

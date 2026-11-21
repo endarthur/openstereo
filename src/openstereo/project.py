@@ -40,6 +40,11 @@ CMAPS = ["viridis", "magma", "inferno", "plasma", "cividis", "Greys", "Blues", "
 
 GRID_DETAIL = {"crude": 500, "low": 1000, "medium": 2000, "high": 4000, "very high": 8000}
 
+# Data > Intersections: pairs closer than this to parallel are skipped (deg);
+# more pairs than the limit are refused (memory: ~100 bytes per pair).
+INTERSECTION_MIN_ANGLE = 5.0
+INTERSECTION_MAX_PAIRS = 5_000_000
+
 
 # ------------------------------------------------------------------ styles
 @dataclass

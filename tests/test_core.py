@@ -13,8 +13,10 @@ from openstereo.core.io import read_table
 from openstereo.core.orientation import (
     angle_between_axes,
     line_to_vector,
+    normalize,
     plane_to_pole,
     pole_to_plane,
+    to_lower_hemisphere,
     vector_to_line,
 )
 from openstereo.core.projection import View
@@ -351,6 +353,68 @@ def test_fault_rotation_preserves_slip_vectors():
     # stress axes rotate with the data
     a0 = fs.paleostress("michael").axes @ R.T
     assert np.all(angle_between_axes(a0, rot.paleostress("michael").axes) < 1e-4)
+
+
+# --------------------------------------------------------------- intersections
+def test_intersections_known_cases():
+    from openstereo.core.transforms import intersections
+    kw = dict(min_angle=5.0, max_pairs=1000)
+    # two limbs dipping E and W at 30 deg meet along a horizontal N-S line
+    r = intersections(PlaneSet([90.0], [30.0]), PlaneSet([270.0], [30.0]), **kw)
+    assert np.isclose(r.data.plunge[0], 0.0, atol=1e-9) and np.isclose(r.data.trend[0] % 180, 0.0, atol=1e-9)
+    # 090/45 and 000/45: line plunging NE, tan(p) = tan(45) sin(45) -> 35.26 deg
+    r = intersections(PlaneSet([90.0, 0.0], [45.0, 45.0]), **kw)
+    assert np.isclose(r.data.trend[0], 45.0) and np.isclose(r.data.plunge[0], np.degrees(np.arctan(np.sqrt(0.5))))
+    # two horizontal lines -> horizontal plane; E-W horizontal + vertical -> vertical E-W plane
+    r = intersections(LineSet([0.0, 90.0, 90.0], [0.0, 0.0, 90.0]), **kw)
+    assert r.data.kind == "planes" and r.pairs.tolist() == [[0, 1], [0, 2], [1, 2]]
+    assert np.isclose(r.data.dip[0], 0.0, atol=1e-9)
+    assert np.isclose(r.data.dip[2], 90.0) and np.isclose(r.data.dipdir[2] % 180, 0.0, atol=1e-9)
+
+
+def test_intersections_cylindrical_fold_and_pairs():
+    """Every beta axis of planes containing a fold axis is that axis (and vice versa)."""
+    from openstereo.core.orientation import vector_to_line
+    from openstereo.core.transforms import intersections
+    axis = line_to_vector(30.0, 20.0)
+    rng = np.random.default_rng(1)
+    u = normalize(np.cross(axis, [0.0, 0.0, 1.0]))
+    w = np.cross(axis, u)
+    t = rng.uniform(0, np.pi, 12)
+    poles = to_lower_hemisphere(u * np.cos(t)[:, None] + w * np.sin(t)[:, None])
+    planes = PlaneSet(*pole_to_plane(poles))
+    r = intersections(planes, min_angle=5.0, max_pairs=1000)
+    assert r.n_pairs == 66 and len(r.data) + r.n_skipped == 66
+    assert np.all(angle_between_axes(r.data.vectors, axis) < 1e-6)
+    # lines lying in one plane: every common plane is that plane
+    lines = LineSet(*vector_to_line(to_lower_hemisphere(axis * np.cos(t)[:, None] + u * np.sin(t)[:, None])))
+    pl = intersections(lines, min_angle=5.0, max_pairs=1000).data
+    assert np.all(angle_between_axes(pl.vectors, np.cross(axis, u)) < 1e-6)
+    # between two datasets: rows of a x rows of b; faults count as their planes
+    tab = read_table(DATA / "normal_faults.txt")
+    fs = FaultSet(tab.float_column(0), tab.float_column(1), tab.float_column(2), tab.float_column(3),
+                  tab.str_column(4))
+    r = intersections(fs, planes, min_angle=5.0, max_pairs=10_000)
+    assert r.n_pairs == len(fs) * 12
+    i, j = r.pairs.T
+    assert np.allclose(np.einsum("ij,ij->i", r.data.vectors, fs.planes.vectors[i]), 0, atol=1e-9)
+    assert np.allclose(np.einsum("ij,ij->i", r.data.vectors, planes.vectors[j]), 0, atol=1e-9)
+
+
+def test_intersections_refusals():
+    from openstereo.core.transforms import intersections
+    kw = dict(min_angle=5.0, max_pairs=1000)
+    with pytest.raises(ValueError, match="plane and a line"):
+        intersections(PlaneSet([0.0], [10.0]), LineSet([0.0], [10.0]), **kw)
+    with pytest.raises(ValueError, match="parallel"):
+        intersections(PlaneSet([0.0, 2.0], [40.0, 41.0]), **kw)
+    with pytest.raises(ValueError, match="limit"):
+        intersections(PlaneSet(np.arange(50.0), np.full(50, 30.0)), min_angle=5.0, max_pairs=100)
+    with pytest.raises(ValueError, match="at least two"):
+        intersections(PlaneSet([0.0], [10.0]), **kw)
+    # nearly parallel pairs are counted, not silently dropped
+    r = intersections(PlaneSet([0.0, 2.0, 90.0], [40.0, 41.0, 40.0]), **kw)
+    assert r.n_skipped == 1 and r.pairs.tolist() == [[0, 2], [1, 2]]
 
 
 # --------------------------------------------------------------- weighted / half roses

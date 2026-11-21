@@ -541,6 +541,32 @@ def test_declination_action(window, monkeypatch):
     assert {k: v.sum() for k, v in new.set_membership().items()} == {k: v.sum() for k, v in item.set_membership().items()}
 
 
+def test_intersections_action(window, monkeypatch):
+    w, app = window
+    from PySide6.QtWidgets import QDialog
+    ctl = w.ctl
+    t = read_table(DATA / "tocher.txt")
+    from openstereo.importers import guess_spec
+    item = ctl.add_item("beta", build_dataset(t, guess_spec(t)))
+    n = len(item.data)
+    monkeypatch.setattr(QDialog, "exec", lambda self: 1)  # defaults: current dataset, all pairs within it
+    w.intersections()
+    _process(app)
+    new = ctl.project.items[-1]
+    assert new.name == "beta [intersections]" and new.kind == "lines"
+    assert f"of {n * (n - 1) // 2} pairs" in new.source["operation"]
+    w.tabs.setCurrentWidget(w.stereo)
+    _process(app)
+    assert not [e for e in w.stereo.renderer.errors if "beta" in e]
+    # a plane dataset with a line dataset is refused with a message
+    from openstereo.core.datasets import LineSet
+    ctl.add_item("some lines", LineSet([10.0, 50.0], [20.0, 30.0]))
+    monkeypatch.setattr(QDialog, "exec", lambda self: (self.first.setCurrentIndex(self.items.index(item)),
+                                                      self.second.setCurrentIndex(self.second.count() - 1), 1)[-1])
+    w.intersections()
+    assert "plane and a line" in w.messages[-1]
+
+
 def test_focal_mechanisms_workflow(window, tmp_path):
     w, app = window
     ctl = w.ctl

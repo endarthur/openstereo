@@ -193,6 +193,8 @@ class LayerTree(QTreeWidget):
                     m.addAction("Add set window", lambda: self.request_action.emit("add_set"))
                     if any(lyr.kind == "set_window" for lyr in item.layers):
                         m.addAction("Datasets from sets", lambda: self.request_action.emit("sets_to_datasets"))
+                if item.kind in ("planes", "lines", "faults"):
+                    m.addAction("Intersections…", lambda: self.request_action.emit("intersections"))
                 if item.kind == "faults":
                     m.addAction("Add paleostress inversion (another method)",
                                 lambda: self.request_action.emit("add_paleostress"))

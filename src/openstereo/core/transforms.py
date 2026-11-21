@@ -1,4 +1,5 @@
-"""Operations that create new datasets: rigid rotation and merging.
+"""Operations that create new datasets: rigid rotation, merging and
+intersections.
 
 Rotation is used e.g. to restore bedding to horizontal (tilt correction) or
 to undo a fold limb rotation. Rotations follow the right-hand rule about the
@@ -6,13 +7,15 @@ given axis (looking down the axis, positive angles are clockwise).
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
 
 from .datasets import AzimuthSet, FaultSet, LineSet, PlaneSet, SmallCircleSet
-from .orientation import line_to_vector, normalize, pole_to_plane, vector_to_line
+from .orientation import line_to_vector, normalize, pole_to_plane, to_lower_hemisphere, vector_to_line
 from .projection import rotation_matrix
 
-__all__ = ["rotate_dataset", "merge_datasets"]
+__all__ = ["rotate_dataset", "merge_datasets", "intersections", "IntersectionResult"]
 
 
 def rotate_dataset(data, axis_trend: float, axis_plunge: float, angle_deg: float):
@@ -118,3 +121,68 @@ def correct_declination(data, declination_east_deg: float):
     if t.correct_declination is not None:  # dataset type of a plugin
         return t.correct_declination(data, dlt)
     raise ValueError(f"cannot correct {data.kind} data")
+
+
+# ------------------------------------------------------------------ intersections
+INTERSECTION_GEOMETRY = {"planes": "planes", "faults": "planes", "lines": "lines"}
+
+
+def _intersection_axes(data) -> tuple[str, np.ndarray]:
+    """(geometry, axes): plane normals (fault planes for faults) or line vectors."""
+    geom = INTERSECTION_GEOMETRY.get(data.kind)
+    if geom is None:
+        raise ValueError(f"intersections need planes, faults or lines, not {data.kind}")
+    return geom, (data.planes.vectors if data.kind == "faults" else data.vectors)
+
+
+@dataclass(frozen=True)
+class IntersectionResult:
+    data: object            # LineSet (planes x planes) or PlaneSet (lines x lines)
+    pairs: np.ndarray       # (n, 2) rows of the input dataset(s) of each intersection
+    n_pairs: int            # pairs examined
+    n_skipped: int          # pairs left out because they were (nearly) parallel
+
+
+def intersections(a, b=None, *, min_angle: float, max_pairs: int) -> IntersectionResult:
+    """Intersections of every pair of planes (-> lines) or of lines (-> the
+    plane that contains both).
+
+    With ``b`` None all pairs i < j of ``a`` are used; otherwise every row of
+    ``a`` with every row of ``b`` (``pairs[:, 0]`` indexes ``a`` and
+    ``pairs[:, 1]`` indexes ``b``). Faults count as their planes. Pairs whose
+    angle (between planes, or between lines) is below ``min_angle`` degrees
+    are skipped, since their intersection is undefined or unstable. Raises if
+    more than ``max_pairs`` pairs would be examined.
+    """
+    if not 0.0 < min_angle < 90.0:
+        raise ValueError("the minimum angle must be between 0 and 90 degrees")
+    ga, va = _intersection_axes(a)
+    if b is None:
+        gb, vb = ga, va
+        i, j = np.triu_indices(len(va), k=1)
+    else:
+        gb, vb = _intersection_axes(b)
+        if ga != gb:
+            raise ValueError("intersect planes with planes or lines with lines "
+                             "(a plane and a line meet at a point, not along a direction)")
+        i, j = (x.ravel() for x in np.meshgrid(np.arange(len(va)), np.arange(len(vb)), indexing="ij"))
+    n_pairs = len(i)
+    if n_pairs == 0:
+        raise ValueError("no pairs to intersect (a dataset needs at least two rows)")
+    if n_pairs > max_pairs:
+        raise ValueError(f"{n_pairs:,} pairs exceeds the limit of {max_pairs:,}; use subsets of the data")
+    c = np.cross(va[i], vb[j])
+    # |a x b| = sin(angle between the axes)
+    keep = np.linalg.norm(c, axis=1) >= np.sin(np.radians(min_angle))
+    if not keep.any():
+        raise ValueError(f"all {n_pairs} pairs are within {min_angle:g} degrees of parallel")
+    axes = to_lower_hemisphere(normalize(c[keep]))
+    if ga == "planes":
+        t, p = vector_to_line(axes)
+        data = LineSet(t, p)
+    else:
+        dd, d = pole_to_plane(axes)
+        data = PlaneSet(dd, d)
+    pairs = np.column_stack((i[keep], j[keep]))
+    pairs.setflags(write=False)
+    return IntersectionResult(data, pairs, n_pairs, int(n_pairs - keep.sum()))

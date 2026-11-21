@@ -24,10 +24,11 @@ from PySide6.QtWidgets import (
 
 from .. import __version__
 from ..core.io import read_table
-from ..core.transforms import merge_datasets, rotate_dataset
-from ..project import GRID_DETAIL, Layer, PaleostressStyle, RoseStyle
+from ..core.transforms import intersections, merge_datasets, rotate_dataset
+from ..project import (GRID_DETAIL, INTERSECTION_MAX_PAIRS, INTERSECTION_MIN_ANGLE, Layer, PaleostressStyle,
+                       RoseStyle)
 from .controller import ProjectController
-from .dialogs import ImportDialog, MergeDialog, PasteDialog, RotateDialog, default_name
+from .dialogs import ImportDialog, IntersectionDialog, MergeDialog, PasteDialog, RotateDialog, default_name
 from .layer_tree import LayerTree
 from .. import registry as R
 from .plot_widgets import FabricPanel, PaleostressPanel, ReportPanel, RosePanel, StereonetPanel, View3DPanel
@@ -152,6 +153,7 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         self._act(m, "Rotate dataset…", lambda: self._tree_action("rotate"))
         self._act(m, "Merge datasets…", self.merge)
+        self._act(m, "Intersections…", self.intersections)
         self._act(m, "Export data…", lambda: self._tree_action("export_data"))
         self._act(m, "Remove dataset", lambda: self._tree_action("remove"), QKeySequence.StandardKey.Delete)
         self._plugin_actions(m, "Data", separator=True)
@@ -338,6 +340,8 @@ class MainWindow(QMainWindow):
             method = next((m for m in METHODS if m not in used), "angelier")
             self.ctl.add_layer(item, Layer("paleostress", PaleostressStyle(method=method), True))
             self.show_panel("stereonet")
+        elif action == "intersections":
+            self.intersections()
         elif action == "split_cd":
             self.split_by_cd(item)
         elif action.startswith("plugin:"):
@@ -438,6 +442,26 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Merge", str(exc))
             return
         self.ctl.add_item(dlg.name.text(), data, {"operation": "merge of " + ", ".join(it.name for it in items)})
+
+    def intersections(self):
+        dlg = IntersectionDialog(self.ctl.project.items, self.ctl.current_item, INTERSECTION_MIN_ANGLE, self)
+        if not dlg.items:
+            QMessageBox.information(self, "Intersections", "Open a dataset of planes, faults or lines first.")
+            return
+        if not dlg.exec():
+            return
+        a, b, min_angle, name = dlg.values()
+        try:
+            res = intersections(a.data, None if b is None else b.data,
+                                min_angle=min_angle, max_pairs=INTERSECTION_MAX_PAIRS)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Intersections", str(exc))
+            return
+        what = f"all pairs within '{a.name}'" if b is None else f"'{a.name}' × '{b.name}'"
+        op = (f"intersections of {what}: {len(res.data)} of {res.n_pairs} pairs "
+              f"({res.n_skipped} within {min_angle:g}° of parallel skipped)")
+        self.ctl.add_item(name or "intersections", res.data, {"operation": op})
+        self.statusBar().showMessage(op, 10000)
 
     def correct_declination(self, item):
         """New dataset with azimuths converted from magnetic to true north
