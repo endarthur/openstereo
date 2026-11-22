@@ -107,14 +107,47 @@ def tendency_levels(values: np.ndarray, style) -> np.ndarray:
     raise ValueError(f"unknown dilation tendency level mode {mode!r}")
 
 
+CONTOUR_ENGINES = ("sphere", "triangulation")
+
+
 class StereonetRenderer:
-    def __init__(self, figure):
+    """Draws a project on a matplotlib figure.
+
+    ``contour_engine``: "sphere" contours density and dihedra maps once on
+    the sphere and re-projects them for each view (fast rotation, see
+    :mod:`.spherecontour`); "triangulation" triangulates the projected nodes
+    and runs ``tricontourf`` for every view.
+
+    While drawing, artists that follow the view rotation register an update
+    function (:meth:`mover`); :mod:`.blit` uses them to rotate without
+    redrawing the figure. Other view-dependent artists of a layer are hidden
+    during such a drag.
+    """
+
+    def __init__(self, figure, contour_engine: str = "sphere"):
         self.fig = figure
         self.ax = None
         self.cax = None
         self.view: View | None = None
         self.primitive: Circle | None = None
         self.errors: list[str] = []
+        if contour_engine not in CONTOUR_ENGINES:
+            raise ValueError(f"unknown contour engine {contour_engine!r}")
+        self.contour_engine = contour_engine
+        self.movers: list[tuple] = []  # (artist, update(view)) of the last draw
+        self.drag_hidden: list = []  # view-dependent artists that cannot be moved
+        self.static_artists: list = []  # drawn once per view settings (net grid)
+        self.vs = None
+
+    def mover(self, artist, update):
+        """Register an artist drawn for the current view and the function
+        ``update(view)`` that moves it to another view (fast rotation).
+        For the drawing functions of plugin layers too."""
+        self.movers.append((artist, update))
+        return artist
+
+    def _new_artists(self, before: set) -> list:
+        return [a for a in self.ax.get_children() if id(a) not in before]
 
     # ------------------------------------------------------------------
     def setup_axes(self, vs):
@@ -132,13 +165,17 @@ class StereonetRenderer:
         self.errors = []
         self.pending_bootstrap = []  # (item, layer) whose bootstrap is not computed yet
         self._symbol_drawn = False
+        self.movers, self.drag_hidden, self.static_artists = [], [], []
+        self.vs = vs
         self.setup_axes(vs)
         ax = self.ax
         fs = vs.font_size
         self.primitive = Circle((0, 0), 1.0, transform=ax.transData, fill=False, lw=1.2,
                                 ec="black", zorder=500)
         ax.add_patch(Circle((0, 0), 1.0, fc="white", ec="none", zorder=-10))
+        before = {id(a) for a in ax.get_children()}
         self._draw_net(vs, view)
+        self.drag_hidden += [a for a in self._new_artists(before) if a not in self.static_artists]
         legend_handles = []
         colorbar_done = False
         counter = 0
@@ -153,11 +190,16 @@ class StereonetRenderer:
                     continue
                 counter += 1
                 z = layer.type.zbase + counter
+                before = {id(a) for a in ax.get_children()}
+                n_movers = len(self.movers)
                 try:
                     h, cs = self._draw_layer(item, layer, view, z, fs)
                 except ValueError as exc:  # parameter problems are shown, not hidden
                     self.errors.append(f"{item.name} / {layer.label}: {exc}")
                     continue
+                finally:
+                    moved = {id(a) for a, _ in self.movers[n_movers:]}
+                    self.drag_hidden += [a for a in self._new_artists(before) if id(a) not in moved]
                 legend_handles.extend(h)
                 if cs is not None and getattr(layer.style, "colorbar", False) and not colorbar_done:
                     self._colorbar(cs, layer, item, fs)
@@ -168,8 +210,9 @@ class StereonetRenderer:
                 if idx is None or len(idx) == 0 or not item.visible:
                     continue
                 X, Y = item.plot_xy(view, idx)
-                ax.plot(X, Y, ls="none", marker="o", ms=9, mfc="none", mec="#ffcc00", mew=2.0,
-                        zorder=700, clip_on=False)
+                (ring,) = ax.plot(X, Y, ls="none", marker="o", ms=9, mfc="none", mec="#ffcc00", mew=2.0,
+                                  zorder=700, clip_on=False)
+                self.mover(ring, lambda vw, a=ring, it=item, i=idx: a.set_data(*it.plot_xy(vw, i)))
         ax.add_patch(self.primitive)
         if vs.legend and legend_handles:
             ax.legend(handles=legend_handles, loc="upper left", bbox_to_anchor=(1.02, 1.0),
@@ -187,7 +230,7 @@ class StereonetRenderer:
             # a rotating tracing), so it is drawn with an un-rotated view.
             fixed = View(view.projection, "lower")
             X, Y = project_polylines(net_grid_polylines(vs.grid_spacing), fixed, axial=False)
-            ax.plot(X, Y, color=vs.grid_color, lw=0.5, zorder=GRID_Z)
+            self.static_artists += ax.plot(X, Y, color=vs.grid_color, lw=0.5, zorder=GRID_Z)
         if view.is_rotated:
             # geographic horizontal plane and vertical
             Xh, Yh = lower_great_circles(np.array([[0.0, 0.0, 1.0]]), view)
@@ -234,12 +277,14 @@ class StereonetRenderer:
             (h,) = ax.plot(X, Y, ls="none", marker=st.marker, ms=st.size, mfc=st.color,
                            mec=edge_for(st.marker, st.color, st.edgecolor), mew=st.edgewidth, alpha=st.alpha, zorder=z, label=f"{name} ({layer.label.lower()})",
                            clip_on=False)
+            self._move_axes(h, v)
             handles.append(h)
         elif k in ("great_circles", "fault_planes"):
             v = d.vectors if k == "great_circles" else d.planes.vectors
             X, Y = lower_great_circles(v, view)
             (h,) = ax.plot(X, Y, color=st.color, lw=st.width, ls=st.linestyle, alpha=st.alpha, zorder=z,
                            label=f"{name} ({layer.label.lower()})")
+            self._move_great_circles(h, v)
             handles.append(h)
         elif k == "contours":
             if len(d) < 1:
@@ -266,6 +311,7 @@ class StereonetRenderer:
                 (h,) = ax.plot([X], [Y], ls="none", marker=st.marker, ms=st.size, mfc=c, mec=edge_for(st.marker, c, "black"),
                                mew=0.6, zorder=z + 0.5, label=f"{name} V{i + 1} {t:05.1f}/{p:04.1f}",
                                clip_on=False)
+                self._move_axes(h, e.eigenvectors[i])
                 handles.append(h)
                 if st.labels:
                     self._label(X, Y, f"V{i + 1}", fs, z)
@@ -273,6 +319,7 @@ class StereonetRenderer:
                 X, Y = lower_great_circles(e.eigenvectors[2][None], view)
                 (h,) = ax.plot(X, Y, color=st.girdle_color, lw=1.2, ls="--", zorder=z,
                                label=f"{name} best-fit girdle")
+                self._move_great_circles(h, e.eigenvectors[2][None])
                 handles.append(h)
         elif k == "fisher":
             f = d.fisher(st.confidence)
@@ -283,20 +330,26 @@ class StereonetRenderer:
             (h,) = ax.plot([X], [Y], ls="none", marker=st.marker, ms=st.size, mfc=st.color,
                            mec=edge_for(st.marker, st.color, "black"), mew=0.6, zorder=z + 0.5, clip_on=False,
                            label=f"{name} mean {t:05.1f}/{p:04.1f}")
+            self._move_axes(h, f.mean)
             handles.append(h)
             if st.cone and 0 < f.alpha < 90:
-                X, Y = project_polylines(small_circle_points(f.mean, f.alpha), view, axial=True)
+                pts = small_circle_points(f.mean, f.alpha)
+                X, Y = project_polylines(pts, view, axial=True)
                 (h,) = ax.plot(X, Y, color=st.cone_color, lw=st.cone_width, zorder=z,
                                label=f"{name} α{100 * st.confidence:g} = {f.alpha:.1f}°")
+                self._move_polylines(h, pts)
                 handles.append(h)
         elif k == "small_circles":
-            X, Y = project_polylines(small_circle_points(d.vectors, d.alpha), view, axial=True)
+            pts = small_circle_points(d.vectors, d.alpha)
+            X, Y = project_polylines(pts, view, axial=True)
             (h,) = ax.plot(X, Y, color=st.color, lw=st.width, ls=st.linestyle, zorder=z,
                            label=f"{name} (small circles)")
+            self._move_polylines(h, pts)
             handles.append(h)
             if st.axes:
                 X, Y = view.project_axes(d.vectors)
-                ax.plot(X, Y, ls="none", marker=st.axis_marker, ms=st.axis_size, color=st.color, zorder=z)
+                (a,) = ax.plot(X, Y, ls="none", marker=st.axis_marker, ms=st.axis_size, color=st.color, zorder=z)
+                self._move_axes(a, d.vectors)
         elif k in ("angelier", "slip_linear"):
             handles += self._fault_arrows(item, layer, view, z)
         elif k == "pt_axes":
@@ -305,6 +358,7 @@ class StereonetRenderer:
                 X, Y = view.project_axes(vecs)
                 (h,) = ax.plot(X, Y, ls="none", marker=mk, ms=st.size, mfc=col, mec="black", mew=0.6,
                                zorder=z, label=f"{name} {lab} axes", clip_on=False)
+                self._move_axes(h, vecs)
                 handles.append(h)
         elif k == "paleostress":
             h_p, cs = self._paleostress(item, layer, view, z, fs)
@@ -594,7 +648,22 @@ class StereonetRenderer:
         t = self.ax.text(float(X) + 0.03, float(Y) + 0.03, text, fontsize=fs, zorder=z + 1, clip_on=False)
         t.set_path_effects([patheffects.withStroke(linewidth=2.5, foreground="white")])
 
+    # movers of common artists (rotation without redrawing)
+    DRAFT_GREAT_CIRCLE_POINTS = 61  # per great circle while dragging (181 in a full draw)
+
+    def _move_axes(self, artist, v):
+        self.mover(artist, lambda vw, a=artist, v=v: a.set_data(*(np.atleast_1d(c) for c in vw.project_axes(v))))
+
+    def _move_great_circles(self, artist, normals):
+        n = self.DRAFT_GREAT_CIRCLE_POINTS
+        self.mover(artist, lambda vw, a=artist, v=normals: a.set_data(*lower_great_circles(v, vw, n=n)))
+
+    def _move_polylines(self, artist, pts, axial=True):
+        self.mover(artist, lambda vw, a=artist, p=pts: a.set_data(*project_polylines(p, vw, axial=axial)))
+
     def _contour(self, nodes, values, st, view: View, z):
+        if self.contour_engine == "sphere":
+            return self._sphere_contour(nodes, values, st, view, z)
         ax = self.ax
         pts = np.vstack((nodes, -nodes))
         vals = np.concatenate((values, values))
@@ -614,6 +683,17 @@ class StereonetRenderer:
             if cs is None:
                 cs = cl
         return cs
+
+    def _sphere_contour(self, nodes, values, st, view: View, z):
+        from .spherecontour import contour_artist
+        levels = contour_levels(np.concatenate((values, values)), st)
+        art = contour_artist(self.ax, nodes, values, levels, cmap=st.cmap, filled=st.filled, lines=st.lines,
+                             line_color=st.line_color, line_width=st.line_width, zorder=z)
+        art.update(view.rotation, view.projection, view.hemisphere)
+        upd = lambda vw, a=art: a.update(vw.rotation, vw.projection, vw.hemisphere)  # noqa: E731
+        for i, a in enumerate(art.artists):
+            self.mover(a, upd if i == 0 else (lambda vw: None))  # one update moves both
+        return art.mappable() if st.filled else None  # (no colour bar for lines only)
 
     def _region(self, nodes, mask, view: View, z, color, *, fill_alpha, ls="-", lw=1.4):
         """Outline (and optionally fill) a set of grid nodes (axial: mask applies to +-nodes)."""
@@ -637,7 +717,8 @@ class StereonetRenderer:
         v, n_top = res.max_direction
         X, Y = view.project_axes(v)
         t, p = vector_to_line(v)
-        self.ax.plot([X], [Y], marker="x", color="black", ms=8, mew=1.5, zorder=z + 1)
+        (h,) = self.ax.plot([X], [Y], marker="x", color="black", ms=8, mew=1.5, zorder=z + 1)
+        self._move_axes(h, v)
         self._label(X, Y, f"max {res.maximum:.3g} {res.units}\n{float(t):05.1f}/{float(p):04.1f}", fs - 1, z)
 
     def _colorbar(self, cs, layer, item, fs):

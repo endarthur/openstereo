@@ -22,26 +22,56 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt
 
 from ..core.io import Table, parse_table
-from ..i18n import _
-from ..importers import IMPORT_TYPES, ImportSpec, build_dataset, fault_line_misfit, guess_spec
+from ..i18n import N_, _
+from ..importers import (DEFAULT_MAX_MISFIT, FAULT_KINDS, IMPORT_TYPES, ImportSpec, build_dataset,
+                         fault_line_misfit, guess_spec, rejected_faults)
 
 PREVIEW_ROWS = 200
+DELIMITER_LABELS = {"whitespace": N_("spaces or tabs"), "\t": N_("tab"), ",": N_("comma"), ";": N_("semicolon")}
 
 
 class ImportDialog(QDialog):
-    """Choose how the columns of a table become a dataset."""
+    """Choose how the columns of a table become a dataset.
 
-    def __init__(self, table: Table, name: str, parent=None):
+    ``reload(delimiter=, header=, sheet=) -> Table`` re-reads the source with
+    other reading options (delimiter, header row, worksheet); without it those
+    options are not offered."""
+
+    def __init__(self, table: Table, name: str, parent=None, reload=None):
         super().__init__(parent)
         self.setWindowTitle(_("Import data — {source}").format(source=table.source))
-        self.resize(720, 560)
+        self.resize(720, 600)
         self.table = table
+        self._reload = reload
         self.result_data = None
         self.spec = guess_spec(table)
         lay = QVBoxLayout(self)
         form = QFormLayout()
         self.name = QLineEdit(name)
         form.addRow(_("Dataset name"), self.name)
+        # reading options
+        self.sheet = self.delimiter = self.header = None
+        if reload is not None:
+            if table.sheets:
+                self.sheet = QComboBox()
+                for sh in table.sheets:
+                    self.sheet.addItem(sh, sh)
+                self.sheet.setCurrentIndex(max(0, self.sheet.findData(table.sheet)))
+                self.sheet.currentIndexChanged.connect(self._reread)
+                form.addRow(_("Worksheet"), self.sheet)
+            else:
+                self.delimiter = QComboBox()
+                self.delimiter.addItem(_("automatic"), None)
+                for key, label in DELIMITER_LABELS.items():
+                    self.delimiter.addItem(_(label), key)
+                self.delimiter.currentIndexChanged.connect(self._reread)
+                form.addRow(_("Column delimiter"), self.delimiter)
+            self.header = QComboBox()
+            self.header.addItem(_("automatic"), None)
+            self.header.addItem(_("yes"), True)
+            self.header.addItem(_("no"), False)
+            self.header.currentIndexChanged.connect(self._reread)
+            form.addRow(_("First row is a header"), self.header)
         self.kind = QComboBox()
         for k, t in IMPORT_TYPES.items():
             self.kind.addItem(_(t.label), k)
@@ -50,22 +80,18 @@ class ImportDialog(QDialog):
         lay.addLayout(form)
         self.col_form = QFormLayout()
         lay.addLayout(self.col_form)
-        delim = _("whitespace") if table.delimiter == "whitespace" else repr(table.delimiter)
-        info = QLabel(_("{rows} rows, {columns} columns, delimiter: {delimiter}").format(
-            rows=len(table.rows), columns=table.n_columns, delimiter=delim)
-            + (_(", header detected") if table.header else ""))
-        lay.addWidget(info)
+        self.misfit = _spin(0.5, 89.0, DEFAULT_MAX_MISFIT, 1.0, 1)
+        self.misfit.setSuffix("°")
+        self.misfit.setToolTip(_("Faults whose slickenline is farther than this from the plane are left out "
+                                 "(the slickenline of the others is projected onto the plane)"))
+        self.misfit.valueChanged.connect(self._update_check)
+        self.misfit_row = QFormLayout()
+        self.misfit_row.addRow(_("Max. slickenline–plane angle"), self.misfit)
+        lay.addLayout(self.misfit_row)
+        self.info = QLabel()
+        lay.addWidget(self.info)
         self.preview = QTableWidget()
         self.preview.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        names = table.column_names()
-        self.preview.setColumnCount(len(names))
-        self.preview.setHorizontalHeaderLabels(names)
-        rows = table.rows[:PREVIEW_ROWS]
-        self.preview.setRowCount(len(rows))
-        self.preview.setVerticalHeaderLabels([str(n) for n in table.line_numbers[:PREVIEW_ROWS]])
-        for i, r in enumerate(rows):
-            for j, v in enumerate(r):
-                self.preview.setItem(i, j, QTableWidgetItem(v))
         lay.addWidget(self.preview, 1)
         self.check = QLabel()
         self.check.setWordWrap(True)
@@ -80,6 +106,49 @@ class ImportDialog(QDialog):
         lay.addWidget(bb)
         self.kind.currentIndexChanged.connect(self._kind_changed)
         self._combos: list[QComboBox] = []
+        self._show_table()
+        self._build_columns(self.spec.columns)
+
+    # ------------------------------------------------------------ table
+    def _show_table(self):
+        table = self.table
+        if table.sheet is not None:
+            how = _("worksheet {sheet}").format(sheet=table.sheet)
+        else:
+            how = _("delimiter: {delimiter}").format(
+                delimiter=_(DELIMITER_LABELS[table.delimiter]) if table.delimiter in DELIMITER_LABELS else table.delimiter)
+        self.info.setText(_("{rows} rows, {columns} columns, {how}").format(
+            rows=len(table.rows), columns=table.n_columns, how=how)
+            + (_(", header detected") if table.header else ""))
+        names = table.column_names()
+        self.preview.clear()
+        self.preview.setColumnCount(len(names))
+        self.preview.setHorizontalHeaderLabels(names)
+        rows = table.rows[:PREVIEW_ROWS]
+        self.preview.setRowCount(len(rows))
+        self.preview.setVerticalHeaderLabels([str(n) for n in table.line_numbers[:PREVIEW_ROWS]])
+        for i, r in enumerate(rows):
+            for j, v in enumerate(r):
+                self.preview.setItem(i, j, QTableWidgetItem(v))
+
+    def _reread(self):
+        kw = {"header": self.header.currentData()}
+        if self.sheet is not None:
+            kw["sheet"] = self.sheet.currentData()
+        if self.delimiter is not None:
+            kw["delimiter"] = self.delimiter.currentData()
+        try:
+            table = self._reload(**kw)
+        except (OSError, ValueError) as exc:
+            self.error.setText(str(exc))
+            return
+        self.error.setText("")
+        self.table = table
+        self._show_table()
+        self.spec = guess_spec(table)
+        self.kind.blockSignals(True)
+        self.kind.setCurrentIndex(list(IMPORT_TYPES).index(self.spec.kind))
+        self.kind.blockSignals(False)
         self._build_columns(self.spec.columns)
 
     def _kind_changed(self):
@@ -101,22 +170,29 @@ class ImportDialog(QDialog):
             cb.currentIndexChanged.connect(self._update_check)
             self.col_form.addRow(_("{field} column").format(field=_(f)), cb)
             self._combos.append(cb)
+        self.misfit_row.setRowVisible(0, kind in FAULT_KINDS)
         self._update_check()
+
+    def _current_spec(self) -> ImportSpec:
+        kind = self.kind.currentData()
+        return ImportSpec(kind, [cb.currentData() for cb in self._combos],
+                          self.misfit.value() if kind in FAULT_KINDS else None)
 
     def _update_check(self):
         """For faults, show how far the slickenlines are from their planes
-        with the chosen convention (they should lie on the planes)."""
-        kind = self.kind.currentData()
-        if kind not in ("faults", "faults_rhr"):
+        with the chosen convention (they should lie on the planes), and which
+        faults are left out."""
+        spec = self._current_spec()
+        if spec.kind not in FAULT_KINDS:
             self.check.setText("")
             return
-        spec = ImportSpec(kind, [cb.currentData() for cb in self._combos])
         try:
             mean, mx = fault_line_misfit(self.table, spec)
+            rejected = rejected_faults(self.table, spec)
         except ValueError as exc:
             self.check.setText(f"<span style='color:#b2182b'>{exc}</span>")
             return
-        other = "faults_rhr" if kind == "faults" else "faults"
+        other = "faults_rhr" if spec.kind == "faults" else "faults"
         try:
             mean_o = fault_line_misfit(self.table, ImportSpec(other, spec.columns))[0]
         except ValueError:
@@ -127,10 +203,23 @@ class ImportDialog(QDialog):
             hint = (" " + _("With '{type}' the mean would be {mean:.1f}°.").format(
                 type=_(IMPORT_TYPES[other].label), mean=mean_o) if mean_o < mean else "")
             msg = f"<span style='color:#b2182b'><b>{_('Check the columns:')}</b> {msg}{hint}</span>"
+        if rejected:
+            unit = _("rows") if self.table.sheet is not None else _("lines")
+            where = ", ".join(str(n) for n in rejected[:30]) + (" …" if len(rejected) > 30 else "")
+            msg += "<br>" + _("{n} of {total} faults left out (slickenline more than {angle:g}° from the plane), "
+                              "{unit} {where}").format(n=len(rejected), total=len(self.table.rows),
+                                                      angle=spec.max_misfit, unit=unit, where=where)
+        try:
+            codes = {c.strip().lower() for c in self.table.str_column(spec.columns[4], missing="")}
+        except ValueError:
+            codes = set()
+        if "l" in codes and "r" in codes:
+            msg += "<br>" + _("Note: both L and R appear as sense codes. L is read as sinistral but R as "
+                              "reverse (not dextral; use D for dextral).")
         self.check.setText(msg)
 
     def _accept(self):
-        spec = ImportSpec(self.kind.currentData(), [cb.currentData() for cb in self._combos])
+        spec = self._current_spec()
         try:
             self.result_data = build_dataset(self.table, spec)
         except ValueError as exc:
@@ -163,6 +252,9 @@ class PasteDialog(QDialog):
     def _accept(self):
         try:
             self.table = parse_table(self.text.toPlainText(), source="pasted data")
+            text = self.text.toPlainText()
+            self.reload = lambda delimiter=None, header=None, sheet=None: parse_table(
+                text, source="pasted data", delimiter=delimiter, header=header)
         except ValueError as exc:
             self.error.setText(str(exc))
             return

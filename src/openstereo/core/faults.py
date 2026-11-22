@@ -11,11 +11,16 @@ Conventions
 * Stress is *tension positive*: sigma1 (most compressive) is the most negative
   principal stress / eigenvalue.
 
-Sense codes (case-insensitive, compatible with OpenStereo 0.1 files)
-    normal:    N, 2, -        reverse/inverse: I, R, 1, +
-    dextral:   D, 3           sinistral:       S, L, 4
-    unknown:   U, F, 0, 5, ?  (slip vector sign undefined - excluded from
-               kinematic and dynamic analyses, but still plotted)
+Sense codes (case-insensitive, the whole code must match; compatible with
+OpenStereo 0.1 files)
+    normal:    N, 2, -, normal
+    reverse:   I, R, 1, +, reverse, inverse, thrust
+    dextral:   D, 3, dextral, right-lateral
+    sinistral: S, L, 4, sinistral, left, left-lateral
+    unknown:   U, F, 0, 5, ?, empty, unknown (slip vector sign undefined -
+               excluded from kinematic and dynamic analyses, but still plotted)
+Note that R is *reverse* (as in Angelier's and T-TECTO files), while L is
+sinistral.
 
 Dextral = the opposite block moves to the right for an observer standing on
 either block. With t = right-hand-rule strike direction, dextral slip of the
@@ -43,6 +48,7 @@ from .orientation import (
 __all__ = [
     "SENSE_CODES",
     "parse_sense",
+    "parse_senses",
     "slip_vectors",
     "pt_axes",
     "right_dihedra",
@@ -50,12 +56,13 @@ __all__ = [
 ]
 
 SENSE_CODES = {
-    "normal": ("n", "2", "-"),
-    "reverse": ("i", "r", "1", "+"),
-    "dextral": ("d", "3"),
-    "sinistral": ("s", "l", "4"),
-    "unknown": ("u", "f", "0", "5", "?", ""),
+    "normal": ("n", "2", "-", "normal"),
+    "reverse": ("i", "r", "1", "+", "reverse", "inverse", "thrust"),
+    "dextral": ("d", "3", "dextral", "right-lateral", "right lateral"),
+    "sinistral": ("s", "l", "4", "sinistral", "left", "left-lateral", "left lateral"),
+    "unknown": ("u", "f", "0", "5", "?", "", "unknown"),
 }
+_CODE_TO_SENSE = {c: name for name, codes in SENSE_CODES.items() for c in codes}
 
 
 def parse_sense(code) -> str:
@@ -63,11 +70,25 @@ def parse_sense(code) -> str:
     c = str(code).strip().lower()
     if c.endswith(".0"):
         c = c[:-2]
-    c = c[:1] if c not in ("",) else c
-    for name, codes in SENSE_CODES.items():
-        if c in codes:
-            return name
-    raise ValueError(f"unknown sense-of-slip code {code!r}")
+    try:
+        return _CODE_TO_SENSE[c]
+    except KeyError:
+        raise ValueError(f"unknown sense-of-slip code {code!r}") from None
+
+
+def parse_senses(codes, line_numbers=None) -> list[str]:
+    """parse_sense for a column; unknown codes are listed with their lines."""
+    out, bad = [], []
+    for k, c in enumerate(codes):
+        try:
+            out.append(parse_sense(c))
+        except ValueError:
+            bad.append((c, line_numbers[k] if line_numbers is not None else k + 1))
+    if bad:
+        where = "; ".join(f"{c!r} (line {ln})" for c, ln in bad[:10]) + (" …" if len(bad) > 10 else "")
+        raise ValueError(f"unknown sense-of-slip codes: {where}. Accepted: "
+                         + ", ".join(f"{k}: {'/'.join(v for v in vs if v)}" for k, vs in SENSE_CODES.items()))
+    return out
 
 
 def slip_vectors(dipdir, dip, trend, plunge, senses) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
@@ -92,7 +113,7 @@ def slip_vectors(dipdir, dip, trend, plunge, senses) -> tuple[np.ndarray, np.nda
         )
     s = line - np.sum(line * n, axis=1, keepdims=True) * n
     s = normalize(s)
-    names = np.array([parse_sense(c) for c in senses])
+    names = np.array(parse_senses(senses))
     strike = line_to_vector(np.asarray(dipdir, float) - 90.0, 0.0)  # RHR strike
     sign = np.ones(len(names))
     down = s[:, 2] < 0.0

@@ -893,3 +893,83 @@ def test_translated_menus(window):
     finally:
         i18n.install("en")
     assert [a.text() for a in w.menuBar().actions()][0] == "&File"
+
+
+def test_import_dialog_reading_options(window, tmp_path, monkeypatch):
+    """Delimiter / header / worksheet choices re-read the file; the fault
+    misfit filter lists the faults left out; a plugin whose format check
+    raises does not stop a file from opening (a36 report, S2)."""
+    w, app = window
+    from openstereo import registry as R
+    from openstereo.core.io import read_table
+    from openstereo.gui.dialogs import ImportDialog
+    p = tmp_path / "semi.txt"
+    p.write_text("a;b\n120;45\n130;40\n")
+    dlg = ImportDialog(read_table(p), "semi", w, reload=lambda **kw: read_table(p, **kw))
+    assert dlg.table.delimiter == ";" and dlg.table.header == ["a", "b"]
+    dlg.header.setCurrentIndex(dlg.header.findData(False))
+    assert dlg.table.header is None and len(dlg.table.rows) == 3
+    dlg.delimiter.setCurrentIndex(dlg.delimiter.findData("whitespace"))
+    assert dlg.table.n_columns == 1
+    dlg.close()
+    f = tmp_path / "faults.txt"
+    f.write_text("90 60 90 60 N\n180 45 180 35 N\n0 50 0 10 N\n")
+    dlg = ImportDialog(read_table(f), "f", w, reload=lambda **kw: read_table(f, **kw))
+    assert dlg.kind.currentData() == "faults"
+    assert "1 of 3 faults left out" in dlg.check.text() and "lines 3" in dlg.check.text()
+    dlg.misfit.setValue(45.0)
+    assert "left out" not in dlg.check.text()
+    dlg._accept()
+    assert len(dlg.result_data) == 3 and dlg.spec.max_misfit == 45.0
+    # a plugin whose sniff raises is skipped
+    def bad_sniff(path, head):
+        raise RuntimeError("broken plugin")
+    monkeypatch.setattr(R, "FILE_READERS", [R.FileReader("broken", bad_sniff, lambda *a: None)] + list(R.FILE_READERS))
+    opened = []
+    monkeypatch.setattr("openstereo.gui.main_window.ImportDialog.exec", lambda self: opened.append(self) or False)
+    w.open_data(f)
+    assert opened and opened[0].table.source == "faults.txt"
+
+
+@pytest.mark.parametrize("mode", ["blit", "sphere", "full"])
+def test_rotation_modes(window, mode):
+    """Rotation drawing modes (View menu): contours on the sphere with or
+    without blitting, or the classic full redraw. The drag frames follow the
+    mouse, and after the release the figure is a normal full draw."""
+    w, app = window
+    from openstereo.plotting.blit import BlitDrag
+    ctl = w.ctl
+    for it in list(ctl.project.items):
+        ctl.remove_item(it)
+    a = ctl.add_item("tocher", build_dataset(read_table(DATA / "tocher.txt"), ImportSpec("planes_dd", [0, 1])))
+    for k in ("contours", "great_circles", "eigen", "fisher"):
+        a.layer(k).visible = True
+    st = w.stereo
+    ctl.project.view.projection, ctl.project.view.hemisphere = "equal-area", "lower"
+    w.tabs.setCurrentWidget(st)
+    st.reset_rotation()
+    st.set_rotation_mode(mode)
+    assert st.renderer.contour_engine == ("triangulation" if mode == "full" else "sphere")
+    _process(app)
+    st.set_mode("rotate")
+    _event(st, "button_press_event", 0.0, 0.0)
+    _event(st, "motion_notify_event", 0.3, 0.1)
+    _process(app)  # one drag frame
+    if mode == "blit":
+        assert isinstance(st._blit, BlitDrag)
+        kinds = {type(x).__name__ for x in st._blit.moving}
+        assert {"Line2D", "PathCollection", "LineCollection", "Circle"} <= kinds
+        assert all(not x.get_visible() for x in st.renderer.drag_hidden)
+    else:
+        assert st._blit is None
+    _event(st, "motion_notify_event", 0.5, 0.2)
+    _event(st, "button_release_event", 0.5, 0.2)
+    _process(app)
+    assert st._blit is None and st.renderer.errors == []
+    t, p = st.view.center_attitude()
+    assert abs(t - 248.2) < 0.5 and p < 89
+    # after the release nothing is left hidden or animated
+    assert all(not x.get_animated() for x, _ in st.renderer.movers)
+    st.reset_rotation()
+    st.set_rotation_mode("blit")
+    _process(app)

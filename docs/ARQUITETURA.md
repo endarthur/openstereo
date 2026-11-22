@@ -88,8 +88,9 @@ Para este programa, sim. As alternativas avaliadas:
 
 A interação (rotação por arrasto, laço, polígono, cone, medida, leitura sob o
 cursor) foi feita com os eventos do matplotlib e os seletores `LassoSelector`/
-`PolygonSelector`. Redesenho durante a rotação: ~0,15 s com 15 mil polos +
-contornos + 200 grandes círculos. Como o desenho está isolado em `plotting/`,
+`PolygonSelector`. Rotação por arrasto: ~40 quadros/s no tocher com polos,
+grandes círculos, contornos e autovetores, ~29 com 15 mil polos e contornos
+(1400×900; modo rápido, ver 7.11). Como o desenho está isolado em `plotting/`,
 trocar de biblioteca no futuro só afetaria essa camada.
 
 **Vista 3D**: feita com `mplot3d` do matplotlib, sem dependências novas, com a
@@ -412,6 +413,51 @@ diedro extensional, isto é, 100 − P %).
   calcula autovalores em float32); limites do teste da dobra iguais (83–119 %);
   ângulo crítico de Watson dentro da variação de Monte Carlo. A correção de
   acamamento reproduz as direções corrigidas gravadas no arquivo MagIC do Osler.
+
+### 7.11 Leitura de tabelas e rotação rápida (testes do a36, Arthur Endlein)
+
+Uma campanha externa de testes do a36 (Arthur Endlein, nov. 2026) apontou
+problemas na leitura de arquivos e no desempenho da rotação; entrou o
+seguinte:
+
+* **Leitura de tabelas** (`core/io.py`): o delimitador é o que divide a
+  maioria das linhas em vários campos (antes, todas as linhas precisavam ter
+  o mesmo número de vírgulas, e um CSV com uma linha incompleta era lido em
+  silêncio como azimutes com vírgula decimal); campos entre aspas pelo módulo
+  `csv`; `;` só é comentário quando não é o delimitador; UTF-16 pelo BOM
+  ("Texto Unicode" do Excel), depois UTF-8, Windows-1252, Latin-1; erros de
+  intervalo com o número da linha do arquivo. A janela de importação permite
+  escolher o delimitador, se a primeira linha é cabeçalho e a planilha.
+* **Excel** (`core/xlsx.py`): `.xlsx` lido só com a biblioteca padrão
+  (zipfile + XML; sem openpyxl), reconhecido pelo conteúdo; adaptado do
+  importador de projetos do OS2 do Arthur. `.xls` antigo dá mensagem clara.
+* **Notação de quadrante** (`core/notation.py`): `N30E`, `S10W`, `45SE`,
+  com as regras do `translate_attitude` do auttitude (o leitor do OS2).
+* **Sentido de movimento**: o código inteiro precisa casar (antes só o 1.º
+  caractere: "right-lateral" virava inversa); códigos desconhecidos são
+  listados com as linhas. R continua = inversa (Angelier/T-TECTO); a janela
+  avisa quando L e R aparecem juntos.
+* **Estrias fora do plano**: na importação de falhas, as que estão a mais de
+  20° (padrão, como o OS2) do plano ficam de fora e são listadas.
+* **Sniff de plug-ins protegido**: um plug-in cujo teste de formato dá
+  exceção não impede mais a abertura de arquivos.
+
+**Rotação** (menu Exibir → Desenho na rotação; padrão = rápido):
+
+* *Contornos na esfera* (`plotting/spherecontour/`, protótipo do Arthur): os
+  ±nós de Fibonacci são triangulados uma vez na esfera, as isolinhas e faixas
+  são traçadas uma vez em 3-D (marching triangles) e cada vista só gira,
+  recorta no hemisfério e projeta. Interpolação linear nos triângulos 3-D, por
+  isso os contornos não "tremem" na rotação; difere do `tricontourf` em
+  ~0,2 % dos pixels. Mapas de tendência de dilatação e regiões de diedros
+  continuam com triangulação.
+* *Blit* (`plotting/blit.py`): no arrasto, os objetos que registraram uma
+  função de atualização (`StereonetRenderer.mover`, disponível para
+  plug-ins) são animados; os outros que dependem da vista (rótulos, setas,
+  mapas) ficam ocultos; o fundo estático é capturado uma vez. Ao soltar, um
+  desenho completo normal.
+* Modos: rápido (esfera + blit), esfera com redesenho completo, clássico
+  (redesenho completo com `tricontourf`, o comportamento anterior).
 
 ## 8. Plug-ins
 

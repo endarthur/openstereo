@@ -101,6 +101,13 @@ with `renderer.contour(...)`. To show a problem with the data or the
 parameters, raise `ValueError("message")`. The message then appears on the
 plot, as it does for the base layers.
 
+While the user drags to rotate the net (fast rotation mode), only artists
+registered with `renderer.mover(artist, update)` are redrawn; the layer's
+other artists are hidden until the mouse is released. `update(view)` moves
+the artist to a new view, e.g.
+`renderer.mover(h, lambda vw: h.set_data(*vw.project_axes(v)))`. Contours
+drawn with `renderer.contour(...)` are registered automatically.
+
 `draw3d(renderer, item, layer)` uses the helpers of
 `plotting.view3d.Sphere3DRenderer`: `points`, `directions`, `planes`,
 `arrows` and `ends`.

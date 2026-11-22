@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import sqlite3
 import sys
+import traceback
 from dataclasses import replace
 from importlib import resources
 from pathlib import Path
@@ -32,13 +33,15 @@ from .controller import ProjectController
 from .dialogs import ImportDialog, IntersectionDialog, MergeDialog, PasteDialog, RotateDialog, default_name
 from .layer_tree import LayerTree
 from .. import registry as R
-from .plot_widgets import FabricPanel, PaleostressPanel, ReportPanel, RosePanel, StereonetPanel, View3DPanel
+from .plot_widgets import (DEFAULT_ROTATION_MODE, ROTATION_MODES, FabricPanel, PaleostressPanel, ReportPanel,
+                           RosePanel, StereonetPanel, View3DPanel)
 from .properties import PropertyPanel, ViewPanel
 from .theme import THEMES, apply_theme
 
 from .desktop import ORIGINAL_ENV as _ORIGINAL_CURSOR_ENV
 
-BASE_FILTERS = [N_("Text data (*.txt *.csv *.tsv *.dat *.prn)"), N_("Lineaments (*.shp *.gpkg)")]
+BASE_FILTERS = [N_("Data tables (*.txt *.csv *.tsv *.dat *.prn *.xlsx *.xlsm)"), N_("Text data (*.txt *.csv *.tsv *.dat *.prn)"),
+                N_("Excel workbook (*.xlsx *.xlsm)"), N_("Lineaments (*.shp *.gpkg)")]
 
 
 def data_filter() -> str:
@@ -172,6 +175,18 @@ class MainWindow(QMainWindow):
             m.addAction(d.toggleViewAction())
         m.addSeparator()
         self._act(m, _("Reset rotation"), self.stereo.reset_rotation, "Ctrl+0")
+        rm = m.addMenu(_("Rotation drawing"))
+        rgroup = QActionGroup(self)
+        mode = self.settings.value("rotation_mode", DEFAULT_ROTATION_MODE)
+        if mode not in ROTATION_MODES:
+            mode = DEFAULT_ROTATION_MODE
+        self.stereo.set_rotation_mode(mode)
+        for key, label in ROTATION_MODES.items():
+            a = QAction(_(label), self, checkable=True)
+            a.setChecked(key == mode)
+            a.triggered.connect(lambda _c=False, k=key: self.set_rotation_mode(k))
+            rgroup.addAction(a)
+            rm.addAction(a)
         self._plugin_actions(m, "View", separator=True)
         m.addSeparator()
         tm = m.addMenu(_("Interface theme"))
@@ -249,6 +264,10 @@ class MainWindow(QMainWindow):
         v = self.settings.value("plugins/disabled", [])
         return [v] if isinstance(v, str) else list(v or [])
 
+    def set_rotation_mode(self, mode: str):
+        self.settings.setValue("rotation_mode", mode)
+        self.stereo.set_rotation_mode(mode)
+
     def plugins_dialog(self):
         from .plugins_dialog import PluginsDialog
         PluginsDialog(self).exec()
@@ -274,7 +293,26 @@ class MainWindow(QMainWindow):
             self.open_data(p)
 
     def open_data(self, path, kind: str | None = None):
-        path = Path(path)
+        try:
+            self._open_data(Path(path))
+        except Exception as exc:  # noqa: BLE001 - shown to the user, never swallowed
+            traceback.print_exc()
+            QMessageBox.critical(self, _("Open data"), _("Could not open {path}:\n{error}").format(
+                path=Path(path).name, error=f"{type(exc).__name__}: {exc}"))
+
+    def _sniff(self, what, sniff, *args) -> bool:
+        """A plugin's sniff: an exception means "not mine" (reported on the
+        console and the status bar), so a faulty plugin cannot stop files from
+        opening."""
+        try:
+            return bool(sniff(*args))
+        except Exception as exc:  # noqa: BLE001 - logged, then the next reader is tried
+            traceback.print_exc()
+            self.statusBar().showMessage(_("{reader}: format check failed ({error})").format(
+                reader=what, error=f"{type(exc).__name__}: {exc}"), 10000)
+            return False
+
+    def _open_data(self, path: Path):
         if path.suffix.lower() == ".osproj":
             self.open_project(path)
             return
@@ -283,12 +321,13 @@ class MainWindow(QMainWindow):
             return
         head = ""
         try:
-            with open(path, encoding="utf-8", errors="replace") as fh:
-                head = fh.read(4000)
+            raw = path.read_bytes()[:4000]
+            if b"\x00" not in raw and not raw.startswith(b"PK"):
+                head = raw.decode("utf-8", errors="replace")
         except OSError:
             pass  # read_table below reports the problem
         for reader in R.FILE_READERS:  # formats of plugins
-            if reader.sniff(path, head):
+            if self._sniff(reader.name, reader.sniff, path, head):
                 self._run_plugin(reader.open, self, path)
                 return
         try:
@@ -297,13 +336,16 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, _("Open data"), str(exc))
             return
         for h in R.TABLE_HANDLERS:
-            if h.sniff(table):
+            if self._sniff(h.name, h.sniff, table):
                 self._run_plugin(h.open, self, table, default_name(path), str(path))
                 return
-        dlg = ImportDialog(table, default_name(path), self)
+        dlg = ImportDialog(table, default_name(path), self,
+                          reload=lambda **kw: read_table(path, **kw))
         if dlg.exec():
-            self.ctl.add_item(dlg.name.text(), dlg.result_data,
-                              {"path": str(path), "import": dlg.spec.to_dict()})
+            src = {"path": str(path), "import": dlg.spec.to_dict()}
+            if dlg.table.sheet is not None:
+                src["sheet"] = dlg.table.sheet
+            self.ctl.add_item(dlg.name.text(), dlg.result_data, src)
             panel = R.dataset_type(dlg.result_data).show_panel
             if panel is not None:
                 self.show_panel(panel)
@@ -312,7 +354,7 @@ class MainWindow(QMainWindow):
         dlg = PasteDialog(self)
         if not dlg.exec():
             return
-        imp = ImportDialog(dlg.table, _("pasted"), self)
+        imp = ImportDialog(dlg.table, _("pasted"), self, reload=dlg.reload)
         if imp.exec():
             self.ctl.add_item(imp.name.text(), imp.result_data, {"import": imp.spec.to_dict()})
 

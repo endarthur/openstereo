@@ -123,8 +123,8 @@ de `tests/conftest.py`, que carrega os plug-ins antes dos testes).
 
 ## Dependências
 
-* Só numpy, matplotlib e PySide6-Essentials (nada de SciPy/GDAL; ver
-  `core/distributions.py`, `core/vector_io.py`).
+* Só numpy, matplotlib e PySide6-Essentials (nada de SciPy/GDAL/openpyxl;
+  ver `core/distributions.py`, `core/vector_io.py`, `core/xlsx.py`).
 * As versões dos pacotes Linux e Windows ficam fixadas em `packaging/requirements-bundle.in`
   e `.txt`; mudar uma dependência no `pyproject.toml` implica conferir esses
   arquivos também.

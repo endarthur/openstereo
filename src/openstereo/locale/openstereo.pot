@@ -146,6 +146,22 @@ msgid ", {n} of unknown sense"
 msgstr ""
 
 #: gui/dialogs.py
+msgid "spaces or tabs"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "tab"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "comma"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "semicolon"
+msgstr ""
+
+#: gui/dialogs.py
 #, python-brace-format
 msgid "Import data — {source}"
 msgstr ""
@@ -155,16 +171,54 @@ msgid "Dataset name"
 msgstr ""
 
 #: gui/dialogs.py
+msgid "Worksheet"
+msgstr ""
+
+#: gui/dialogs.py gui/main_window.py project.py
+msgid "automatic"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Column delimiter"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "yes"
+msgstr ""
+
+#: gui/dialogs.py project.py
+msgid "no"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "First row is a header"
+msgstr ""
+
+#: gui/dialogs.py
 msgid "Data type"
 msgstr ""
 
 #: gui/dialogs.py
-msgid "whitespace"
+msgid "Faults whose slickenline is farther than this from the plane are left out (the slickenline of the others is projected onto the plane)"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Max. slickenline–plane angle"
 msgstr ""
 
 #: gui/dialogs.py
 #, python-brace-format
-msgid "{rows} rows, {columns} columns, delimiter: {delimiter}"
+msgid "worksheet {sheet}"
+msgstr ""
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "delimiter: {delimiter}"
+msgstr ""
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "{rows} rows, {columns} columns, {how}"
 msgstr ""
 
 #: gui/dialogs.py
@@ -188,6 +242,23 @@ msgstr ""
 
 #: gui/dialogs.py
 msgid "Check the columns:"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "rows"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "lines"
+msgstr ""
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "{n} of {total} faults left out (slickenline more than {angle:g}° from the plane), {unit} {where}"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Note: both L and R appear as sense codes. L is read as sinistral but R as reverse (not dextral; use D for dextral)."
 msgstr ""
 
 #: gui/dialogs.py
@@ -411,7 +482,15 @@ msgid "Clear selection"
 msgstr ""
 
 #: gui/main_window.py
+msgid "Data tables (*.txt *.csv *.tsv *.dat *.prn *.xlsx *.xlsm)"
+msgstr ""
+
+#: gui/main_window.py
 msgid "Text data (*.txt *.csv *.tsv *.dat *.prn)"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Excel workbook (*.xlsx *.xlsm)"
 msgstr ""
 
 #: gui/main_window.py
@@ -548,6 +627,10 @@ msgid "Reset rotation"
 msgstr ""
 
 #: gui/main_window.py
+msgid "Rotation drawing"
+msgstr ""
+
+#: gui/main_window.py
 msgid "Interface theme"
 msgstr ""
 
@@ -594,6 +677,18 @@ msgstr ""
 
 #: gui/main_window.py
 msgid "A plugin failed:"
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid ""
+"Could not open {path}:\n"
+"{error}"
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "{reader}: format check failed ({error})"
 msgstr ""
 
 #: gui/main_window.py
@@ -872,10 +967,6 @@ msgstr ""
 msgid "The new language is used when OpenStereo starts. Restart now?"
 msgstr ""
 
-#: gui/main_window.py project.py
-msgid "automatic"
-msgstr ""
-
 #: gui/main_window.py
 #, python-brace-format
 msgid ""
@@ -930,6 +1021,18 @@ msgstr ""
 
 #: gui/plot_widgets.py
 msgid "Resolution"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Fast: contours on the sphere, only moving elements redrawn"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Contours on the sphere, whole figure redrawn"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Classic: whole figure redrawn, contours re-triangulated"
 msgstr ""
 
 #: gui/plot_widgets.py
@@ -1622,10 +1725,6 @@ msgstr ""
 
 #: project.py
 msgid "Reject incompatible faults (Delvaux)"
-msgstr ""
-
-#: project.py
-msgid "no"
 msgstr ""
 
 #: project.py

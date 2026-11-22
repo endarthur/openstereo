@@ -96,6 +96,15 @@ PlotPanel = _PlotPanel  # public name: base class for the plot panels of plugins
 
 
 # ====================================================================== stereonet
+# how the stereonet is redrawn while rotating with the mouse (View menu)
+ROTATION_MODES = {
+    "blit": N_("Fast: contours on the sphere, only moving elements redrawn"),
+    "sphere": N_("Contours on the sphere, whole figure redrawn"),
+    "full": N_("Classic: whole figure redrawn, contours re-triangulated"),
+}
+DEFAULT_ROTATION_MODE = "blit"
+
+
 class StereonetPanel(_PlotPanel):
     # toolbar, in this order: (key, icon, text, tooltip); a key in MODES is a
     # mouse mode (checkable), the others are actions; None separates groups
@@ -141,6 +150,8 @@ class StereonetPanel(_PlotPanel):
         self._overlay = []
         self._measure = None
         self._drag_pending = False
+        self._blit = None  # BlitDrag of the rotation in progress
+        self.rotation_mode = DEFAULT_ROTATION_MODE
         self._icon_actions = []
         group = QActionGroup(self)
         slots = {"center": self.center_on, "reset": self.reset_rotation,
@@ -336,7 +347,8 @@ class StereonetPanel(_PlotPanel):
             return
         press, self._press = self._press, None
         if self.mode == "rotate":
-            self.ctl.notify()
+            self._blit = None
+            self.ctl.notify()  # full redraw of the final view
             return
         if event.xdata is None:
             self._clear_overlay()
@@ -376,9 +388,28 @@ class StereonetPanel(_PlotPanel):
             self._drag_pending = True
             QTimer.singleShot(0, self._drag_redraw)
 
+    def set_rotation_mode(self, mode: str):
+        """How rotation drags are drawn (ROTATION_MODES); "full" also draws
+        density maps with the classic triangulation contouring."""
+        if mode not in ROTATION_MODES:
+            raise ValueError(f"unknown rotation mode {mode!r}")
+        self.rotation_mode = mode
+        self.renderer.contour_engine = "triangulation" if mode == "full" else "sphere"
+        self._blit = None
+        self.redraw()
+
     def _drag_redraw(self):
         self._drag_pending = False
-        self.redraw()
+        if self._press is None:  # the drag ended before this frame: release redraws
+            return
+        if self.rotation_mode != "blit":
+            self.redraw()
+            return
+        if self._blit is None or not self._blit.alive():
+            from ..plotting.blit import BlitDrag
+            self.redraw()
+            self._blit = BlitDrag(self.renderer, self.canvas)
+        self._blit.frame(self.ctl.project.view)
 
     def _digitize(self, event):
         item = self.ctl.current_item

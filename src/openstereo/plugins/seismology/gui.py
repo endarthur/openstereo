@@ -81,7 +81,7 @@ def swap_fault_plane(window, item):
 def looks_like_polarities(table) -> bool:
     if table.n_columns < 3:
         return False
-    last = {str(x).strip().upper() for x in table.str_column(table.n_columns - 1)}
+    last = {str(x).strip().upper() for x in table.str_column(table.n_columns - 1, missing="")}
     return bool(last) and last <= {"C", "D", "U"}
 
 def fit_polarities_dialog(window):

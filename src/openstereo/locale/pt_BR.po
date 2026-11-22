@@ -148,6 +148,22 @@ msgid ", {n} of unknown sense"
 msgstr ", {n} de sentido desconhecido"
 
 #: gui/dialogs.py
+msgid "spaces or tabs"
+msgstr "espaços ou tabulações"
+
+#: gui/dialogs.py
+msgid "tab"
+msgstr "tabulação"
+
+#: gui/dialogs.py
+msgid "comma"
+msgstr "vírgula"
+
+#: gui/dialogs.py
+msgid "semicolon"
+msgstr "ponto e vírgula"
+
+#: gui/dialogs.py
 #, python-brace-format
 msgid "Import data — {source}"
 msgstr "Importar dados — {source}"
@@ -157,17 +173,55 @@ msgid "Dataset name"
 msgstr "Nome do conjunto de dados"
 
 #: gui/dialogs.py
+msgid "Worksheet"
+msgstr "Planilha"
+
+#: gui/dialogs.py gui/main_window.py project.py
+msgid "automatic"
+msgstr "automático"
+
+#: gui/dialogs.py
+msgid "Column delimiter"
+msgstr "Separador de colunas"
+
+#: gui/dialogs.py
+msgid "yes"
+msgstr "sim"
+
+#: gui/dialogs.py project.py
+msgid "no"
+msgstr "não"
+
+#: gui/dialogs.py
+msgid "First row is a header"
+msgstr "Primeira linha é cabeçalho"
+
+#: gui/dialogs.py
 msgid "Data type"
 msgstr "Tipo de dado"
 
 #: gui/dialogs.py
-msgid "whitespace"
-msgstr "espaços"
+msgid "Faults whose slickenline is farther than this from the plane are left out (the slickenline of the others is projected onto the plane)"
+msgstr "Falhas cuja estria está mais longe do plano que isto ficam de fora (a estria das outras é projetada no plano)"
+
+#: gui/dialogs.py
+msgid "Max. slickenline–plane angle"
+msgstr "Ângulo máx. estria–plano"
 
 #: gui/dialogs.py
 #, python-brace-format
-msgid "{rows} rows, {columns} columns, delimiter: {delimiter}"
-msgstr "{rows} linhas, {columns} colunas, delimitador: {delimiter}"
+msgid "worksheet {sheet}"
+msgstr "planilha {sheet}"
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "delimiter: {delimiter}"
+msgstr "separador: {delimiter}"
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "{rows} rows, {columns} columns, {how}"
+msgstr "{rows} linhas, {columns} colunas, {how}"
 
 #: gui/dialogs.py
 msgid ", header detected"
@@ -191,6 +245,23 @@ msgstr "Com '{type}' a média seria {mean:.1f}°."
 #: gui/dialogs.py
 msgid "Check the columns:"
 msgstr "Confira as colunas:"
+
+#: gui/dialogs.py
+msgid "rows"
+msgstr "linhas da planilha"
+
+#: gui/dialogs.py
+msgid "lines"
+msgstr "linhas"
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "{n} of {total} faults left out (slickenline more than {angle:g}° from the plane), {unit} {where}"
+msgstr "{n} de {total} falhas ficaram de fora (estria a mais de {angle:g}° do plano), {unit} {where}"
+
+#: gui/dialogs.py
+msgid "Note: both L and R appear as sense codes. L is read as sinistral but R as reverse (not dextral; use D for dextral)."
+msgstr "Atenção: L e R aparecem como códigos de sentido. L é lido como sinistral, mas R como inversa (não dextral; use D para dextral)."
 
 #: gui/dialogs.py
 msgid "Paste data"
@@ -418,8 +489,16 @@ msgid "Clear selection"
 msgstr "Limpar seleção"
 
 #: gui/main_window.py
+msgid "Data tables (*.txt *.csv *.tsv *.dat *.prn *.xlsx *.xlsm)"
+msgstr "Tabelas de dados (*.txt *.csv *.tsv *.dat *.prn *.xlsx *.xlsm)"
+
+#: gui/main_window.py
 msgid "Text data (*.txt *.csv *.tsv *.dat *.prn)"
 msgstr "Dados em texto (*.txt *.csv *.tsv *.dat *.prn)"
+
+#: gui/main_window.py
+msgid "Excel workbook (*.xlsx *.xlsm)"
+msgstr "Pasta de trabalho do Excel (*.xlsx *.xlsm)"
 
 #: gui/main_window.py
 msgid "Lineaments (*.shp *.gpkg)"
@@ -555,6 +634,10 @@ msgid "Reset rotation"
 msgstr "Desfazer rotação"
 
 #: gui/main_window.py
+msgid "Rotation drawing"
+msgstr "Desenho na rotação"
+
+#: gui/main_window.py
 msgid "Interface theme"
 msgstr "Tema da interface"
 
@@ -602,6 +685,20 @@ msgstr "Erro de plug-in"
 #: gui/main_window.py
 msgid "A plugin failed:"
 msgstr "Um plug-in falhou:"
+
+#: gui/main_window.py
+#, python-brace-format
+msgid ""
+"Could not open {path}:\n"
+"{error}"
+msgstr ""
+"Não foi possível abrir {path}:\n"
+"{error}"
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "{reader}: format check failed ({error})"
+msgstr "{reader}: falha ao verificar o formato ({error})"
 
 #: gui/main_window.py
 msgid "pasted"
@@ -882,10 +979,6 @@ msgstr "Projeto salvo: {path}"
 msgid "The new language is used when OpenStereo starts. Restart now?"
 msgstr "O novo idioma é usado quando o OpenStereo inicia. Reiniciar agora?"
 
-#: gui/main_window.py project.py
-msgid "automatic"
-msgstr "automático"
-
 #: gui/main_window.py
 #, python-brace-format
 msgid ""
@@ -944,6 +1037,18 @@ msgstr "Exportar figura"
 #: gui/plot_widgets.py
 msgid "Resolution"
 msgstr "Resolução"
+
+#: gui/plot_widgets.py
+msgid "Fast: contours on the sphere, only moving elements redrawn"
+msgstr "Rápido: contornos na esfera, só os elementos que se movem são redesenhados"
+
+#: gui/plot_widgets.py
+msgid "Contours on the sphere, whole figure redrawn"
+msgstr "Contornos na esfera, figura inteira redesenhada"
+
+#: gui/plot_widgets.py
+msgid "Classic: whole figure redrawn, contours re-triangulated"
+msgstr "Clássico: figura inteira redesenhada, contornos retriangulados"
 
 #: gui/plot_widgets.py
 msgid "Info"
@@ -1640,10 +1745,6 @@ msgstr "Delvaux & Sperner (2003) melhorado (Win-Tensor)"
 #: project.py
 msgid "Reject incompatible faults (Delvaux)"
 msgstr "Rejeitar falhas incompatíveis (Delvaux)"
-
-#: project.py
-msgid "no"
-msgstr "não"
 
 #: project.py
 msgid "σ1/σ3 field threshold % (Lisle)"
@@ -2390,3 +2491,9 @@ msgstr "seções do relatório"
 #: registry.py
 msgid "all datasets"
 msgstr "todos os conjuntos de dados"
+
+#~ msgid "whitespace"
+#~ msgstr "espaços"
+
+#~ msgid "{rows} rows, {columns} columns, delimiter: {delimiter}"
+#~ msgstr "{rows} linhas, {columns} colunas, delimitador: {delimiter}"
