@@ -53,13 +53,14 @@ import numpy as np
 
 from .faults import right_dihedra
 from .orientation import normalize, to_lower_hemisphere, vector_to_line
+from ..i18n import N_  # labels translated where shown
 
 __all__ = ["METHODS", "DihedraResult", "compressional", "right_dihedra_analysis"]
 
 METHODS = {  # in chronological order
-    "angelier_mechler": "Angelier & Mechler (1977)",
-    "lisle": "Lisle (1988) right trihedra",
-    "delvaux": "Delvaux & Sperner (2003) improved",
+    "angelier_mechler": N_("Angelier & Mechler (1977)"),
+    "lisle": N_("Lisle (1988) right trihedra"),
+    "delvaux": N_("Delvaux & Sperner (2003) improved"),
 }
 
 

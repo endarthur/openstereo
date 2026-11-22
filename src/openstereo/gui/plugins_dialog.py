@@ -20,21 +20,23 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from ..i18n import N_, _
 from ..plugin_loader import plugin_dirs, user_plugin_dir
 
-STATUS = {"loaded": "loaded", "disabled": "disabled", "error": "ERROR", "shadowed": "not loaded (duplicate name)"}
+STATUS = {"loaded": N_("loaded"), "disabled": N_("disabled"), "error": N_("ERROR"),
+          "shadowed": N_("not loaded (duplicate name)")}
 
 
 class PluginsDialog(QDialog):
     def __init__(self, window):
         super().__init__(window)
         self.window = window
-        self.setWindowTitle("Plugins")
+        self.setWindowTitle(_("Plugins"))
         self.resize(820, 520)
         lay = QVBoxLayout(self)
-        lay.addWidget(QLabel("Plugins are Python files (or folders) in the plugin folders. Untick a plugin to "
-                             "stop loading it; changes apply when OpenStereo starts again.\n"
-                             "Plugins run with your permissions: install only plugins you trust."))
+        lay.addWidget(QLabel(_("Plugins are Python files (or folders) in the plugin folders. Untick a plugin to "
+                               "stop loading it; changes apply when OpenStereo starts again.\n"
+                               "Plugins run with your permissions: install only plugins you trust.")))
         split = QSplitter(Qt.Orientation.Horizontal)
         self.list = QListWidget()
         self.info = QTextBrowser()
@@ -45,7 +47,7 @@ class PluginsDialog(QDialog):
         lay.addWidget(split, 1)
         self._initial = set(window.disabled_plugins())
         for p in window.plugins:
-            it = QListWidgetItem(f"{p.title or p.name}  —  {STATUS.get(p.status, p.status)}")
+            it = QListWidgetItem(f"{p.title or p.name}  —  {_(STATUS.get(p.status, p.status))}")
             it.setData(Qt.ItemDataRole.UserRole, p)
             if p.status in ("loaded", "disabled", "error"):
                 it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
@@ -57,7 +59,7 @@ class PluginsDialog(QDialog):
         else:
             self._show(None)
         row = QHBoxLayout()
-        folder = QPushButton("Open my plugin folder")
+        folder = QPushButton(_("Open my plugin folder"))
         folder.setToolTip(str(user_plugin_dir()))
         folder.clicked.connect(self._open_folder)
         row.addWidget(folder)
@@ -69,11 +71,11 @@ class PluginsDialog(QDialog):
         lay.addLayout(row)
 
     def _show(self, it):
-        dirs = "".join(f"<li>{html.escape(str(d))} <small>({o}{'' if d.is_dir() else ', does not exist'})</small></li>"
+        dirs = "".join(f"<li>{html.escape(str(d))} <small>({o}{'' if d.is_dir() else ', ' + _('does not exist')})</small></li>"
                        for d, o in plugin_dirs())
-        folders = f"<p><b>Plugin folders</b> (searched in this order):</p><ul>{dirs}</ul>"
+        folders = _("<p><b>Plugin folders</b> (searched in this order):</p>") + f"<ul>{dirs}</ul>"
         if it is None:
-            self.info.setHtml("<p>No plugins found.</p>" + folders)
+            self.info.setHtml(_("<p>No plugins found.</p>") + folders)
             return
         p = it.data(Qt.ItemDataRole.UserRole)
         out = [f"<h3>{html.escape(p.title or p.name)} <small>{html.escape(p.version)}</small></h3>"]
@@ -82,11 +84,11 @@ class PluginsDialog(QDialog):
         out.append(f"<p><small>{html.escape(str(p.path))} ({p.origin}); module "
                    f"openstereo_plugins.{html.escape(p.name)}</small></p>")
         if p.status == "loaded":
-            rows = "".join(f"<li><b>{html.escape(k)}</b>: {html.escape(', '.join(v))}</li>"
+            rows = "".join(f"<li><b>{html.escape(_(k))}</b>: {html.escape(', '.join(_(x) for x in v))}</li>"
                            for k, v in p.contributes.items())
-            out.append(f"<p>Adds:</p><ul>{rows}</ul>" if rows else "<p>Adds nothing.</p>")
+            out.append(_("<p>Adds:</p>") + f"<ul>{rows}</ul>" if rows else _("<p>Adds nothing.</p>"))
         elif p.status == "disabled":
-            out.append("<p>Not loaded (disabled).</p>")
+            out.append(_("<p>Not loaded (disabled).</p>"))
         if p.error:
             out.append(f"<pre style='color:#b2182b'>{html.escape(p.error)}</pre>")
         self.info.setHtml("".join(out) + folders)
@@ -105,7 +107,8 @@ class PluginsDialog(QDialog):
         if new != self._initial:
             self.window.settings.setValue("plugins/disabled", sorted(new))
             self.window.settings.sync()
-            r = QMessageBox.question(self, "Plugins", "The plugin choice applies when OpenStereo starts. Restart now?")
+            r = QMessageBox.question(self, _("Plugins"),
+                                     _("The plugin choice applies when OpenStereo starts. Restart now?"))
             self.accept()
             if r == QMessageBox.StandardButton.Yes:
                 self.window.restart()

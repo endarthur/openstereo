@@ -26,6 +26,15 @@ DROP_PLATFORM_PLUGINS = {"libqvnc.so", "libqlinuxfb.so", "libqvkkhrdisplay.so", 
                          "libqminimalegl.so"}
 
 
+def keep_qtbase_translations(folder, rm):
+    """Keep only Qt's own texts (qtbase_*.qm: OK, Cancel, ...) used by the
+    translated interface; the rest (Designer, Assistant, ...) is not needed."""
+    if folder.exists():
+        for p in folder.iterdir():
+            if not (p.name.startswith("qtbase_") and p.suffix == ".qm"):
+                rm(p)
+
+
 def rm(p: Path):
     if p.is_symlink() or p.is_file():
         p.unlink()
@@ -75,9 +84,10 @@ def main(root: Path):
         if (ps / name).exists():
             rm(ps / name)
     qt = ps / "Qt"
-    for name in ("qml", "translations", "metatypes", "libexec", "resources/qtwebengine", "mkspecs", "modules"):
+    for name in ("qml", "metatypes", "libexec", "resources/qtwebengine", "mkspecs", "modules"):
         if (qt / name).exists():
             rm(qt / name)
+    keep_qtbase_translations(qt / "translations", rm)
     plugins = qt / "plugins"
     for d in plugins.iterdir():
         if d.name not in KEEP_PLUGIN_DIRS:

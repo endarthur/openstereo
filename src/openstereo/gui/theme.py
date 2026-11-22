@@ -11,7 +11,9 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication, QStyleFactory
 
-THEMES = {"system": "System", "light": "Light", "dark": "Dark"}
+from ..i18n import N_
+
+THEMES = {"system": N_("System"), "light": N_("Light"), "dark": N_("Dark")}  # translated where shown
 
 _original: dict = {}
 

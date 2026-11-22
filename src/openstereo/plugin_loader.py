@@ -214,6 +214,9 @@ def load(info: PluginInfo) -> PluginInfo:
             raise RuntimeError("the plugin has no register(api) function")
         folder = info.path.parent
         reg(PluginAPI(info.name, folder))
+        if info.path.name == "__init__.py" and (folder / "locale").is_dir():
+            from . import i18n  # translations of a package plugin (see docs/TRANSLATING.md)
+            i18n.add_catalog_dir(folder / "locale")
     except Exception:  # noqa: BLE001 - a broken plugin is reported, never fatal
         R.unregister_plugin(info.name)
         _forget(info.name)

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import fields
 
+from ..i18n import _
 from ..project import apply_color, dataset_color
 
 from PySide6.QtCore import Qt, QTimer, Signal
@@ -49,7 +50,7 @@ class ColorButton(QPushButton):
         self.setStyleSheet(f"background-color: {self._color}; color: {fg}; border: 1px solid #888; padding: 2px;")
 
     def _pick(self):
-        c = QColorDialog.getColor(QColor(self._color), self, "Choose colour")
+        c = QColorDialog.getColor(QColor(self._color), self, _("Choose colour"))
         if c.isValid():
             self._color = c.name()
             self._update()
@@ -68,7 +69,7 @@ def build_form(obj, on_change, parent=None) -> QWidget:
         kind = meta.get("widget")
         if not kind:
             continue
-        label = meta.get("label", f.name)
+        label = _(meta["label"]) if "label" in meta else f.name  # labels are marked by opt()
         value = getattr(obj, f.name)
         name = f.name
 
@@ -104,7 +105,7 @@ def build_form(obj, on_change, parent=None) -> QWidget:
             choices = meta["choices"]
             keys = list(choices)
             for k in keys:
-                ed.addItem(str(choices[k]), k)
+                ed.addItem(_(str(choices[k])), k)
             if value in keys:
                 ed.setCurrentIndex(keys.index(value))
             conv = float if kind == "choice_float" else (lambda x: x)
@@ -191,19 +192,20 @@ class PropertyPanel(QScrollArea):
         item, layer = ctl.current_item, ctl.current_layer
         self.sections = []
         if item is None or item not in ctl.project.items:
-            lay.addWidget(QLabel("Select a dataset or a layer in the Layers panel\n"
-                                 "(double-click or right-click → Properties)."))
+            lay.addWidget(QLabel(_("Select a dataset or a layer in the Layers panel\n"
+                                   "(double-click or right-click → Properties).")))
             lay.addStretch(1)
             self.setWidget(box)
             return
         d = item.data
-        lines = [f"<b>{item.name}</b>", f"Type: {d.kind.replace('_', ' ')} &nbsp; n = {len(d)}"]
+        lines = [f"<b>{item.name}</b>",
+                 _("Type: {type} &nbsp; n = {n}").format(type=_(item.data_type.label), n=len(d))]
         if item.source.get("path"):
-            lines.append(f"File: {item.source['path']}")
+            lines.append(_("File: {path}").format(path=item.source["path"]))
         if item.source.get("parent"):
-            lines.append(f"Subset of: {item.source['parent']}")
+            lines.append(_("Subset of: {name}").format(name=item.source["parent"]))
         if item.source.get("operation"):
-            lines.append(f"Created by: {item.source['operation']}")
+            lines.append(_("Created by: {operation}").format(operation=item.source["operation"]))
         lab = QLabel("<br>".join(lines))
         lab.setWordWrap(True)
         lab.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -212,43 +214,43 @@ class PropertyPanel(QScrollArea):
         name = QLineEdit(item.name)
         name.setObjectName("dataset_name")
         name.editingFinished.connect(lambda: ctl.rename(item, name.text()) if name.text() != item.name else None)
-        form.addRow("Name", name)
+        form.addRow(_("Name"), name)
         cbtn = ColorButton(dataset_color(item))
         cbtn.setObjectName("dataset_color")
-        cbtn.setToolTip("Apply one colour to all layers of this dataset")
+        cbtn.setToolTip(_("Apply one colour to all layers of this dataset"))
 
         def set_all(c):
             apply_color(item, c)
             ctl.notify_structure()
 
         cbtn.colorChanged.connect(set_all)
-        form.addRow("Dataset colour", cbtn)
+        form.addRow(_("Dataset colour"), cbtn)
         if item.kind in ("planes", "lines", "faults", "small_circles"):  # kinds with set windows
             from ..core.sets import OVERLAP
             ov = QComboBox()
             ov.setObjectName("set_overlap")
             for k, lab in OVERLAP.items():
-                ov.addItem(lab, k)
+                ov.addItem(_(lab), k)
             ov.setCurrentIndex(ov.findData(item.set_overlap))
-            ov.setToolTip("How measurements inside overlapping set windows of different sets are assigned")
+            ov.setToolTip(_("How measurements inside overlapping set windows of different sets are assigned"))
 
             def set_overlap(_i, ov=ov):
                 item.set_overlap = ov.currentData()
                 ctl.notify()
 
             ov.currentIndexChanged.connect(set_overlap)
-            form.addRow("Overlapping sets", ov)
+            form.addRow(_("Overlapping sets"), ov)
         lay.addLayout(form)
         if item.kind in ("planes", "faults"):
             tpage = build_form(item.traverse, lambda _n: ctl.notify())
-            tsec = CollapsibleSection("Sampling traverse (Terzaghi weighting)", tpage,
+            tsec = CollapsibleSection(_("Sampling traverse (Terzaghi weighting)"), tpage,
                                       expanded=item.traverse.kind != "none" and layer is None)
             tsec.layer = None
             lay.addWidget(tsec)
 
         for lyr in item.layers:
             page = build_form(lyr.style, lambda name, ly=lyr: self._changed(name, ly))
-            title = lyr.display_label + ("" if lyr.target == "stereonet" else f"  [{lyr.target}]")
+            title = lyr.display_label + lyr.target_suffix
             sec = CollapsibleSection(title, page, expanded=(id(lyr) in opened) if same else lyr is layer)
             sec.layer = lyr
             sec.toggled.connect(lambda on, it=item, ly=lyr: on and self._section_opened(it, ly))
@@ -277,7 +279,7 @@ class PropertyPanel(QScrollArea):
         if not layer.visible:
             # editing a hidden layer: show it, otherwise the change has no visible effect
             layer.visible = True
-            self.ctl.status.emit(f"Layer '{layer.display_label}' switched on")
+            self.ctl.status.emit(_("Layer '{name}' switched on").format(name=layer.display_label))
             QTimer.singleShot(0, self._relabel)
         elif name in ("method", "set_name", "trend1", "plunge1", "trend2", "plunge2"):
             # the method is part of the layer's name: update the tree and the
@@ -297,7 +299,7 @@ class PropertyPanel(QScrollArea):
             if not isValid(sec):
                 continue
             lyr = sec.layer
-            sec.header.setText(lyr.display_label + ("" if lyr.target == "stereonet" else f"  [{lyr.target}]"))
+            sec.header.setText(lyr.display_label + lyr.target_suffix)
 
     def reveal(self, layer):
         """Open the section of ``layer`` (if shown) and scroll to it."""

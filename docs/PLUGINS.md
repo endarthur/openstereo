@@ -136,6 +136,18 @@ still saved under its own `key` ("focal").
 * Style class names are saved in project files, so they must be unique
   across plugins. Prefix them if needed (`BetaStyle`, not `Style`).
 
+## Translations
+
+Write the texts of a plugin in English and wrap them in `_()` from
+`openstereo.i18n`, as in the base program (rules in
+[TRANSLATING.md](TRANSLATING.md)). A plugin that is a folder can carry its
+own translations in `name/locale/<code>.po`: the folder is found and merged
+with the program's translations when the plugin loads. Texts the plugin
+passes to `api.menu_action`, `api.context_action`, `api.panel` and
+`api.sample_folder` are translated when shown, so mark them with `_()` or
+`N_()` too. For the built-in plugins, `python tools/update_translations.py`
+writes the template `name/locale/name.pot` once the `locale/` folder exists.
+
 ## Projects and missing plugins
 
 Projects save each dataset under its type `key` and each layer under its

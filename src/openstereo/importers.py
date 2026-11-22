@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from .core.datasets import AzimuthSet, FaultSet, LineSet, PlaneSet, SmallCircleSet
 from . import registry as R
+from .i18n import N_  # labels translated where shown
 from .core.io import Table
 import numpy as np
 
@@ -81,26 +82,26 @@ def _register_base_types():
     def reg(key, label, fields, build):
         R.register_import_type(R.ImportType(key, label, fields, build))
 
-    reg("planes_dd", "Planes - dip direction / dip", ["Dip direction", "Dip"],
+    reg("planes_dd", N_("Planes - dip direction / dip"), [N_("Dip direction"), N_("Dip")],
         lambda t, c: PlaneSet(t.float_column(c[0]), t.float_column(c[1])))
-    reg("planes_rhr", "Planes - strike (right-hand rule) / dip", ["Strike (RHR)", "Dip"],
+    reg("planes_rhr", N_("Planes - strike (right-hand rule) / dip"), [N_("Strike (RHR)"), N_("Dip")],
         lambda t, c: PlaneSet(strike_to_dipdir(t.float_column(c[0])), t.float_column(c[1])))
-    reg("lines", "Lines - trend / plunge", ["Trend", "Plunge"],
+    reg("lines", N_("Lines - trend / plunge"), [N_("Trend"), N_("Plunge")],
         lambda t, c: LineSet(t.float_column(c[0]), t.float_column(c[1])))
-    reg("azimuths", "Azimuths only (e.g. lineaments)", ["Azimuth"],
+    reg("azimuths", N_("Azimuths only (e.g. lineaments)"), [N_("Azimuth")],
         lambda t, c: AzimuthSet(t.float_column(c[0])))
-    reg("azimuths_length", "Azimuths with length (e.g. lineaments)", ["Azimuth", "Length"],
+    reg("azimuths_length", N_("Azimuths with length (e.g. lineaments)"), [N_("Azimuth"), N_("Length")],
         lambda t, c: AzimuthSet(t.float_column(c[0]), t.float_column(c[1])))
-    reg("faults", "Faults - dip dir / dip / trend / plunge / sense",
-        ["Dip direction", "Dip", "Trend", "Plunge", "Sense"],
+    reg("faults", N_("Faults - dip dir / dip / trend / plunge / sense"),
+        [N_("Dip direction"), N_("Dip"), N_("Trend"), N_("Plunge"), N_("Sense")],
         lambda t, c: FaultSet(t.float_column(c[0]), t.float_column(c[1]), t.float_column(c[2]),
                               t.float_column(c[3]), t.str_column(c[4])))
-    reg("faults_rhr", "Faults - strike (RHR) / dip / trend / plunge / sense",
-        ["Strike (RHR)", "Dip", "Trend", "Plunge", "Sense"],
+    reg("faults_rhr", N_("Faults - strike (RHR) / dip / trend / plunge / sense"),
+        [N_("Strike (RHR)"), N_("Dip"), N_("Trend"), N_("Plunge"), N_("Sense")],
         lambda t, c: FaultSet(strike_to_dipdir(t.float_column(c[0])), t.float_column(c[1]), t.float_column(c[2]),
                               t.float_column(c[3]), t.str_column(c[4])))
-    reg("small_circles", "Small circles - trend / plunge / half-angle", ["Axis trend", "Axis plunge", "Half-angle"],
+    reg("small_circles", N_("Small circles - trend / plunge / half-angle"),
+        [N_("Axis trend"), N_("Axis plunge"), N_("Half-angle")],
         lambda t, c: SmallCircleSet(t.float_column(c[0]), t.float_column(c[1]), t.float_column(c[2])))
-
 
 _register_base_types()

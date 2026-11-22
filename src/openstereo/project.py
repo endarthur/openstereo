@@ -22,6 +22,7 @@ from typing import ClassVar
 import numpy as np
 
 from . import registry as R
+from .i18n import N_, _
 from .core.datasets import AzimuthSet, FaultSet, LineSet, PlaneSet, SmallCircleSet
 
 FILE_VERSION = 1
@@ -32,13 +33,17 @@ def opt(default, label, widget, **meta):
     return field(default=default, metadata={"label": label, "widget": widget, **meta})
 
 
-MARKERS = {"o": "circle", "s": "square", "^": "triangle up", "v": "triangle down",
-           "D": "diamond", "+": "plus", "x": "cross", "*": "star", ".": "dot", "h": "hexagon"}
-LINESTYLES = {"-": "solid", "--": "dashed", ":": "dotted", "-.": "dash-dot"}
+# labels of choices are marked with N_() and translated by the property panel
+MARKERS = {"o": N_("circle"), "s": N_("square"), "^": N_("triangle up"), "v": N_("triangle down"),
+           "D": N_("diamond"), "+": N_("plus"), "x": N_("cross"), "*": N_("star"), ".": N_("dot"),
+           "h": N_("hexagon")}
+LINESTYLES = {"-": N_("solid"), "--": N_("dashed"), ":": N_("dotted"), "-.": N_("dash-dot")}
 CMAPS = ["viridis", "magma", "inferno", "plasma", "cividis", "Greys", "Blues", "Reds",
          "YlOrRd", "turbo", "RdBu_r", "coolwarm", "jet"]
 
 GRID_DETAIL = {"crude": 500, "low": 1000, "medium": 2000, "high": 4000, "very high": 8000}
+GRID_LABELS = {"crude": N_("crude"), "low": N_("low"), "medium": N_("medium"), "high": N_("high"),
+               "very high": N_("very high")}
 
 # Data > Intersections: pairs closer than this to parallel are skipped (deg);
 # more pairs than the limit are refused (memory: ~100 bytes per pair).
@@ -78,7 +83,7 @@ class ContourStyle:
     area_percent: float = opt(1.0, "Cone area (%) (counting cone, DIPS)", "float", min=0.1, max=20.0, step=0.1)
     angle_deg: float = opt(10.0, "Cone angle (deg)", "float", min=1.0, max=45.0, step=0.5)
     sigma: float = opt(3.0, "Kamb sigma", "float", min=1.0, max=10.0, step=0.5)
-    grid: str = opt("medium", "Grid detail", "choice", choices={k: k for k in GRID_DETAIL})
+    grid: str = opt("medium", "Grid detail", "choice", choices=GRID_LABELS)
     levels: str = opt("zero-max", "Levels", "choice", choices={
         "zero-max": "zero to maximum", "min-max": "minimum to maximum", "custom": "custom list"})
     n_levels: int = opt(8, "Number of levels", "int", min=2, max=30)
@@ -119,7 +124,7 @@ class DihedraStyle:
     dot_color: str = opt("#1f3fbf", "Dot colour", "color")
     shmax: bool = opt(True, "SHmax / SHmin arrows (Delvaux)", "bool")
     stress_symbol: bool = opt(False, "Horizontal stress symbol (Delvaux)", "bool")
-    grid: str = opt("medium", "Grid detail", "choice", choices={k: k for k in GRID_DETAIL})
+    grid: str = opt("medium", "Grid detail", "choice", choices=GRID_LABELS)
     levels: str = opt("custom", "Levels", "choice", choices={
         "zero-max": "zero to maximum", "min-max": "minimum to maximum", "custom": "custom list"})
     n_levels: int = opt(5, "Number of levels", "int", min=2, max=30)
@@ -334,23 +339,23 @@ STYLE_TYPES = R.STYLE_TYPES
 DEFAULT_LAYERS = R.DEFAULT_LAYERS
 
 for _kind, _label, _style, _target, _z in (
-    ("poles", "Poles", PointStyle, "stereonet", 300),
-    ("points", "Lines", PointStyle, "stereonet", 300),
-    ("great_circles", "Great circles", LineStyle, "stereonet", 200),
-    ("contours", "Density contours", ContourStyle, "stereonet", 100),
-    ("eigen", "Eigenvectors", EigenStyle, "stereonet", 400),
-    ("fisher", "Fisher mean", FisherStyle, "stereonet", 400),
-    ("small_circles", "Small circles", SmallCircleStyle, "stereonet", 200),
-    ("fault_planes", "Fault planes", LineStyle, "stereonet", 200),
-    ("slickenlines", "Slickenlines", PointStyle, "stereonet", 300),
-    ("angelier", "Angelier plot (arrows)", ArrowStyle, "stereonet", 300),
-    ("slip_linear", "Slip-linear plot (Hoeppner)", ArrowStyle, "stereonet", 300),
-    ("pt_axes", "P/T axes", PTStyle, "stereonet", 350),
-    ("dihedra", "Right dihedra", DihedraStyle, "stereonet", 100),
-    ("paleostress", "Paleostress inversion", PaleostressStyle, "stereonet", 400),
-    ("set_window", "Set window", SetWindowStyle, "stereonet", 450),
-    ("rose", "Rose diagram", RoseStyle, "rose", 300),
-    ("fabric", "Fabric diagrams", FabricStyle, "fabric", 300),
+    ("poles", N_("Poles"), PointStyle, "stereonet", 300),
+    ("points", N_("Lines"), PointStyle, "stereonet", 300),
+    ("great_circles", N_("Great circles"), LineStyle, "stereonet", 200),
+    ("contours", N_("Density contours"), ContourStyle, "stereonet", 100),
+    ("eigen", N_("Eigenvectors"), EigenStyle, "stereonet", 400),
+    ("fisher", N_("Fisher mean"), FisherStyle, "stereonet", 400),
+    ("small_circles", N_("Small circles"), SmallCircleStyle, "stereonet", 200),
+    ("fault_planes", N_("Fault planes"), LineStyle, "stereonet", 200),
+    ("slickenlines", N_("Slickenlines"), PointStyle, "stereonet", 300),
+    ("angelier", N_("Angelier plot (arrows)"), ArrowStyle, "stereonet", 300),
+    ("slip_linear", N_("Slip-linear plot (Hoeppner)"), ArrowStyle, "stereonet", 300),
+    ("pt_axes", N_("P/T axes"), PTStyle, "stereonet", 350),
+    ("dihedra", N_("Right dihedra"), DihedraStyle, "stereonet", 100),
+    ("paleostress", N_("Paleostress inversion"), PaleostressStyle, "stereonet", 400),
+    ("set_window", N_("Set window"), SetWindowStyle, "stereonet", 450),
+    ("rose", N_("Rose diagram"), RoseStyle, "rose", 300),
+    ("fabric", N_("Fabric diagrams"), FabricStyle, "fabric", 300),
 ):
     R.register_layer_type(R.LayerType(_kind, _label, _style, _target, _z))
 
@@ -365,6 +370,8 @@ DEFAULT_LAYERS.update({
                ("slip_linear", False), ("pt_axes", False), ("dihedra", False), ("paleostress", False),
                ("rose", False)],
 })
+
+TARGET_LABELS = {"rose": N_("rose diagram"), "fabric": N_("fabric diagrams")}  # plugins: panel title
 
 PALETTE = ["#1f4e79", "#b2182b", "#1b7837", "#762a83", "#e08214", "#01665e", "#8c510a", "#4d4d4d"]
 
@@ -385,24 +392,34 @@ class Layer:
 
     @property
     def display_label(self) -> str:
-        """Label shown in the layer tree and the property panel."""
+        """Label shown in the layer tree and the property panel (translated)."""
         t = self.type
         if t.display_label is not None:
             return t.display_label(self)
         if self.kind == "paleostress":
             from .core.paleostress import METHODS
-            return f"Paleostress — {METHODS[self.style.method]}"
+            return _("Paleostress — {method}").format(method=_(METHODS[self.style.method]))
         if self.kind == "set_window":
             st = self.style
-            return f"Set window — {st.set_name} ({st.trend1:.0f}/{st.plunge1:.0f} to {st.trend2:.0f}/{st.plunge2:.0f})"
+            return _("Set window — {name} ({t1:.0f}/{p1:.0f} to {t2:.0f}/{p2:.0f})").format(
+                name=st.set_name, t1=st.trend1, p1=st.plunge1, t2=st.trend2, p2=st.plunge2)
         if self.kind == "dihedra" and self.style.method != "angelier_mechler":
             from .core.dihedra import METHODS as DM
-            return f"{self.label} — {DM[self.style.method]}"
-        return self.label
+            return f"{_(self.label)} — {_(DM[self.style.method])}"
+        return _(self.label)
 
     @property
     def target(self) -> str:
         return self.type.target
+
+    @property
+    def target_suffix(self) -> str:
+        """'' for stereonet layers, else '  [plot]' (translated) for the layer tree."""
+        t = self.target
+        if t == "stereonet":
+            return ""
+        label = TARGET_LABELS.get(t) or (R.PANELS[t].title if t in R.PANELS else t)
+        return f"  [{_(label)}]"
 
     def to_dict(self) -> dict:
         return {"kind": self.kind, "visible": self.visible,
@@ -736,26 +753,26 @@ def from_nan_list(a):
 def _register_base_types():
     reg = R.register_dataset_type
     reg(R.DatasetType(
-        "planes", PlaneSet, "Planes",
+        "planes", PlaneSet, N_("Planes"),
         to_dict=lambda d: {"dipdir": d.dipdir.tolist(), "dip": d.dip.tolist()},
         from_dict=lambda d: PlaneSet(d["dipdir"], d["dip"]),
         selection_vectors=lambda d: d.vectors))
     reg(R.DatasetType(
-        "lines", LineSet, "Lines",
+        "lines", LineSet, N_("Lines"),
         to_dict=lambda d: {"trend": d.trend.tolist(), "plunge": d.plunge.tolist()},
         from_dict=lambda d: LineSet(d["trend"], d["plunge"]),
         selection_vectors=lambda d: d.vectors))
     reg(R.DatasetType(
-        "azimuths", AzimuthSet, "Azimuths",
+        "azimuths", AzimuthSet, N_("Azimuths"),
         to_dict=lambda d: {"azimuth": d.azimuth.tolist(), "length": None if d.length is None else d.length.tolist()},
         from_dict=lambda d: AzimuthSet(d["azimuth"], d.get("length"))))
     reg(R.DatasetType(
-        "small_circles", SmallCircleSet, "Small circles",
+        "small_circles", SmallCircleSet, N_("Small circles"),
         to_dict=lambda d: {"trend": d.trend.tolist(), "plunge": d.plunge.tolist(), "alpha": d.alpha.tolist()},
         from_dict=lambda d: SmallCircleSet(d["trend"], d["plunge"], d["alpha"]),
         selection_vectors=lambda d: d.vectors))
     reg(R.DatasetType(
-        "faults", FaultSet, "Faults",
+        "faults", FaultSet, N_("Faults"),
         to_dict=lambda d: {"dipdir": d.dipdir.tolist(), "dip": d.dip.tolist(), "trend": d.trend.tolist(),
                            "plunge": d.plunge.tolist(), "sense": list(d.sense)},
         from_dict=lambda d: FaultSet(d["dipdir"], d["dip"], d["trend"], d["plunge"], d["sense"]),

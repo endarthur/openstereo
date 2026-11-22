@@ -857,3 +857,39 @@ def test_paleomag_workflow(window, tmp_path, monkeypatch):
     ctl.load_project(path)
     kinds = [i.kind for i in ctl.project.items]
     assert kinds.count("directions") >= 6 and kinds.count("ams") >= 5
+
+
+def test_translated_menus(window):
+    """A window built after installing a language shows the translated menus;
+    texts without a translation stay in English."""
+    w, app = window
+    from openstereo import i18n
+    from openstereo.gui.main_window import MainWindow
+    i18n.install("pt_BR")
+    try:
+        w2 = MainWindow()
+        titles = [a.text() for a in w2.menuBar().actions()]
+        assert titles[:2] == ["&Arquivo", "&Dados"] and "Aj&uda" in titles
+        from PySide6.QtWidgets import QMenu
+        menus = {m.title(): m for m in w2.findChildren(QMenu)}
+        assert "Intersecções…" in [a.text() for a in menus["&Dados"].actions()]
+        langs = [a.text() for a in menus["Idioma"].actions()]
+        assert langs[:3] == ["Padrão do sistema", "English", "Português (Brasil)"]
+        assert w2.tabs.tabText(0) == "Estereograma"
+        # layer names, property labels and choices are translated where shown
+        from openstereo.project import ContourStyle, Layer, PointStyle
+        assert Layer("poles", PointStyle()).display_label == "Polos"
+        from openstereo.gui.properties import build_form
+        from PySide6.QtWidgets import QComboBox, QFormLayout
+        page = build_form(ContourStyle(), lambda _n: None)  # keep a reference: Qt deletes it otherwise
+        form = page.layout()
+        labels = [form.itemAt(r, QFormLayout.ItemRole.LabelRole).widget().text() for r in range(form.rowCount())]
+        assert labels[0] == "Método de contagem"
+        combo = form.itemAt(0, QFormLayout.ItemRole.FieldRole).widget()
+        assert isinstance(combo, QComboBox) and combo.currentText() == "Núcleo de Fisher"
+        assert combo.currentData() == "fisher"  # the saved value is not translated
+        w2.ctl.modified = False
+        w2.close()
+    finally:
+        i18n.install("en")
+    assert [a.text() for a in w.menuBar().actions()][0] == "&File"

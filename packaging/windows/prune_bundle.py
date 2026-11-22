@@ -37,6 +37,15 @@ SYSTEM_DLLS = {
 }
 
 
+def keep_qtbase_translations(folder, rm):
+    """Keep only Qt's own texts (qtbase_*.qm: OK, Cancel, ...) used by the
+    translated interface; the rest (Designer, Assistant, ...) is not needed."""
+    if folder.exists():
+        for p in folder.iterdir():
+            if not (p.name.startswith("qtbase_") and p.suffix == ".qm"):
+                rm(p)
+
+
 def rm(p: Path):
     if p.is_symlink() or p.is_file():
         p.unlink()
@@ -77,9 +86,10 @@ def main(root: Path):
             rm(p)
         elif p.suffix in (".pyi", ".exe", ".lib"):
             rm(p)  # stubs, designer/assistant/linguist/uic/rcc ..., import libraries
-    for name in ("include", "typesystems", "glue", "scripts", "examples", "doc", "qml", "translations",
+    for name in ("include", "typesystems", "glue", "scripts", "examples", "doc", "qml",
                  "metatypes", "resources", "opengl32sw.dll"):
         rm(ps / name)
+    keep_qtbase_translations(ps / "translations", rm)
     plugins = ps / "plugins"
     for d in plugins.iterdir():
         if d.name not in KEEP_PLUGIN_DIRS:

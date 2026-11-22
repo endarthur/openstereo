@@ -63,6 +63,10 @@ GIS-like layer interface and interactive stereonets.
   lines (β diagram), lines × lines the plane containing both; all pairs
   within one dataset or every row of one dataset with every row of another.
   Nearly parallel pairs are skipped and counted.
+* Translatable interface: one gettext `.po` file per language, read without
+  compilation; untranslated texts stay in English (docs/TRANSLATING.md).
+  Brazilian Portuguese included (interface; plot texts, the Statistics report
+  and plugins still in English).
 * Projects saved as self-contained JSON (`.osproj`), figures exported to
   PNG, SVG, PDF, EPS or TIFF.
 

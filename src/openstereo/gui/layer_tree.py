@@ -1,6 +1,8 @@
 """GIS-like layer tree: datasets with their plot layers as checkable children."""
 from __future__ import annotations
 
+from ..i18n import N_, _
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -30,9 +32,9 @@ class LayerTree(QTreeWidget):
         self.customContextMenuRequested.connect(self._menu)
         self.itemChanged.connect(self._on_changed)
         self.currentItemChanged.connect(self._on_current)
-        self.itemDoubleClicked.connect(lambda *_: self.request_action.emit("properties"))
+        self.itemDoubleClicked.connect(lambda *_args: self.request_action.emit("properties"))
         # a click on the layer that is already current must still open its properties
-        self.itemClicked.connect(lambda *_: self.request_action.emit("show_properties"))
+        self.itemClicked.connect(lambda *_args: self.request_action.emit("show_properties"))
         self.ctl.structure_changed.connect(self.rebuild)
         self.ctl.current_changed.connect(self._sync_current)
         self._building = False
@@ -52,15 +54,15 @@ class LayerTree(QTreeWidget):
         from .icons import IconToolbar
         bar = IconToolbar()
         if open_data is not None:
-            bar.add_tool("open", "Open data", "Open data files (Ctrl+O)", open_data)
+            bar.add_tool("open", _("Open data"), _("Open data files (Ctrl+O)"), open_data)
         for icon_name, text, tip, slot in (
-            ("expand", "Expand", "Expand all", self.expandAll),
-            ("collapse", "Collapse", "Collapse all", self.collapseAll),
-            ("show", "Show all", "Show all datasets", lambda: self.set_all_visible(True)),
-            ("hide", "Hide all", "Hide all datasets", lambda: self.set_all_visible(False)),
-            ("toggle_visibility", "Invert", "Invert the visibility of every dataset", self.toggle_all_visible),
+            ("expand", N_("Expand"), N_("Expand all"), self.expandAll),
+            ("collapse", N_("Collapse"), N_("Collapse all"), self.collapseAll),
+            ("show", N_("Show all"), N_("Show all datasets"), lambda: self.set_all_visible(True)),
+            ("hide", N_("Hide all"), N_("Hide all datasets"), lambda: self.set_all_visible(False)),
+            ("toggle_visibility", N_("Invert"), N_("Invert the visibility of every dataset"), self.toggle_all_visible),
         ):
-            bar.add_tool(icon_name, text, tip, slot)
+            bar.add_tool(icon_name, _(text), _(tip), slot)
         lay.addWidget(bar)
         lay.addWidget(self, 1)
         return w
@@ -97,8 +99,7 @@ class LayerTree(QTreeWidget):
             for layer in item.layers:
                 counts[layer.kind] = counts.get(layer.kind, 0) + 1
                 num = f" {counts[layer.kind]}" if counts[layer.kind] > 1 and layer.kind != "paleostress" else ""
-                ch = QTreeWidgetItem([layer.display_label + num
-                                      + ("" if layer.target == "stereonet" else f"  [{layer.target}]")])
+                ch = QTreeWidgetItem([layer.display_label + num + layer.target_suffix])
                 ch.setFlags(child_flags)
                 ch.setCheckState(0, Qt.CheckState.Checked if layer.visible else Qt.CheckState.Unchecked)
                 ch.setData(0, ROLE_ITEM, item)
@@ -172,7 +173,7 @@ class LayerTree(QTreeWidget):
         """Context-menu entries of plugins (registry.ContextAction) for this row."""
         from .. import registry as R
         for a in R.context_actions(item, layer):
-            m.addAction(a.text, lambda key=a.key: self.request_action.emit(f"plugin:{key}"))
+            m.addAction(_(a.text), lambda key=a.key: self.request_action.emit(f"plugin:{key}"))
 
     def _menu(self, pos):
         twi = self.itemAt(pos)
@@ -181,45 +182,45 @@ class LayerTree(QTreeWidget):
             item = twi.data(0, ROLE_ITEM)
             layer = twi.data(0, ROLE_LAYER)
             self.ctl.set_current(item, layer)
-            m.addAction("Properties…", lambda: self.request_action.emit("properties"))
+            m.addAction(_("Properties…"), lambda: self.request_action.emit("properties"))
             m.addSeparator()
             if layer is None:
-                m.addAction("Rename…", lambda: self.request_action.emit("rename"))
-                m.addAction("Move up", lambda: self.ctl.move_item(item, self.ctl.project.items.index(item) - 1))
-                m.addAction("Move down", lambda: self.ctl.move_item(item, self.ctl.project.items.index(item) + 1))
+                m.addAction(_("Rename…"), lambda: self.request_action.emit("rename"))
+                m.addAction(_("Move up"), lambda: self.ctl.move_item(item, self.ctl.project.items.index(item) - 1))
+                m.addAction(_("Move down"), lambda: self.ctl.move_item(item, self.ctl.project.items.index(item) + 1))
                 m.addSeparator()
                 if item.kind in ("planes", "lines", "faults", "small_circles"):
-                    m.addAction("Rotate dataset…", lambda: self.request_action.emit("rotate"))
-                    m.addAction("Add set window", lambda: self.request_action.emit("add_set"))
+                    m.addAction(_("Rotate dataset…"), lambda: self.request_action.emit("rotate"))
+                    m.addAction(_("Add set window"), lambda: self.request_action.emit("add_set"))
                     if any(lyr.kind == "set_window" for lyr in item.layers):
-                        m.addAction("Datasets from sets", lambda: self.request_action.emit("sets_to_datasets"))
+                        m.addAction(_("Datasets from sets"), lambda: self.request_action.emit("sets_to_datasets"))
                 if item.kind in ("planes", "lines", "faults"):
-                    m.addAction("Intersections…", lambda: self.request_action.emit("intersections"))
+                    m.addAction(_("Intersections…"), lambda: self.request_action.emit("intersections"))
                 if item.kind == "faults":
-                    m.addAction("Add paleostress inversion (another method)",
+                    m.addAction(_("Add paleostress inversion (another method)"),
                                 lambda: self.request_action.emit("add_paleostress"))
-                    m.addAction("Split by counting deviation (compatible / incompatible)…",
+                    m.addAction(_("Split by counting deviation (compatible / incompatible)…"),
                                 lambda: self.request_action.emit("split_cd"))
                 if item.kind in ("planes", "lines", "faults", "azimuths"):
-                    m.addAction("Add rose diagram (half rose)", lambda: self.request_action.emit("add_rose"))
+                    m.addAction(_("Add rose diagram (half rose)"), lambda: self.request_action.emit("add_rose"))
                 t = item.data_type
                 if t.can_correct_declination is None or t.can_correct_declination(item.data):
-                    m.addAction("Correct magnetic declination…", lambda: self.request_action.emit("declination"))
+                    m.addAction(_("Correct magnetic declination…"), lambda: self.request_action.emit("declination"))
                 self._plugin_actions(m, item, None)
-                m.addAction("Export data…", lambda: self.request_action.emit("export_data"))
+                m.addAction(_("Export data…"), lambda: self.request_action.emit("export_data"))
                 m.addSeparator()
-                m.addAction("Remove dataset", lambda: self.request_action.emit("remove"))
+                m.addAction(_("Remove dataset"), lambda: self.request_action.emit("remove"))
             elif layer.kind == "set_window":
-                m.addAction("Remove this set window", lambda: self.ctl.remove_layer(item, layer))
-                m.addAction("Datasets from sets", lambda: self.request_action.emit("sets_to_datasets"))
+                m.addAction(_("Remove this set window"), lambda: self.ctl.remove_layer(item, layer))
+                m.addAction(_("Datasets from sets"), lambda: self.request_action.emit("sets_to_datasets"))
             elif layer.kind == "paleostress" and sum(lyr.kind == "paleostress" for lyr in item.layers) > 1:
-                m.addAction("Remove this inversion", lambda: self.ctl.remove_layer(item, layer))
+                m.addAction(_("Remove this inversion"), lambda: self.ctl.remove_layer(item, layer))
             elif layer.kind == "rose" and sum(lyr.kind == "rose" for lyr in item.layers) > 1:
-                m.addAction("Remove this rose diagram", lambda: self.ctl.remove_layer(item, layer))
+                m.addAction(_("Remove this rose diagram"), lambda: self.ctl.remove_layer(item, layer))
             if layer is not None:
                 self._plugin_actions(m, item, layer)
         m.addSeparator()
-        m.addAction("Subset from selection", lambda: self.ctl.subset_from_selection(True))
-        m.addAction("Subset from unselected", lambda: self.ctl.subset_from_selection(False))
-        m.addAction("Clear selection", self.ctl.clear_selection)
+        m.addAction(_("Subset from selection"), lambda: self.ctl.subset_from_selection(True))
+        m.addAction(_("Subset from unselected"), lambda: self.ctl.subset_from_selection(False))
+        m.addAction(_("Clear selection"), self.ctl.clear_selection)
         m.exec(self.viewport().mapToGlobal(pos))

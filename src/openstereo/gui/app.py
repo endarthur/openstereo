@@ -28,6 +28,7 @@ def main(argv: list[str] | None = None) -> int:
     app = QApplication(argv)
     app.setApplicationName("OpenStereo")
     app.setOrganizationName("OpenStereo")
+    _install_language(app)
     from importlib import resources
 
     from PySide6.QtGui import QIcon
@@ -38,6 +39,27 @@ def main(argv: list[str] | None = None) -> int:
     for path in argv[1:]:
         win.open_data(path)
     return app.exec()
+
+
+def _install_language(app) -> None:
+    """Translations of OpenStereo (``.po`` files, see openstereo.i18n) and of
+    Qt's own texts (OK, Cancel, ... from the qtbase_*.qm shipped with PySide6)."""
+    from PySide6.QtCore import QLibraryInfo, QLocale, QSettings, QTranslator
+
+    from .. import i18n
+
+    setting = str(QSettings("OpenStereo", "OpenStereo").value("language", "system"))
+    try:
+        code = i18n.choose(setting, QLocale.system().name())
+        i18n.install(code)
+    except ValueError as exc:  # a language chosen earlier whose file was removed
+        print(f"OpenStereo: {exc}; using English", file=sys.stderr)
+        code = "en"
+        i18n.install(code)
+    if code != "en":
+        qt = QTranslator(app)
+        if qt.load(QLocale(code), "qtbase", "_", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
+            app.installTranslator(qt)
 
 
 if __name__ == "__main__":

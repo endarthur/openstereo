@@ -28,13 +28,14 @@ from dataclasses import dataclass
 import numpy as np
 
 from .orientation import line_to_vector, normalize
+from ..i18n import N_  # labels translated where shown
 
 __all__ = ["OVERLAP", "SetWindow", "in_window", "membership", "window_outline", "vector_to_trend_plunge"]
 
 OVERLAP = {
-    "last": "most recent window takes the point (as Dips)",
-    "first": "first window keeps the point",
-    "all": "point belongs to every set containing it",
+    "last": N_("most recent window takes the point (as Dips)"),
+    "first": N_("first window keeps the point"),
+    "all": N_("point belongs to every set containing it"),
 }
 
 

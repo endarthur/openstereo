@@ -13,6 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from .i18n import N_  # labels translated where shown
+
 API_VERSION = 1
 BASE = "OpenStereo"  # owner of the types registered by the base program
 
@@ -327,15 +329,15 @@ def context_actions(item, layer) -> list[ContextAction]:
 def owned_by(plugin: str) -> dict[str, list[str]]:
     """What a plugin registered (for the Plugins dialog)."""
     out = {
-        "dataset types": [t.label for t in DATASET_TYPES.values() if t.plugin == plugin],
-        "layers": [t.label for t in LAYER_TYPES.values() if t.plugin == plugin],
-        "import types": [t.label for t in IMPORT_TYPES.values() if t.plugin == plugin],
-        "file formats": [r.name for r in FILE_READERS if r.plugin == plugin]
+        N_("dataset types"): [t.label for t in DATASET_TYPES.values() if t.plugin == plugin],
+        N_("layers"): [t.label for t in LAYER_TYPES.values() if t.plugin == plugin],
+        N_("import types"): [t.label for t in IMPORT_TYPES.values() if t.plugin == plugin],
+        N_("file formats"): [r.name for r in FILE_READERS if r.plugin == plugin]
                         + [h.name for h in TABLE_HANDLERS if h.plugin == plugin],
-        "plot tabs": [p.title for p in PANELS.values() if p.plugin == plugin],
-        "menu entries": [a.text.replace("&", "") for a in MENU_ACTIONS if a.plugin == plugin],
-        "context actions": [a.text for a in CONTEXT_ACTIONS.values() if a.plugin == plugin],
-        "report sections": [", ".join(c.__name__ for c in s.classes) if s.classes else "all datasets"
+        N_("plot tabs"): [p.title for p in PANELS.values() if p.plugin == plugin],
+        N_("menu entries"): [a.text.replace("&", "") for a in MENU_ACTIONS if a.plugin == plugin],
+        N_("context actions"): [a.text for a in CONTEXT_ACTIONS.values() if a.plugin == plugin],
+        N_("report sections"): [", ".join(c.__name__ for c in s.classes) if s.classes else N_("all datasets")
                             for s in REPORT_SECTIONS if s.plugin == plugin],
     }
     return {k: v for k, v in out.items() if v}

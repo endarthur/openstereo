@@ -154,6 +154,14 @@ shell.
   referência: SG2PS (paleotensão), GCMT/ISC, RFOC, FMC, PROJ (geodésia),
   PmagPy (paleomag/AMS).
 * Listas de métodos na interface em ordem cronológica (paleotensão, diedros).
+* Traduções (`i18n.py`, guia em `docs/TRANSLATING.md`): todo texto visível
+  novo vai em `_()` com string literal (partes variáveis com `.format()`
+  depois); textos de nível de módulo com `N_()` e `_()` onde aparecem; nunca
+  usar `_` como variável. Rótulos de `opt()` (e `choices={...}` literais) são
+  extraídos sozinhos. Depois de mudar textos, rodar
+  `python tools/update_translations.py` (o teste de `test_i18n.py` falha se
+  o `.pot`/`.po` estiver desatualizado) e traduzir as entradas novas em
+  `locale/pt_BR.po`. Chaves salvas em projeto/configuração não se traduzem.
 * Barras de ferramentas: só ícones (`gui/icons.py`: SVGs na cor do texto do
   tema; `IconToolbar.add_tool` com tooltip descritivo), em todos os painéis,
   inclusive os de plug-ins; ordem da rede em `StereonetPanel.TOOLS`.

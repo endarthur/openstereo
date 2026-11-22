@@ -58,19 +58,20 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .orientation import angle_between_vectors, normalize, to_lower_hemisphere, vector_to_line
+from ..i18n import N_  # labels translated where shown
 
 __all__ = ["METHODS", "StressResult", "invert", "stress_regime", "shmax_azimuth", "mohr_points",
            "dilation_tendency", "BootstrapResult", "bootstrap"]
 
 METHODS = {  # in chronological order (as listed in the interface)
-    "turner": "Turner (1953) PTN",
-    "spang": "Spang (1972) NDA",
-    "michael": "Michael (1984)",
-    "angelier": "Angelier (1990) direct inversion",
-    "fry": "Fry (1999)",
-    "shan": "Shan et al. (2004)",
-    "mostafa": "Mostafa (2005) iterative Angelier",
-    "vavrycuk": "Vavryčuk (2014) joint, focal mechanisms",
+    "turner": N_("Turner (1953) PTN"),
+    "spang": N_("Spang (1972) NDA"),
+    "michael": N_("Michael (1984)"),
+    "angelier": N_("Angelier (1990) direct inversion"),
+    "fry": N_("Fry (1999)"),
+    "shan": N_("Shan et al. (2004)"),
+    "mostafa": N_("Mostafa (2005) iterative Angelier"),
+    "vavrycuk": N_("Vavryčuk (2014) joint, focal mechanisms"),
 }
 
 LAMBDA_ANGELIER = np.sqrt(3.0) / 2.0

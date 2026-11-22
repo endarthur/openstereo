@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtCore import QObject, QTimer, Signal
 
+from ..i18n import _
 from ..project import DatasetItem, Layer, Project
 
 
@@ -60,7 +61,8 @@ class ProjectController(QObject):
         if jkey in self._job_keys:
             return
         self._job_keys.add(jkey)
-        self.status.emit(f"Bootstrap of {item.name} ({st.n_boot} replicates) running in the background…")
+        self.status.emit(_("Bootstrap of {name} ({n} replicates) running in the background…").format(
+            name=item.name, n=st.n_boot))
         job = (item.data, key, jkey, item.name, pickle.dumps((args, kwargs)))
         with self._lock:
             # the flag (not Thread.is_alive) decides: a thread that has just seen an
@@ -120,9 +122,9 @@ class ProjectController(QObject):
             data.store_bootstrap(key, res)
             self._job_keys.discard(jkey)
             if isinstance(res, ValueError):
-                self.error.emit(f"Bootstrap of {name} failed: {res}")
+                self.error.emit(_("Bootstrap of {name} failed: {error}").format(name=name, error=res))
             else:
-                self.status.emit(f"Bootstrap of {name} finished ({len(res.axes)} replicates)")
+                self.status.emit(_("Bootstrap of {name} finished ({n} replicates)").format(name=name, n=len(res.axes)))
         self.notify(modified=False)
 
     def shutdown(self):
@@ -206,7 +208,8 @@ class ProjectController(QObject):
         self.selection = {item.uid: np.unique(index)}  # one dataset at a time
         self.selection_changed.emit()
         self.notify(modified=False)
-        self.status.emit(f"{len(index)} of {len(item.data)} measurements selected in '{item.name}'")
+        self.status.emit(_("{n} of {total} measurements selected in '{name}'").format(
+            n=len(index), total=len(item.data), name=item.name))
 
     def clear_selection(self):
         if self.selection:
@@ -228,7 +231,7 @@ class ProjectController(QObject):
     def subset_from_selection(self, keep_selected: bool = True) -> DatasetItem | None:
         sel = self.selected()
         if sel is None:
-            self.error.emit("Nothing is selected. Choose a dataset and use a selection tool on the stereonet.")
+            self.error.emit(_("Nothing is selected. Choose a dataset and use a selection tool on the stereonet."))
             return None
         item, idx = sel
         if not keep_selected:
@@ -238,7 +241,7 @@ class ProjectController(QObject):
         src = dict(item.source)
         src["parent"] = item.name
         src["parent_rows"] = (np.asarray(sub.parent_index) + 1).tolist()
-        new = self.add_item(f"{item.name} [subset {n_sub}]", sub, src)
+        new = self.add_item(_("{name} [subset {n}]").format(name=item.name, n=n_sub), sub, src)
         self.clear_selection()
         return new
 
@@ -262,7 +265,8 @@ class ProjectController(QObject):
             raise ValueError("digitizing creates planes (click their poles) or lines")
         data = PlaneSet([(t + 180.0) % 360.0], [90.0 - p]) if kind == "planes" else LineSet([t], [p])
         n = sum(1 for it in self.project.items if it.source.get("digitized")) + 1
-        return self.add_item(f"digitized {kind} {n}", data, {"digitized": True})
+        label = _("digitized planes {n}") if kind == "planes" else _("digitized lines {n}")
+        return self.add_item(label.format(n=n), data, {"digitized": True})
 
     def undo_digitize(self, item: DatasetItem) -> bool:
         """Remove the last measurement of a digitized dataset (the dataset is kept)."""
@@ -308,9 +312,9 @@ class ProjectController(QObject):
         else:
             used = {lyr.style.set_name for lyr in item.layers if lyr.kind == "set_window"}
             k = 1
-            while f"Set {k}" in used:
+            while _("Set {n}").format(n=k) in used:
                 k += 1
-            name = f"Set {k}"
+            name = _("Set {n}").format(n=k)
             color = PALETTE[(k - 1) % len(PALETTE)]
         st = SetWindowStyle(set_name=name, color=color)
         if corners is not None:
@@ -323,7 +327,7 @@ class ProjectController(QObject):
         groups = [(name, np.flatnonzero(mask)) for name, mask in item.set_membership().items()]
         if not groups:
             raise ValueError("this dataset has no set windows")
-        made = self.split_item(item, groups, f"set windows (overlap: {item.set_overlap})")
+        made = self.split_item(item, groups, _("set windows (overlap: {overlap})").format(overlap=item.set_overlap))
         for new in made:  # the new datasets are the sets themselves: drop the windows
             new.layers = [lyr for lyr in new.layers if lyr.kind != "set_window"]
         self.notify_structure()
@@ -331,16 +335,19 @@ class ProjectController(QObject):
 
     def split_by_cd(self, item: DatasetItem, k: float, n_nodes: int) -> list:
         res = item.data.dihedra("delvaux", n_nodes, reject_k=k)
-        n, s, known, _ = item.data.kinematics
+        known = item.data.kinematics[2]
         unknown = np.flatnonzero(~known)
-        op = (f"counting deviation > mean + {k:g} s.d. (Delvaux & Sperner 2003), iterated; "
-              f"{len(res.rejected)} rejected")
-        groups = [("CD compatible", res.used), ("CD incompatible", res.rejected)]
+        op = _("counting deviation > mean + {k:g} s.d. (Delvaux & Sperner 2003), iterated; "
+               "{n} rejected").format(k=k, n=len(res.rejected))
+        groups = [(_("CD compatible"), res.used), (_("CD incompatible"), res.rejected)]
         if len(unknown):
-            groups.append(("unknown sense", unknown))
+            groups.append((_("unknown sense"), unknown))
         made = self.split_item(item, groups, op)
-        self.status.emit(f"{item.name}: {len(res.used)} compatible, {len(res.rejected)} incompatible"
-                         + (f", {len(unknown)} of unknown sense" if len(unknown) else ""))
+        msg = _("{name}: {ok} compatible, {bad} incompatible").format(
+            name=item.name, ok=len(res.used), bad=len(res.rejected))
+        if len(unknown):
+            msg += _(", {n} of unknown sense").format(n=len(unknown))
+        self.status.emit(msg)
         return made
 
     # ------------------------------------------------------------ project files

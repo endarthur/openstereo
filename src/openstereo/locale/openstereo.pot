@@ -1,0 +1,2375 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: OpenStereo openstereo\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: core/dihedra.py
+msgid "Angelier & Mechler (1977)"
+msgstr ""
+
+#: core/dihedra.py project.py
+msgid "Lisle (1988) right trihedra"
+msgstr ""
+
+#: core/dihedra.py
+msgid "Delvaux & Sperner (2003) improved"
+msgstr ""
+
+#: core/paleostress.py project.py
+msgid "Turner (1953) PTN"
+msgstr ""
+
+#: core/paleostress.py project.py
+msgid "Spang (1972) NDA"
+msgstr ""
+
+#: core/paleostress.py project.py
+msgid "Michael (1984)"
+msgstr ""
+
+#: core/paleostress.py project.py
+msgid "Angelier (1990) direct inversion"
+msgstr ""
+
+#: core/paleostress.py project.py
+msgid "Fry (1999)"
+msgstr ""
+
+#: core/paleostress.py project.py
+msgid "Shan et al. (2004)"
+msgstr ""
+
+#: core/paleostress.py
+msgid "Mostafa (2005) iterative Angelier"
+msgstr ""
+
+#: core/paleostress.py
+msgid "Vavryčuk (2014) joint, focal mechanisms"
+msgstr ""
+
+#: core/sets.py
+msgid "most recent window takes the point (as Dips)"
+msgstr ""
+
+#: core/sets.py
+msgid "first window keeps the point"
+msgstr ""
+
+#: core/sets.py
+msgid "point belongs to every set containing it"
+msgstr ""
+
+#: core/transforms.py
+msgid "east declination positive (IGRF / NOAA convention)"
+msgstr ""
+
+#: core/transforms.py
+msgid "west declination positive (Diederichs 1990, DIPS)"
+msgstr ""
+
+#: gui/controller.py
+#, python-brace-format
+msgid "Bootstrap of {name} ({n} replicates) running in the background…"
+msgstr ""
+
+#: gui/controller.py
+#, python-brace-format
+msgid "Bootstrap of {name} failed: {error}"
+msgstr ""
+
+#: gui/controller.py
+#, python-brace-format
+msgid "Bootstrap of {name} finished ({n} replicates)"
+msgstr ""
+
+#: gui/controller.py
+#, python-brace-format
+msgid "{n} of {total} measurements selected in '{name}'"
+msgstr ""
+
+#: gui/controller.py
+msgid "Nothing is selected. Choose a dataset and use a selection tool on the stereonet."
+msgstr ""
+
+#: gui/controller.py
+#, python-brace-format
+msgid "{name} [subset {n}]"
+msgstr ""
+
+#: gui/controller.py
+#, python-brace-format
+msgid "digitized planes {n}"
+msgstr ""
+
+#: gui/controller.py
+#, python-brace-format
+msgid "digitized lines {n}"
+msgstr ""
+
+#: gui/controller.py
+#, python-brace-format
+msgid "Set {n}"
+msgstr ""
+
+#: gui/controller.py
+#, python-brace-format
+msgid "set windows (overlap: {overlap})"
+msgstr ""
+
+#: gui/controller.py
+#, python-brace-format
+msgid "counting deviation > mean + {k:g} s.d. (Delvaux & Sperner 2003), iterated; {n} rejected"
+msgstr ""
+
+#: gui/controller.py
+msgid "CD compatible"
+msgstr ""
+
+#: gui/controller.py
+msgid "CD incompatible"
+msgstr ""
+
+#: gui/controller.py
+msgid "unknown sense"
+msgstr ""
+
+#: gui/controller.py
+#, python-brace-format
+msgid "{name}: {ok} compatible, {bad} incompatible"
+msgstr ""
+
+#: gui/controller.py
+#, python-brace-format
+msgid ", {n} of unknown sense"
+msgstr ""
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "Import data — {source}"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Dataset name"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Data type"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "whitespace"
+msgstr ""
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "{rows} rows, {columns} columns, delimiter: {delimiter}"
+msgstr ""
+
+#: gui/dialogs.py
+msgid ", header detected"
+msgstr ""
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "{field} column"
+msgstr ""
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "Slickenline–plane misfit with this convention: mean {mean:.1f}°, max {max:.1f}°."
+msgstr ""
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "With '{type}' the mean would be {mean:.1f}°."
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Check the columns:"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Paste data"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Paste or type measurements (one per line; columns separated by spaces, tabs, commas or semicolons). Lines starting with # are ignored."
+msgstr ""
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "Rotate — {name}"
+msgstr ""
+
+#: gui/dialogs.py
+msgid ""
+"Rigid rotation about an axis (right-hand rule: looking down the axis, positive angles are clockwise).\n"
+"Tilt correction: axis = bedding strike, angle = bedding dip (try the opposite sign if needed)."
+msgstr ""
+
+#: gui/dialogs.py importers.py
+msgid "Axis trend"
+msgstr ""
+
+#: gui/dialogs.py importers.py
+msgid "Axis plunge"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Angle"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Merge datasets"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Select two or more datasets of the same type:"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "merged"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Name of the new dataset:"
+msgstr ""
+
+#: gui/dialogs.py gui/main_window.py
+msgid "Intersections"
+msgstr ""
+
+#: gui/dialogs.py
+msgid ""
+"Planes × planes give their intersection lines (β axes);\n"
+"lines × lines give the plane containing both.\n"
+"Fault datasets count as their fault planes."
+msgstr ""
+
+#: gui/dialogs.py
+msgid "(same dataset: all pairs within it)"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Pairs closer than this to parallel are skipped: their intersection is undefined or unstable"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Dataset"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Intersect with"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Minimum angle between pair"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Name of the new dataset"
+msgstr ""
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "{name} [intersections]"
+msgstr ""
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "{a} × {b} [intersections]"
+msgstr ""
+
+#: gui/layer_tree.py gui/main_window.py
+msgid "Open data"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Open data files (Ctrl+O)"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Expand"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Expand all"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Collapse"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Collapse all"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Show all"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Show all datasets"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Hide all"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Hide all datasets"
+msgstr ""
+
+#: gui/layer_tree.py gui/plot_widgets.py
+msgid "Invert"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Invert the visibility of every dataset"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Properties…"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Rename…"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Move up"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Move down"
+msgstr ""
+
+#: gui/layer_tree.py gui/main_window.py
+msgid "Rotate dataset…"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Add set window"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Datasets from sets"
+msgstr ""
+
+#: gui/layer_tree.py gui/main_window.py
+msgid "Intersections…"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Add paleostress inversion (another method)"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Split by counting deviation (compatible / incompatible)…"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Add rose diagram (half rose)"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Correct magnetic declination…"
+msgstr ""
+
+#: gui/layer_tree.py gui/main_window.py
+msgid "Export data…"
+msgstr ""
+
+#: gui/layer_tree.py gui/main_window.py
+msgid "Remove dataset"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Remove this set window"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Remove this inversion"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Remove this rose diagram"
+msgstr ""
+
+#: gui/layer_tree.py gui/main_window.py
+msgid "Subset from selection"
+msgstr ""
+
+#: gui/layer_tree.py gui/main_window.py
+msgid "Subset from unselected"
+msgstr ""
+
+#: gui/layer_tree.py gui/main_window.py gui/plot_widgets.py
+msgid "Clear selection"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Text data (*.txt *.csv *.tsv *.dat *.prn)"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Lineaments (*.shp *.gpkg)"
+msgstr ""
+
+#: gui/main_window.py
+msgid "All files (*)"
+msgstr ""
+
+#: gui/main_window.py
+msgid "OpenStereo project (*.osproj)"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Stereonet"
+msgstr ""
+
+#: gui/main_window.py project.py
+msgid "Rose diagram"
+msgstr ""
+
+#: gui/main_window.py project.py
+msgid "Fabric diagrams"
+msgstr ""
+
+#: gui/main_window.py
+msgid "3D"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Paleostress"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Statistics"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Layers"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Properties"
+msgstr ""
+
+#: gui/main_window.py project.py
+msgid "Projection"
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "Plugins that could not be loaded: {names} (see Help → Plugins)"
+msgstr ""
+
+#: gui/main_window.py
+msgid "x = E, y = N, z = up · attitudes as dip direction/dip, trend/plunge"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Open data with File → Open data… (Ctrl+O), or try Help → Sample data."
+msgstr ""
+
+#: gui/main_window.py
+msgid "&File"
+msgstr ""
+
+#: gui/main_window.py
+msgid "&Open data…"
+msgstr ""
+
+#: gui/main_window.py
+msgid "&Paste data…"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Import &lineaments (Shapefile, GeoPackage)…"
+msgstr ""
+
+#: gui/main_window.py
+msgid "&New dataset (type attitudes)…"
+msgstr ""
+
+#: gui/main_window.py
+msgid "&New project"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Open p&roject…"
+msgstr ""
+
+#: gui/main_window.py
+msgid "&Save project"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Save project &as…"
+msgstr ""
+
+#: gui/main_window.py
+msgid "&Export current plot…"
+msgstr ""
+
+#: gui/main_window.py
+msgid "&Quit"
+msgstr ""
+
+#: gui/main_window.py
+msgid "&Data"
+msgstr ""
+
+#: gui/main_window.py gui/plot_widgets.py
+msgid "Invert selection"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Merge datasets…"
+msgstr ""
+
+#: gui/main_window.py
+msgid "&Analysis"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Paleostress (show fault layers)…"
+msgstr ""
+
+#: gui/main_window.py
+msgid "&View"
+msgstr ""
+
+#: gui/main_window.py gui/plot_widgets.py
+msgid "Reset rotation"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Interface theme"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Language"
+msgstr ""
+
+#: gui/main_window.py
+msgid "System default"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Mouse cursor size"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Automatic (from desktop settings)"
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "{size} px"
+msgstr ""
+
+#: gui/main_window.py
+msgid "&Help"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Sample data"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Plugins…"
+msgstr ""
+
+#: gui/main_window.py
+msgid "About OpenStereo"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Plugin error"
+msgstr ""
+
+#: gui/main_window.py
+msgid "A plugin failed:"
+msgstr ""
+
+#: gui/main_window.py
+msgid "pasted"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Select a dataset in the Layers panel first."
+msgstr ""
+
+#: gui/main_window.py
+msgid "Remove"
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "Remove '{name}' from the project?"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Rename"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Name:"
+msgstr ""
+
+#: gui/main_window.py gui/plot_widgets.py
+msgid "Rotate"
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "rotation of '{name}' about {trend:g}/{plunge:g} by {angle:g}°"
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "{name} [rotated]"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Paleostress inversion needs a fault dataset."
+msgstr ""
+
+#: gui/main_window.py
+msgid "Sets"
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "{n} datasets created from the sets of {name}"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Export data"
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "{type} cannot be exported as a table."
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "Exported {n} rows to {path}"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Merge"
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "merge of {names}"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Open a dataset of planes, faults or lines first."
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "all pairs within '{name}'"
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "intersections of {what}: {n} of {pairs} pairs ({skipped} within {angle:g}° of parallel skipped)"
+msgstr ""
+
+#: gui/main_window.py
+msgid "intersections"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Correct magnetic declination"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Declination"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Sign convention"
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "declination correction of '{name}': {value:g}° ({convention} positive) = {east:+g}° east, true = magnetic {east:+g}°"
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "{name} [true north]"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Import lineaments"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Lines (*.shp *.gpkg)"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Layer"
+msgstr ""
+
+#: gui/main_window.py
+msgid "one azimuth per line (first to last vertex), length along the line"
+msgstr ""
+
+#: gui/main_window.py
+msgid "one azimuth per segment (vertex pair), segment length"
+msgstr ""
+
+#: gui/main_window.py project.py
+msgid "Azimuths"
+msgstr ""
+
+#: gui/main_window.py
+msgid "true north (geodesic, or grid + meridian convergence for UTM / TM)"
+msgstr ""
+
+#: gui/main_window.py
+msgid "grid north of the projection"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Reference"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Geographic coordinates always give true (geodesic) azimuths."
+msgstr ""
+
+#: gui/main_window.py
+msgid "Treat the coordinates as a projected plane and use grid azimuths (lengths in the file's units)?"
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "{crs} is not a Transverse Mercator projection: azimuths are given from grid north."
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "{n} azimuths from {lines} lines: {note}"
+msgstr ""
+
+#: gui/main_window.py
+msgid "New dataset"
+msgstr ""
+
+#: gui/main_window.py
+msgid "new dataset"
+msgstr ""
+
+#: gui/main_window.py gui/properties.py
+msgid "Name"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Type"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Add rows"
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "row {row} is incomplete"
+msgstr ""
+
+#: gui/main_window.py
+msgid "type at least one measurement"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Split"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Select a fault dataset."
+msgstr ""
+
+#: gui/main_window.py project.py
+msgid "CD > mean + 1 s.d."
+msgstr ""
+
+#: gui/main_window.py project.py
+msgid "CD > mean + 2 s.d."
+msgstr ""
+
+#: gui/main_window.py
+msgid "Split by counting deviation"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Reject faults with counting deviation (iterated):"
+msgstr ""
+
+#: gui/main_window.py
+msgid ""
+"Select a fault dataset (File → Open data…, type 'Faults').\n"
+"\n"
+"Available layers: Angelier and slip-linear plots, P/T axes, right dihedra (Angelier & Mechler 1977) and paleostress inversion (Angelier 1990, Mostafa 2005, Michael 1984, Fry 1999, Shan et al. 2004, Spang 1972, Turner 1953 - choose in Properties). Results: Paleostress and Statistics tabs."
+msgstr ""
+
+#: gui/main_window.py
+msgid "this project"
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "Do you want to save the changes to {name} before {action}?"
+msgstr ""
+
+#: gui/main_window.py
+msgid "continuing"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Your changes will be lost if you don't save them."
+msgstr ""
+
+#: gui/main_window.py
+msgid "starting a new project"
+msgstr ""
+
+#: gui/main_window.py
+msgid "opening another project"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Open project"
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "Could not open {path}:"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Save project"
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "Project saved: {path}"
+msgstr ""
+
+#: gui/main_window.py
+msgid "The new language is used when OpenStereo starts. Restart now?"
+msgstr ""
+
+#: gui/main_window.py project.py
+msgid "automatic"
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid ""
+"Cursor size set to {size}.\n"
+"\n"
+"The new size is used when OpenStereo starts. Restart now?"
+msgstr ""
+
+#: gui/main_window.py
+msgid "restarting"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Open-source, multiplatform stereonet analysis for structural geology."
+msgstr ""
+
+#: gui/main_window.py
+msgid "Qt version"
+msgstr ""
+
+#: gui/main_window.py
+msgid "University of São Paulo, Brazil"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Released under the GNU General Public License v3 or later."
+msgstr ""
+
+#: gui/main_window.py
+msgid "Coordinates: x = East, y = North, z = Up. Lower hemisphere unless stated."
+msgstr ""
+
+#: gui/main_window.py
+msgid "closing"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Export the figure as an image (PNG, SVG, PDF, EPS, TIFF)"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "PNG image (*.png)"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "SVG vector (*.svg)"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Export figure"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Resolution"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Info"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Info: hover to read the attitude under the cursor; click to pick the nearest measurement"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Rotate the sphere: drag (Shift+drag spins about the view axis)"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Centre on…"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Centre on…: rotate so that a given line plots at the centre"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Reset rotation: remove the display rotation"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Measure"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Measure: drag between two points for the angle and the plane containing both"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Digitize"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Digitize: click to add measurements to a digitized dataset (planes: click the pole); right-click removes the last one"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Digitize great circle"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Digitize great circle: drag between two points of a great circle to add its plane to a digitized planes dataset; right-click removes the last one"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Lasso"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Lasso selection: freehand selection of the current dataset (Shift: add, Ctrl: remove)"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Polygon"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Polygon selection: click the vertices, close on the first one (Shift: add, Ctrl: remove)"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Cone"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Cone selection: drag from a centre to select the measurements inside a small circle (Shift: add, Ctrl: remove)"
+msgstr ""
+
+#: gui/plot_widgets.py project.py
+msgid "Set window"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Set window: drag between opposite corners to add a set window to the current dataset (drag outside the circle to wrap it; Shift: add the window to the selected set)"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Subset"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Subset: new dataset from the selected measurements"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Clear"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Export…"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Export the stereonet as an image (PNG, SVG, PDF, EPS, TIFF)"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Selection"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Choose a dataset (planes, lines, faults or small circles) in the Layers panel first."
+msgstr ""
+
+#: gui/plot_widgets.py
+#, python-brace-format
+msgid "Line {t:05.1f}/{p:04.1f}   |   plane with this pole {dd:05.1f}/{dip:04.1f}   (strike RHR {strike:05.1f})"
+msgstr ""
+
+#: gui/plot_widgets.py
+#, python-brace-format
+msgid "{name} row {row}: {value}"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Planes (click their poles)"
+msgstr ""
+
+#: gui/plot_widgets.py project.py
+msgid "Lines"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "New dataset of:"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Drag between two different points of the great circle"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Right-click removes the last measurement of the selected digitized dataset"
+msgstr ""
+
+#: gui/plot_widgets.py
+#, python-brace-format
+msgid "{name}: {n} measurements, last {last} (right-click: remove the last)"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Choose a dataset of planes, lines, faults or small circles in Layers first."
+msgstr ""
+
+#: gui/plot_widgets.py
+#, python-brace-format
+msgid "Set window {t1:05.1f}/{p1:04.1f} to {t2:05.1f}/{p2:04.1f}"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "  (wrapped)"
+msgstr ""
+
+#: gui/plot_widgets.py
+#, python-brace-format
+msgid "Cone half-angle {alpha:.1f}°"
+msgstr ""
+
+#: gui/plot_widgets.py
+#, python-brace-format
+msgid "Angle {angle:.1f}°  |  plane containing both: {dd:05.1f}/{dip:04.1f}  (pole {t:05.1f}/{p:04.1f})"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Centre view"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Line to place at the centre (trend/plunge):"
+msgstr ""
+
+#: gui/plot_widgets.py
+#, python-brace-format
+msgid "Invalid attitude: {error}"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Top"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Camera: from above"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Oblique"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Camera: oblique view"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "From S"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Camera: horizontal view from the south"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "From E"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Camera: horizontal view from the east"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "<b>3-D view</b><br><small>Shows the datasets and layers checked in Layers. Drag to rotate; mouse wheel to zoom; the camera buttons reset the zoom.</small>"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Inversion method of the selected layer (same as in Properties)"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Dataset / layer:"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Method:"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "right dihedra"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "inversion"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Copy"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Copy the report as text"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Save HTML…"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Save the report as an HTML file"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Only the dataset selected in Layers"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "No dataset is selected in the Layers panel."
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "No dataset is checked in the Layers panel."
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Save report"
+msgstr ""
+
+#: gui/plugins_dialog.py
+msgid "loaded"
+msgstr ""
+
+#: gui/plugins_dialog.py
+msgid "disabled"
+msgstr ""
+
+#: gui/plugins_dialog.py
+msgid "ERROR"
+msgstr ""
+
+#: gui/plugins_dialog.py
+msgid "not loaded (duplicate name)"
+msgstr ""
+
+#: gui/plugins_dialog.py
+msgid "Plugins"
+msgstr ""
+
+#: gui/plugins_dialog.py
+msgid ""
+"Plugins are Python files (or folders) in the plugin folders. Untick a plugin to stop loading it; changes apply when OpenStereo starts again.\n"
+"Plugins run with your permissions: install only plugins you trust."
+msgstr ""
+
+#: gui/plugins_dialog.py
+msgid "Open my plugin folder"
+msgstr ""
+
+#: gui/plugins_dialog.py
+msgid "does not exist"
+msgstr ""
+
+#: gui/plugins_dialog.py
+msgid "<p><b>Plugin folders</b> (searched in this order):</p>"
+msgstr ""
+
+#: gui/plugins_dialog.py
+msgid "<p>No plugins found.</p>"
+msgstr ""
+
+#: gui/plugins_dialog.py
+msgid "<p>Adds:</p>"
+msgstr ""
+
+#: gui/plugins_dialog.py
+msgid "<p>Adds nothing.</p>"
+msgstr ""
+
+#: gui/plugins_dialog.py
+msgid "<p>Not loaded (disabled).</p>"
+msgstr ""
+
+#: gui/plugins_dialog.py
+msgid "The plugin choice applies when OpenStereo starts. Restart now?"
+msgstr ""
+
+#: gui/properties.py
+msgid "Choose colour"
+msgstr ""
+
+#: gui/properties.py
+msgid ""
+"Select a dataset or a layer in the Layers panel\n"
+"(double-click or right-click → Properties)."
+msgstr ""
+
+#: gui/properties.py
+#, python-brace-format
+msgid "Type: {type} &nbsp; n = {n}"
+msgstr ""
+
+#: gui/properties.py
+#, python-brace-format
+msgid "File: {path}"
+msgstr ""
+
+#: gui/properties.py
+#, python-brace-format
+msgid "Subset of: {name}"
+msgstr ""
+
+#: gui/properties.py
+#, python-brace-format
+msgid "Created by: {operation}"
+msgstr ""
+
+#: gui/properties.py
+msgid "Apply one colour to all layers of this dataset"
+msgstr ""
+
+#: gui/properties.py
+msgid "Dataset colour"
+msgstr ""
+
+#: gui/properties.py
+msgid "How measurements inside overlapping set windows of different sets are assigned"
+msgstr ""
+
+#: gui/properties.py
+msgid "Overlapping sets"
+msgstr ""
+
+#: gui/properties.py
+msgid "Sampling traverse (Terzaghi weighting)"
+msgstr ""
+
+#: gui/properties.py
+#, python-brace-format
+msgid "Layer '{name}' switched on"
+msgstr ""
+
+#: gui/theme.py
+msgid "System"
+msgstr ""
+
+#: gui/theme.py
+msgid "Light"
+msgstr ""
+
+#: gui/theme.py
+msgid "Dark"
+msgstr ""
+
+#: importers.py
+msgid "Planes - dip direction / dip"
+msgstr ""
+
+#: importers.py
+msgid "Dip direction"
+msgstr ""
+
+#: importers.py
+msgid "Dip"
+msgstr ""
+
+#: importers.py
+msgid "Planes - strike (right-hand rule) / dip"
+msgstr ""
+
+#: importers.py
+msgid "Strike (RHR)"
+msgstr ""
+
+#: importers.py
+msgid "Lines - trend / plunge"
+msgstr ""
+
+#: importers.py
+msgid "Trend"
+msgstr ""
+
+#: importers.py
+msgid "Plunge"
+msgstr ""
+
+#: importers.py
+msgid "Azimuths only (e.g. lineaments)"
+msgstr ""
+
+#: importers.py
+msgid "Azimuth"
+msgstr ""
+
+#: importers.py
+msgid "Azimuths with length (e.g. lineaments)"
+msgstr ""
+
+#: importers.py
+msgid "Length"
+msgstr ""
+
+#: importers.py
+msgid "Faults - dip dir / dip / trend / plunge / sense"
+msgstr ""
+
+#: importers.py
+msgid "Sense"
+msgstr ""
+
+#: importers.py
+msgid "Faults - strike (RHR) / dip / trend / plunge / sense"
+msgstr ""
+
+#: importers.py
+msgid "Small circles - trend / plunge / half-angle"
+msgstr ""
+
+#: importers.py
+msgid "Half-angle"
+msgstr ""
+
+#: project.py
+msgid "circle"
+msgstr ""
+
+#: project.py
+msgid "square"
+msgstr ""
+
+#: project.py
+msgid "triangle up"
+msgstr ""
+
+#: project.py
+msgid "triangle down"
+msgstr ""
+
+#: project.py
+msgid "diamond"
+msgstr ""
+
+#: project.py
+msgid "plus"
+msgstr ""
+
+#: project.py
+msgid "cross"
+msgstr ""
+
+#: project.py
+msgid "star"
+msgstr ""
+
+#: project.py
+msgid "dot"
+msgstr ""
+
+#: project.py
+msgid "hexagon"
+msgstr ""
+
+#: project.py
+msgid "solid"
+msgstr ""
+
+#: project.py
+msgid "dashed"
+msgstr ""
+
+#: project.py
+msgid "dotted"
+msgstr ""
+
+#: project.py
+msgid "dash-dot"
+msgstr ""
+
+#: project.py
+msgid "crude"
+msgstr ""
+
+#: project.py
+msgid "low"
+msgstr ""
+
+#: project.py
+msgid "medium"
+msgstr ""
+
+#: project.py
+msgid "high"
+msgstr ""
+
+#: project.py
+msgid "very high"
+msgstr ""
+
+#: project.py
+msgid "Marker"
+msgstr ""
+
+#: project.py
+msgid "Size"
+msgstr ""
+
+#: project.py
+msgid "Fill colour"
+msgstr ""
+
+#: project.py
+msgid "Edge colour"
+msgstr ""
+
+#: project.py
+msgid "Edge width"
+msgstr ""
+
+#: project.py
+msgid "Opacity"
+msgstr ""
+
+#: project.py
+msgid "Colour"
+msgstr ""
+
+#: project.py
+msgid "Width"
+msgstr ""
+
+#: project.py
+msgid "Line style"
+msgstr ""
+
+#: project.py
+msgid "Counting method"
+msgstr ""
+
+#: project.py
+msgid "Fisher kernel"
+msgstr ""
+
+#: project.py
+msgid "Cosine sums"
+msgstr ""
+
+#: project.py
+msgid "Counting cone (% area)"
+msgstr ""
+
+#: project.py
+msgid "Counting cone (angle)"
+msgstr ""
+
+#: project.py
+msgid "Kamb (sigma)"
+msgstr ""
+
+#: project.py
+msgid "Fisher, DIPS (Diederichs 1990; uses cone area)"
+msgstr ""
+
+#: project.py
+msgid "Fisher k"
+msgstr ""
+
+#: project.py
+msgid "Cosine exponent"
+msgstr ""
+
+#: project.py
+msgid "Cone area (%) (counting cone, DIPS)"
+msgstr ""
+
+#: project.py
+msgid "Cone angle (deg)"
+msgstr ""
+
+#: project.py
+msgid "Kamb sigma"
+msgstr ""
+
+#: project.py
+msgid "Grid detail"
+msgstr ""
+
+#: project.py
+msgid "Levels"
+msgstr ""
+
+#: project.py
+msgid "zero to maximum"
+msgstr ""
+
+#: project.py
+msgid "minimum to maximum"
+msgstr ""
+
+#: project.py
+msgid "custom list"
+msgstr ""
+
+#: project.py
+msgid "Number of levels"
+msgstr ""
+
+#: project.py
+msgid "Custom levels"
+msgstr ""
+
+#: project.py
+msgid "Filled"
+msgstr ""
+
+#: project.py
+msgid "Colour map"
+msgstr ""
+
+#: project.py
+msgid "Contour lines"
+msgstr ""
+
+#: project.py
+msgid "Line colour"
+msgstr ""
+
+#: project.py
+msgid "Line width"
+msgstr ""
+
+#: project.py
+msgid "Colour bar"
+msgstr ""
+
+#: project.py
+msgid "Mark maximum"
+msgstr ""
+
+#: project.py
+msgid "Method"
+msgstr ""
+
+#: project.py
+msgid "Angelier & Mechler (1977) counting"
+msgstr ""
+
+#: project.py
+msgid "Delvaux & Sperner (2003) improved (Win-Tensor)"
+msgstr ""
+
+#: project.py
+msgid "Reject incompatible faults (Delvaux)"
+msgstr ""
+
+#: project.py
+msgid "no"
+msgstr ""
+
+#: project.py
+msgid "σ1/σ3 field threshold % (Lisle)"
+msgstr ""
+
+#: project.py
+msgid "Show σ1/σ2/σ3 (Delvaux, Lisle)"
+msgstr ""
+
+#: project.py
+msgid "Show σ1/σ3 regions (Delvaux, Lisle)"
+msgstr ""
+
+#: project.py
+msgid "Display"
+msgstr ""
+
+#: project.py
+msgid "contours"
+msgstr ""
+
+#: project.py
+msgid "graduated dots (as Win-Tensor)"
+msgstr ""
+
+#: project.py
+msgid "Dot size (100 %)"
+msgstr ""
+
+#: project.py
+msgid "Dot colour"
+msgstr ""
+
+#: project.py
+msgid "SHmax / SHmin arrows (Delvaux)"
+msgstr ""
+
+#: project.py
+msgid "Horizontal stress symbol (Delvaux)"
+msgstr ""
+
+#: project.py
+msgid "Custom levels (%)"
+msgstr ""
+
+#: project.py
+msgid "Colour V1"
+msgstr ""
+
+#: project.py
+msgid "Colour V2"
+msgstr ""
+
+#: project.py
+msgid "Colour V3"
+msgstr ""
+
+#: project.py
+msgid "Best-fit girdle (plane normal to V3)"
+msgstr ""
+
+#: project.py
+msgid "Girdle colour"
+msgstr ""
+
+#: project.py
+msgid "Labels"
+msgstr ""
+
+#: project.py
+msgid "Confidence level"
+msgstr ""
+
+#: project.py
+msgid "Confidence cone"
+msgstr ""
+
+#: project.py
+msgid "Cone colour"
+msgstr ""
+
+#: project.py
+msgid "Cone width"
+msgstr ""
+
+#: project.py
+msgid "Azimuth of"
+msgstr ""
+
+#: project.py
+msgid "strike (planes)"
+msgstr ""
+
+#: project.py
+msgid "dip direction (planes)"
+msgstr ""
+
+#: project.py
+msgid "trend (lines)"
+msgstr ""
+
+#: project.py
+msgid "Bin width (deg)"
+msgstr ""
+
+#: project.py
+msgid "Bin offset (deg)"
+msgstr ""
+
+#: project.py
+msgid "Symmetry"
+msgstr ""
+
+#: project.py
+msgid "axial (bidirectional)"
+msgstr ""
+
+#: project.py
+msgid "vector (unidirectional)"
+msgstr ""
+
+#: project.py
+msgid "Petal value"
+msgstr ""
+
+#: project.py
+msgid "number of measurements"
+msgstr ""
+
+#: project.py
+msgid "total length (azimuth/length data)"
+msgstr ""
+
+#: project.py
+msgid "Plot"
+msgstr ""
+
+#: project.py
+msgid "full rose"
+msgstr ""
+
+#: project.py
+msgid "upper half (N)"
+msgstr ""
+
+#: project.py
+msgid "lower half (S)"
+msgstr ""
+
+#: project.py
+msgid "right half (E)"
+msgstr ""
+
+#: project.py
+msgid "left half (W)"
+msgstr ""
+
+#: project.py
+msgid "Petal scale"
+msgstr ""
+
+#: project.py
+msgid "equal area (sqrt)"
+msgstr ""
+
+#: project.py
+msgid "linear"
+msgstr ""
+
+#: project.py
+msgid "Mean direction"
+msgstr ""
+
+#: project.py
+msgid "Dip / plunge quadrant diagram"
+msgstr ""
+
+#: project.py
+msgid "Label"
+msgstr ""
+
+#: project.py
+msgid "Plot axes"
+msgstr ""
+
+#: project.py
+msgid "Axis marker"
+msgstr ""
+
+#: project.py
+msgid "Axis size"
+msgstr ""
+
+#: project.py
+msgid "Arrow length"
+msgstr ""
+
+#: project.py
+msgid "Also plot great circles / poles"
+msgstr ""
+
+#: project.py
+msgid "Marker (unknown sense)"
+msgstr ""
+
+#: project.py
+msgid "P marker"
+msgstr ""
+
+#: project.py
+msgid "P colour"
+msgstr ""
+
+#: project.py
+msgid "T marker"
+msgstr ""
+
+#: project.py
+msgid "T colour"
+msgstr ""
+
+#: project.py
+msgid "Inversion method"
+msgstr ""
+
+#: project.py
+msgid "Mostafa (2005) iterative"
+msgstr ""
+
+#: project.py
+msgid "Vavryčuk (2014) joint inversion, focal mechanisms"
+msgstr ""
+
+#: project.py
+msgid "Angle σ1 to fault plane (Spang, Turner)"
+msgstr ""
+
+#: project.py
+msgid "P/T construction (Spang, Turner)"
+msgstr ""
+
+#: project.py
+msgid "exact angle"
+msgstr ""
+
+#: project.py
+msgid "linear weights (as SG2PS)"
+msgstr ""
+
+#: project.py
+msgid "λ shear magnitude (Angelier, Mostafa)"
+msgstr ""
+
+#: project.py
+msgid "Max. iterations (Mostafa)"
+msgstr ""
+
+#: project.py
+msgid "Convergence tolerance (Mostafa)"
+msgstr ""
+
+#: project.py
+msgid "Friction μ (Vavryčuk)"
+msgstr ""
+
+#: project.py
+msgid "Search μ 0.2–1.2 for maximum instability (Vavryčuk)"
+msgstr ""
+
+#: project.py
+msgid "Seed of the random first plane choice (Vavryčuk)"
+msgstr ""
+
+#: project.py
+msgid "Axis marker size"
+msgstr ""
+
+#: project.py
+msgid "σ1 colour"
+msgstr ""
+
+#: project.py
+msgid "σ2 colour"
+msgstr ""
+
+#: project.py
+msgid "σ3 colour"
+msgstr ""
+
+#: project.py
+msgid "SHmax / SHmin arrows"
+msgstr ""
+
+#: project.py
+msgid "Resolved shear direction on each fault"
+msgstr ""
+
+#: project.py
+msgid "Resolved shear colour"
+msgstr ""
+
+#: project.py
+msgid "Bootstrap uncertainty (σ axis clouds)"
+msgstr ""
+
+#: project.py
+msgid "Bootstrap replicates (≥ 200 for publication)"
+msgstr ""
+
+#: project.py
+msgid "Bootstrap random seed"
+msgstr ""
+
+#: project.py
+msgid "Confidence level (%)"
+msgstr ""
+
+#: project.py
+msgid "Cloud point size"
+msgstr ""
+
+#: project.py
+msgid "Horizontal stress symbol"
+msgstr ""
+
+#: project.py
+msgid "Dilation tendency map (planes by pole)"
+msgstr ""
+
+#: project.py
+msgid "Tendency colour map"
+msgstr ""
+
+#: project.py
+msgid "Tendency opacity"
+msgstr ""
+
+#: project.py
+msgid "Tendency levels"
+msgstr ""
+
+#: project.py
+msgid "equal steps, 0 to 1"
+msgstr ""
+
+#: project.py
+msgid "minimum to maximum of the map"
+msgstr ""
+
+#: project.py
+msgid "Tendency: number of intervals"
+msgstr ""
+
+#: project.py
+msgid "Tendency: custom levels (0–1)"
+msgstr ""
+
+#: project.py
+msgid "Tendency: filled"
+msgstr ""
+
+#: project.py
+msgid "Tendency: contour lines"
+msgstr ""
+
+#: project.py
+msgid "Tendency: line colour"
+msgstr ""
+
+#: project.py
+msgid "Tendency: line width"
+msgstr ""
+
+#: project.py
+msgid "Tendency: label contour lines"
+msgstr ""
+
+#: project.py
+msgid "Fault poles on the tendency map"
+msgstr ""
+
+#: project.py
+msgid "Colour bar (tendency)"
+msgstr ""
+
+#: project.py
+msgid "Traverse"
+msgstr ""
+
+#: project.py
+msgid "none"
+msgstr ""
+
+#: project.py
+msgid "linear (scanline, borehole)"
+msgstr ""
+
+#: project.py
+msgid "planar (outcrop / wall mapping)"
+msgstr ""
+
+#: project.py
+msgid "Linear: trend"
+msgstr ""
+
+#: project.py
+msgid "Linear: plunge"
+msgstr ""
+
+#: project.py
+msgid "Planar: dip direction"
+msgstr ""
+
+#: project.py
+msgid "Planar: dip"
+msgstr ""
+
+#: project.py
+msgid "Minimum bias angle (°)"
+msgstr ""
+
+#: project.py
+msgid "Apply Terzaghi weighting (contours, rose, set means)"
+msgstr ""
+
+#: project.py
+msgid "Set name (windows with the same name form one set)"
+msgstr ""
+
+#: project.py
+msgid "Corner 1 trend"
+msgstr ""
+
+#: project.py
+msgid "Corner 1 plunge (< 0: past the primitive)"
+msgstr ""
+
+#: project.py
+msgid "Corner 2 trend"
+msgstr ""
+
+#: project.py
+msgid "Corner 2 plunge (< 0: past the primitive)"
+msgstr ""
+
+#: project.py
+msgid "Set colour"
+msgstr ""
+
+#: project.py
+msgid "Window outline"
+msgstr ""
+
+#: project.py
+msgid "Outline width"
+msgstr ""
+
+#: project.py
+msgid "Colour the set members"
+msgstr ""
+
+#: project.py
+msgid "Member marker size"
+msgstr ""
+
+#: project.py
+msgid "Mean pole / line"
+msgstr ""
+
+#: project.py
+msgid "Mean plane (planes)"
+msgstr ""
+
+#: project.py
+msgid "Confidence level (Fisher cone)"
+msgstr ""
+
+#: project.py
+msgid "Fisher confidence cone"
+msgstr ""
+
+#: project.py
+msgid "Variability cone (θ63 = 81°/√K)"
+msgstr ""
+
+#: project.py
+msgid "Poles"
+msgstr ""
+
+#: project.py
+msgid "Great circles"
+msgstr ""
+
+#: project.py
+msgid "Density contours"
+msgstr ""
+
+#: project.py
+msgid "Eigenvectors"
+msgstr ""
+
+#: project.py
+msgid "Fisher mean"
+msgstr ""
+
+#: project.py
+msgid "Small circles"
+msgstr ""
+
+#: project.py
+msgid "Fault planes"
+msgstr ""
+
+#: project.py
+msgid "Slickenlines"
+msgstr ""
+
+#: project.py
+msgid "Angelier plot (arrows)"
+msgstr ""
+
+#: project.py
+msgid "Slip-linear plot (Hoeppner)"
+msgstr ""
+
+#: project.py
+msgid "P/T axes"
+msgstr ""
+
+#: project.py
+msgid "Right dihedra"
+msgstr ""
+
+#: project.py
+msgid "Paleostress inversion"
+msgstr ""
+
+#: project.py
+msgid "rose diagram"
+msgstr ""
+
+#: project.py
+msgid "fabric diagrams"
+msgstr ""
+
+#: project.py
+#, python-brace-format
+msgid "Paleostress — {method}"
+msgstr ""
+
+#: project.py
+#, python-brace-format
+msgid "Set window — {name} ({t1:.0f}/{p1:.0f} to {t2:.0f}/{p2:.0f})"
+msgstr ""
+
+#: project.py
+msgid "Equal-area (Schmidt)"
+msgstr ""
+
+#: project.py
+msgid "Equal-angle (Wulff)"
+msgstr ""
+
+#: project.py
+msgid "Hemisphere"
+msgstr ""
+
+#: project.py
+msgid "Lower"
+msgstr ""
+
+#: project.py
+msgid "Upper"
+msgstr ""
+
+#: project.py
+msgid "Net grid"
+msgstr ""
+
+#: project.py
+msgid "Grid spacing (deg)"
+msgstr ""
+
+#: project.py
+msgid "Grid colour"
+msgstr ""
+
+#: project.py
+msgid "Centre cross"
+msgstr ""
+
+#: project.py
+msgid "Azimuth ticks"
+msgstr ""
+
+#: project.py
+msgid "Cardinal points"
+msgstr ""
+
+#: project.py
+msgid "Legend"
+msgstr ""
+
+#: project.py
+msgid "Font size"
+msgstr ""
+
+#: project.py
+msgid "Whole sphere"
+msgstr ""
+
+#: project.py
+msgid "Sphere opacity"
+msgstr ""
+
+#: project.py
+msgid "Sphere colour"
+msgstr ""
+
+#: project.py
+msgid "Net lines on the sphere"
+msgstr ""
+
+#: project.py
+msgid "Net spacing (deg)"
+msgstr ""
+
+#: project.py
+msgid "Equatorial plane"
+msgstr ""
+
+#: project.py
+msgid "Equatorial plane opacity"
+msgstr ""
+
+#: project.py
+msgid "Equatorial plane colour"
+msgstr ""
+
+#: project.py
+msgid "N-S and E-W lines"
+msgstr ""
+
+#: project.py
+msgid "Lines and poles as"
+msgstr ""
+
+#: project.py
+msgid "points on the sphere"
+msgstr ""
+
+#: project.py
+msgid "rods from the centre"
+msgstr ""
+
+#: project.py
+msgid "points and rods"
+msgstr ""
+
+#: project.py
+msgid "Planes as"
+msgstr ""
+
+#: project.py
+msgid "great-circle traces"
+msgstr ""
+
+#: project.py
+msgid "discs through the centre"
+msgstr ""
+
+#: project.py
+msgid "traces and discs"
+msgstr ""
+
+#: project.py
+msgid "Disc opacity"
+msgstr ""
+
+#: project.py
+msgid "Density / dihedra on"
+msgstr ""
+
+#: project.py
+msgid "sphere surface"
+msgstr ""
+
+#: project.py
+msgid "equatorial plane (projection)"
+msgstr ""
+
+#: project.py
+msgid "sphere and plane"
+msgstr ""
+
+#: project.py
+msgid "Density opacity"
+msgstr ""
+
+#: project.py
+msgid "N/E/S/W labels"
+msgstr ""
+
+#: project.py
+msgid "Planes"
+msgstr ""
+
+#: project.py
+msgid "Faults"
+msgstr ""
+
+#: registry.py
+msgid "dataset types"
+msgstr ""
+
+#: registry.py
+msgid "layers"
+msgstr ""
+
+#: registry.py
+msgid "import types"
+msgstr ""
+
+#: registry.py
+msgid "file formats"
+msgstr ""
+
+#: registry.py
+msgid "plot tabs"
+msgstr ""
+
+#: registry.py
+msgid "menu entries"
+msgstr ""
+
+#: registry.py
+msgid "context actions"
+msgstr ""
+
+#: registry.py
+msgid "report sections"
+msgstr ""
+
+#: registry.py
+msgid "all datasets"
+msgstr ""

@@ -14,6 +14,7 @@ import numpy as np
 from .datasets import AzimuthSet, FaultSet, LineSet, PlaneSet, SmallCircleSet
 from .orientation import line_to_vector, normalize, pole_to_plane, to_lower_hemisphere, vector_to_line
 from .projection import rotation_matrix
+from ..i18n import N_  # labels translated where shown
 
 __all__ = ["rotate_dataset", "merge_datasets", "intersections", "IntersectionResult"]
 
@@ -86,8 +87,8 @@ def merge_datasets(datasets: list):
 
 
 DECLINATION_CONVENTIONS = {
-    "east": "east declination positive (IGRF / NOAA convention)",
-    "west": "west declination positive (Diederichs 1990, DIPS)",
+    "east": N_("east declination positive (IGRF / NOAA convention)"),
+    "west": N_("west declination positive (Diederichs 1990, DIPS)"),
 }
 
 

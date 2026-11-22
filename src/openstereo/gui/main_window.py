@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import __version__
+from ..i18n import N_, _, available_languages
 from ..core.io import read_table
 from ..core.transforms import intersections, merge_datasets, rotate_dataset
 from ..project import (GRID_DETAIL, INTERSECTION_MAX_PAIRS, INTERSECTION_MIN_ANGLE, Layer, PaleostressStyle,
@@ -37,13 +38,14 @@ from .theme import THEMES, apply_theme
 
 from .desktop import ORIGINAL_ENV as _ORIGINAL_CURSOR_ENV
 
-BASE_FILTERS = ["Text data (*.txt *.csv *.tsv *.dat *.prn)", "Lineaments (*.shp *.gpkg)"]
+BASE_FILTERS = [N_("Text data (*.txt *.csv *.tsv *.dat *.prn)"), N_("Lineaments (*.shp *.gpkg)")]
 
 
 def data_filter() -> str:
     """File-dialog filter of File > Open data (base formats and plugin readers)."""
-    return ";;".join(BASE_FILTERS + [r.filter for r in R.FILE_READERS if r.filter] + ["All files (*)"])
-PROJECT_FILTER = "OpenStereo project (*.osproj)"
+    return ";;".join([_(f) for f in BASE_FILTERS] + [_(r.filter) for r in R.FILE_READERS if r.filter]
+                     + [_("All files (*)")])
+PROJECT_FILTER = N_("OpenStereo project (*.osproj)")  # translated where used
 
 
 def QProcessEnvironment_without_cursor():
@@ -80,11 +82,12 @@ class MainWindow(QMainWindow):
         self.view3d = View3DPanel(self.ctl)
         self.paleo = PaleostressPanel(self.ctl)
         self.report = ReportPanel(self.ctl)
-        tabs = [(10, "stereonet", "Stereonet", self.stereo), (20, "rose", "Rose diagram", self.rose),
-                (30, "fabric", "Fabric diagrams", self.fabric), (40, "3d", "3D", self.view3d),
-                (50, "paleostress", "Paleostress", self.paleo), (1000, "statistics", "Statistics", self.report)]
+        tabs = [(10, "stereonet", _("Stereonet"), self.stereo), (20, "rose", _("Rose diagram"), self.rose),
+                (30, "fabric", _("Fabric diagrams"), self.fabric), (40, "3d", _("3D"), self.view3d),
+                (50, "paleostress", _("Paleostress"), self.paleo),
+                (1000, "statistics", _("Statistics"), self.report)]
         for pt in R.PANELS.values():
-            tabs.append((pt.order, pt.key, pt.title, pt.factory(self.ctl)))
+            tabs.append((pt.order, pt.key, _(pt.title), pt.factory(self.ctl)))
         self.panels = {}
         for _o, key, title, w in sorted(tabs, key=lambda t: t[0]):
             self.tabs.addTab(w, title)
@@ -94,15 +97,15 @@ class MainWindow(QMainWindow):
         # docks
         self.tree = LayerTree(self.ctl)
         self.tree.request_action.connect(self._tree_action)
-        d1 = QDockWidget("Layers", self)
+        d1 = QDockWidget(_("Layers"), self)
         d1.setObjectName("layers")
         d1.setWidget(self.tree.with_toolbar(open_data=self.open_data_dialog))
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, d1)
-        d2 = QDockWidget("Properties", self)
+        d2 = QDockWidget(_("Properties"), self)
         d2.setObjectName("properties")
         d2.setWidget(PropertyPanel(self.ctl))
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, d2)
-        d3 = QDockWidget("Projection", self)
+        d3 = QDockWidget(_("Projection"), self)
         d3.setObjectName("view")
         d3.setWidget(ViewPanel(self.ctl))
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, d3)
@@ -115,9 +118,11 @@ class MainWindow(QMainWindow):
         self._build_menus()
         failed = [i.name for i in self.plugins if i.status == "error"]
         if failed:
-            self.ctl.status.emit(f"Plugins that could not be loaded: {', '.join(failed)} (see Help → Plugins)")
-        self.statusBar().addPermanentWidget(QLabel("x = E, y = N, z = up · attitudes as dip direction/dip, trend/plunge"))
-        self.statusBar().showMessage("Open data with File → Open data… (Ctrl+O), or try Help → Sample data.")
+            self.ctl.status.emit(_("Plugins that could not be loaded: {names} (see Help → Plugins)").format(
+                names=", ".join(failed)))
+        self.statusBar().addPermanentWidget(QLabel(_("x = E, y = N, z = up · attitudes as dip direction/dip, "
+                                                     "trend/plunge")))
+        self.statusBar().showMessage(_("Open data with File → Open data… (Ctrl+O), or try Help → Sample data."))
         theme = self.settings.value("theme", "system")
         if theme in THEMES and theme != "system":
             apply_theme(QApplication.instance(), theme)
@@ -128,85 +133,95 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------ menus
     def _build_menus(self):
         mb = self.menuBar()
-        m = mb.addMenu("&File")
-        self._act(m, "&Open data…", self.open_data_dialog, QKeySequence.StandardKey.Open)
-        self._act(m, "&Paste data…", self.paste_data, "Ctrl+Shift+V")
-        self._act(m, "Import &lineaments (Shapefile, GeoPackage)…", self.import_lineaments)
+        m = mb.addMenu(_("&File"))
+        self._act(m, _("&Open data…"), self.open_data_dialog, QKeySequence.StandardKey.Open)
+        self._act(m, _("&Paste data…"), self.paste_data, "Ctrl+Shift+V")
+        self._act(m, _("Import &lineaments (Shapefile, GeoPackage)…"), self.import_lineaments)
         self._plugin_actions(m, "File")
         m.addSeparator()
-        self._act(m, "&New dataset (type attitudes)…", self.new_dataset_dialog, "Ctrl+Shift+N")
+        self._act(m, _("&New dataset (type attitudes)…"), self.new_dataset_dialog, "Ctrl+Shift+N")
         m.addSeparator()
-        self._act(m, "&New project", self.new_project, QKeySequence.StandardKey.New)
-        self._act(m, "Open p&roject…", self.open_project_dialog, "Ctrl+Shift+O")
-        self._act(m, "&Save project", self.save_project, QKeySequence.StandardKey.Save)
-        self._act(m, "Save project &as…", lambda: self.save_project(ask=True), QKeySequence.StandardKey.SaveAs)
+        self._act(m, _("&New project"), self.new_project, QKeySequence.StandardKey.New)
+        self._act(m, _("Open p&roject…"), self.open_project_dialog, "Ctrl+Shift+O")
+        self._act(m, _("&Save project"), self.save_project, QKeySequence.StandardKey.Save)
+        self._act(m, _("Save project &as…"), lambda: self.save_project(ask=True), QKeySequence.StandardKey.SaveAs)
         m.addSeparator()
-        self._act(m, "&Export current plot…", self.export_current, "Ctrl+E")
+        self._act(m, _("&Export current plot…"), self.export_current, "Ctrl+E")
         m.addSeparator()
-        self._act(m, "&Quit", self.close, QKeySequence.StandardKey.Quit)
+        self._act(m, _("&Quit"), self.close, QKeySequence.StandardKey.Quit)
 
-        m = mb.addMenu("&Data")
-        self._act(m, "Subset from selection", lambda: self.ctl.subset_from_selection(True), "Ctrl+D")
-        self._act(m, "Subset from unselected", lambda: self.ctl.subset_from_selection(False))
-        self._act(m, "Invert selection", self.ctl.invert_selection, "Ctrl+I")
-        self._act(m, "Clear selection", self.ctl.clear_selection, "Esc")
+        m = mb.addMenu(_("&Data"))
+        self._act(m, _("Subset from selection"), lambda: self.ctl.subset_from_selection(True), "Ctrl+D")
+        self._act(m, _("Subset from unselected"), lambda: self.ctl.subset_from_selection(False))
+        self._act(m, _("Invert selection"), self.ctl.invert_selection, "Ctrl+I")
+        self._act(m, _("Clear selection"), self.ctl.clear_selection, "Esc")
         m.addSeparator()
-        self._act(m, "Rotate dataset…", lambda: self._tree_action("rotate"))
-        self._act(m, "Merge datasets…", self.merge)
-        self._act(m, "Intersections…", self.intersections)
-        self._act(m, "Export data…", lambda: self._tree_action("export_data"))
-        self._act(m, "Remove dataset", lambda: self._tree_action("remove"), QKeySequence.StandardKey.Delete)
+        self._act(m, _("Rotate dataset…"), lambda: self._tree_action("rotate"))
+        self._act(m, _("Merge datasets…"), self.merge)
+        self._act(m, _("Intersections…"), self.intersections)
+        self._act(m, _("Export data…"), lambda: self._tree_action("export_data"))
+        self._act(m, _("Remove dataset"), lambda: self._tree_action("remove"), QKeySequence.StandardKey.Delete)
         self._plugin_actions(m, "Data", separator=True)
 
-        m = mb.addMenu("&Analysis")
-        self._act(m, "Paleostress (show fault layers)…", self.paleostress)
+        m = mb.addMenu(_("&Analysis"))
+        self._act(m, _("Paleostress (show fault layers)…"), self.paleostress)
         self._plugin_actions(m, "Analysis", separator=True)
 
-        m = mb.addMenu("&View")
+        m = mb.addMenu(_("&View"))
         for d in self._docks:
             m.addAction(d.toggleViewAction())
         m.addSeparator()
-        self._act(m, "Reset rotation", self.stereo.reset_rotation, "Ctrl+0")
+        self._act(m, _("Reset rotation"), self.stereo.reset_rotation, "Ctrl+0")
         self._plugin_actions(m, "View", separator=True)
         m.addSeparator()
-        tm = m.addMenu("Interface theme")
+        tm = m.addMenu(_("Interface theme"))
         group = QActionGroup(self)
         current = self.settings.value("theme", "system")
         for key, label in THEMES.items():
-            a = QAction(label, self, checkable=True)
+            a = QAction(_(label), self, checkable=True)
             a.setChecked(key == current)
             a.triggered.connect(lambda _c=False, k=key: self.set_theme(k))
             group.addAction(a)
             tm.addAction(a)
+        lm = m.addMenu(_("Language"))
+        lgroup = QActionGroup(self)
+        chosen = self.settings.value("language", "system")
+        for code, label in [("system", _("System default"))] + list(available_languages().items()):
+            a = QAction(label, self, checkable=True)
+            a.setChecked(code == chosen)
+            a.triggered.connect(lambda _c=False, c=code: self.set_language(c))
+            lgroup.addAction(a)
+            lm.addAction(a)
         if sys.platform.startswith("linux"):
             from .desktop import CURSOR_SIZES
-            cm = m.addMenu("Mouse cursor size")
+            cm = m.addMenu(_("Mouse cursor size"))
             cgroup = QActionGroup(self)
             cur_size = int(self.settings.value("cursor_size", 0))
             for size in CURSOR_SIZES:
-                a = QAction("Automatic (from desktop settings)" if size == 0 else f"{size} px", self, checkable=True)
+                a = QAction(_("Automatic (from desktop settings)") if size == 0 else _("{size} px").format(size=size), self,
+                            checkable=True)
                 a.setChecked(size == cur_size)
                 a.triggered.connect(lambda _c=False, v=size: self.set_cursor_size(v))
                 cgroup.addAction(a)
                 cm.addAction(a)
 
-        m = mb.addMenu("&Help")
-        sm = m.addMenu("Sample data")
+        m = mb.addMenu(_("&Help"))
+        sm = m.addMenu(_("Sample data"))
         for f in self._sample_files(self._sample_dir()):
             sm.addAction(f.name, lambda p=f: self.open_data(p))
         for sf in R.SAMPLE_FOLDERS:
-            sub = sm.addMenu(sf.title)
+            sub = sm.addMenu(_(sf.title))
             for f in self._sample_files(sf.path):
                 sub.addAction(f.name, lambda p=f: self.open_data(p))
-        self._act(m, "Plugins…", self.plugins_dialog)
-        self._act(m, "About OpenStereo", self.about)
+        self._act(m, _("Plugins…"), self.plugins_dialog)
+        self._act(m, _("About OpenStereo"), self.about)
 
     def _plugin_actions(self, menu, name: str, separator: bool = False):
         acts = sorted((a for a in R.MENU_ACTIONS if a.menu == name), key=lambda a: a.order)
         if acts and separator:
             menu.addSeparator()
         for a in acts:
-            self._act(menu, a.text, lambda _c=False, cb=a.callback: self._run_plugin(cb, self), a.shortcut)
+            self._act(menu, _(a.text), lambda _c=False, cb=a.callback: self._run_plugin(cb, self), a.shortcut)
 
     def _run_plugin(self, callback, *args):
         """Call a plugin; an unexpected error is shown with its traceback (and
@@ -217,7 +232,8 @@ class MainWindow(QMainWindow):
             if self.raise_plugin_errors:
                 raise
             import traceback
-            QMessageBox.critical(self, "Plugin error", f"A plugin failed:\n\n{traceback.format_exc()}")
+            QMessageBox.critical(self, _("Plugin error"),
+                                 _("A plugin failed:") + f"\n\n{traceback.format_exc()}")
             return None
 
     @staticmethod
@@ -252,7 +268,7 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------ data
     def open_data_dialog(self):
         start = self.settings.value("last_dir", str(Path.home()))
-        paths, _ = QFileDialog.getOpenFileNames(self, "Open data", start, data_filter())
+        paths, _filter = QFileDialog.getOpenFileNames(self, _("Open data"), start, data_filter())
         for p in paths:
             self.settings.setValue("last_dir", str(Path(p).parent))
             self.open_data(p)
@@ -278,7 +294,7 @@ class MainWindow(QMainWindow):
         try:
             table = read_table(path)
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, "Open data", str(exc))
+            QMessageBox.warning(self, _("Open data"), str(exc))
             return
         for h in R.TABLE_HANDLERS:
             if h.sniff(table):
@@ -296,14 +312,14 @@ class MainWindow(QMainWindow):
         dlg = PasteDialog(self)
         if not dlg.exec():
             return
-        imp = ImportDialog(dlg.table, "pasted", self)
+        imp = ImportDialog(dlg.table, _("pasted"), self)
         if imp.exec():
             self.ctl.add_item(imp.name.text(), imp.result_data, {"import": imp.spec.to_dict()})
 
     def _tree_action(self, action: str):
         item = self.ctl.current_item
         if item is None:
-            QMessageBox.information(self, "OpenStereo", "Select a dataset in the Layers panel first.")
+            QMessageBox.information(self, "OpenStereo", _("Select a dataset in the Layers panel first."))
             return
         if action in ("properties", "show_properties"):
             d2 = self._docks[1]
@@ -313,10 +329,10 @@ class MainWindow(QMainWindow):
                 d2.widget().reveal(self.ctl.current_layer)
             return
         if action == "remove":
-            if QMessageBox.question(self, "Remove", f"Remove '{item.name}' from the project?") == QMessageBox.StandardButton.Yes:
+            if QMessageBox.question(self, _("Remove"), _("Remove '{name}' from the project?").format(name=item.name)) == QMessageBox.StandardButton.Yes:
                 self.ctl.remove_item(item)
         elif action == "rename":
-            name, ok = QInputDialog.getText(self, "Rename", "Name:", text=item.name)
+            name, ok = QInputDialog.getText(self, _("Rename"), _("Name:"), text=item.name)
             if ok and name:
                 self.ctl.rename(item, name)
         elif action == "rotate":
@@ -326,14 +342,15 @@ class MainWindow(QMainWindow):
                 try:
                     data = rotate_dataset(item.data, t, p, a)
                 except ValueError as exc:
-                    QMessageBox.warning(self, "Rotate", str(exc))
+                    QMessageBox.warning(self, _("Rotate"), str(exc))
                     return
                 src = dict(item.source)
-                src["operation"] = f"rotation of '{item.name}' about {t:g}/{p:g} by {a:g}°"
-                self.ctl.add_item(f"{item.name} [rotated]", data, src)
+                src["operation"] = _("rotation of '{name}' about {trend:g}/{plunge:g} by {angle:g}°").format(
+                    name=item.name, trend=t, plunge=p, angle=a)
+                self.ctl.add_item(_("{name} [rotated]").format(name=item.name), data, src)
         elif action == "add_paleostress":
             if item.kind != "faults":
-                QMessageBox.information(self, "Paleostress", "Paleostress inversion needs a fault dataset.")
+                QMessageBox.information(self, _("Paleostress"), _("Paleostress inversion needs a fault dataset."))
                 return
             used = {lyr.style.method for lyr in item.layers if lyr.kind == "paleostress"}
             from ..core.paleostress import METHODS
@@ -356,9 +373,10 @@ class MainWindow(QMainWindow):
             try:
                 made = self.ctl.sets_to_datasets(item)
             except ValueError as exc:
-                QMessageBox.information(self, "Sets", str(exc))
+                QMessageBox.information(self, _("Sets"), str(exc))
             else:
-                self.statusBar().showMessage(f"{len(made)} datasets created from the sets of {item.name}", 8000)
+                self.statusBar().showMessage(_("{n} datasets created from the sets of {name}").format(
+                    n=len(made), name=item.name), 8000)
         elif action == "add_rose":
             self.add_half_rose(item)
         elif action == "export_data":
@@ -383,7 +401,7 @@ class MainWindow(QMainWindow):
         self.show_panel("rose")
 
     def export_data(self, item):
-        path, _ = QFileDialog.getSaveFileName(self, "Export data", f"{item.name}.csv", "CSV (*.csv)")
+        path, _filter = QFileDialog.getSaveFileName(self, _("Export data"), f"{item.name}.csv", "CSV (*.csv)")
         if not path:
             return
         d = item.data
@@ -401,7 +419,8 @@ class MainWindow(QMainWindow):
         else:
             t = R.dataset_type(d)
             if t.export_columns is None:
-                QMessageBox.information(self, "Export data", f"{t.label} cannot be exported as a table.")
+                QMessageBox.information(self, _("Export data"),
+                                        _("{type} cannot be exported as a table.").format(type=_(t.label)))
                 return
             header, data = t.export_columns(d)
             fmt = t.export_float_format
@@ -427,7 +446,7 @@ class MainWindow(QMainWindow):
             for row in zip(*data):
                 # tensor elements and shape parameters need more digits than attitudes
                 w.writerow([format(x, fmt) if isinstance(x, (float, np.floating)) else x for x in row])
-        self.statusBar().showMessage(f"Exported {len(d)} rows to {path}", 8000)
+        self.statusBar().showMessage(_("Exported {n} rows to {path}").format(n=len(d), path=path), 8000)
 
     def merge(self):
         dlg = MergeDialog(self.ctl.project.items, self)
@@ -439,14 +458,15 @@ class MainWindow(QMainWindow):
         try:
             data = merge_datasets([it.data for it in items])
         except ValueError as exc:
-            QMessageBox.warning(self, "Merge", str(exc))
+            QMessageBox.warning(self, _("Merge"), str(exc))
             return
-        self.ctl.add_item(dlg.name.text(), data, {"operation": "merge of " + ", ".join(it.name for it in items)})
+        self.ctl.add_item(dlg.name.text(), data,
+                          {"operation": _("merge of {names}").format(names=", ".join(it.name for it in items))})
 
     def intersections(self):
         dlg = IntersectionDialog(self.ctl.project.items, self.ctl.current_item, INTERSECTION_MIN_ANGLE, self)
         if not dlg.items:
-            QMessageBox.information(self, "Intersections", "Open a dataset of planes, faults or lines first.")
+            QMessageBox.information(self, _("Intersections"), _("Open a dataset of planes, faults or lines first."))
             return
         if not dlg.exec():
             return
@@ -455,12 +475,14 @@ class MainWindow(QMainWindow):
             res = intersections(a.data, None if b is None else b.data,
                                 min_angle=min_angle, max_pairs=INTERSECTION_MAX_PAIRS)
         except ValueError as exc:
-            QMessageBox.warning(self, "Intersections", str(exc))
+            QMessageBox.warning(self, _("Intersections"), str(exc))
             return
-        what = f"all pairs within '{a.name}'" if b is None else f"'{a.name}' × '{b.name}'"
-        op = (f"intersections of {what}: {len(res.data)} of {res.n_pairs} pairs "
-              f"({res.n_skipped} within {min_angle:g}° of parallel skipped)")
-        self.ctl.add_item(name or "intersections", res.data, {"operation": op})
+        what = (_("all pairs within '{name}'").format(name=a.name) if b is None
+                else f"'{a.name}' × '{b.name}'")
+        op = _("intersections of {what}: {n} of {pairs} pairs ({skipped} within {angle:g}° of parallel "
+               "skipped)").format(what=what, n=len(res.data), pairs=res.n_pairs, skipped=res.n_skipped,
+                                  angle=min_angle)
+        self.ctl.add_item(name or _("intersections"), res.data, {"operation": op})
         self.statusBar().showMessage(op, 10000)
 
     def correct_declination(self, item):
@@ -470,7 +492,7 @@ class MainWindow(QMainWindow):
         from PySide6.QtWidgets import QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout
         from ..core.transforms import DECLINATION_CONVENTIONS, correct_declination, declination_to_east
         dlg = QDialog(self)
-        dlg.setWindowTitle("Correct magnetic declination")
+        dlg.setWindowTitle(_("Correct magnetic declination"))
         form = QFormLayout(dlg)
         val = QDoubleSpinBox()
         val.setRange(-90.0, 90.0)
@@ -478,9 +500,9 @@ class MainWindow(QMainWindow):
         val.setSuffix(" °")
         conv = QComboBox()
         for k, lab in DECLINATION_CONVENTIONS.items():
-            conv.addItem(lab, k)
-        form.addRow("Declination", val)
-        form.addRow("Sign convention", conv)
+            conv.addItem(_(lab), k)
+        form.addRow(_("Declination"), val)
+        form.addRow(_("Sign convention"), conv)
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         bb.accepted.connect(dlg.accept)
         bb.rejected.connect(dlg.reject)
@@ -491,12 +513,13 @@ class MainWindow(QMainWindow):
         try:
             data = correct_declination(item.data, east)
         except ValueError as exc:
-            QMessageBox.warning(self, "Declination", str(exc))
+            QMessageBox.warning(self, _("Declination"), str(exc))
             return
         src = dict(item.source)
-        src["operation"] = (f"declination correction of '{item.name}': {val.value():g}° "
-                            f"({conv.currentData()} positive) = {east:+g}° east, true = magnetic {east:+g}°")
-        new = self.ctl.add_item(f"{item.name} [true north]", data, src)
+        src["operation"] = _("declination correction of '{name}': {value:g}° ({convention} positive) = "
+                             "{east:+g}° east, true = magnetic {east:+g}°").format(
+            name=item.name, value=val.value(), convention=conv.currentData(), east=east)
+        new = self.ctl.add_item(_("{name} [true north]").format(name=item.name), data, src)
         new.layers = copy.deepcopy(item.layers)
         new.set_overlap = item.set_overlap
         new.traverse = copy.deepcopy(item.traverse)
@@ -538,33 +561,33 @@ class MainWindow(QMainWindow):
         from ..core.datasets import AzimuthSet
         from ..core.vector_io import geopackage_layers, line_azimuths, read_geopackage_lines, read_shapefile_lines
         if path is None:
-            path, _ = QFileDialog.getOpenFileName(self, "Import lineaments", "",
-                                                  "Lines (*.shp *.gpkg);;All files (*)")
+            path, _filter = QFileDialog.getOpenFileName(self, _("Import lineaments"), "",
+                                                        _("Lines (*.shp *.gpkg)") + ";;" + _("All files (*)"))
             if not path:
                 return None
         path = Path(path)
         gpkg = path.suffix.lower() == ".gpkg"
         try:
-            layers = [t for t, _, _ in geopackage_layers(path)] if gpkg else [path.stem]
+            layers = [t for t, *_rest in geopackage_layers(path)] if gpkg else [path.stem]
         except sqlite3.Error as exc:
-            QMessageBox.warning(self, "Import lineaments", f"{path.name}: {exc}")
+            QMessageBox.warning(self, _("Import lineaments"), f"{path.name}: {exc}")
             return None
         if settings is None:
             dlg = QDialog(self)
-            dlg.setWindowTitle("Import lineaments")
+            dlg.setWindowTitle(_("Import lineaments"))
             form = QFormLayout(dlg)
             layer = QComboBox()
             layer.addItems(layers)
-            form.addRow("Layer", layer)
+            form.addRow(_("Layer"), layer)
             mode = QComboBox()
-            mode.addItem("one azimuth per line (first to last vertex), length along the line", "feature")
-            mode.addItem("one azimuth per segment (vertex pair), segment length", "segment")
-            form.addRow("Azimuths", mode)
+            mode.addItem(_("one azimuth per line (first to last vertex), length along the line"), "feature")
+            mode.addItem(_("one azimuth per segment (vertex pair), segment length"), "segment")
+            form.addRow(_("Azimuths"), mode)
             north = QComboBox()
-            north.addItem("true north (geodesic, or grid + meridian convergence for UTM / TM)", True)
-            north.addItem("grid north of the projection", False)
-            form.addRow("Reference", north)
-            form.addRow(QLabel("Geographic coordinates always give true (geodesic) azimuths."))
+            north.addItem(_("true north (geodesic, or grid + meridian convergence for UTM / TM)"), True)
+            north.addItem(_("grid north of the projection"), False)
+            form.addRow(_("Reference"), north)
+            form.addRow(QLabel(_("Geographic coordinates always give true (geodesic) azimuths.")))
             bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
             bb.accepted.connect(dlg.accept)
             bb.rejected.connect(dlg.reject)
@@ -584,21 +607,21 @@ class MainWindow(QMainWindow):
             except ValueError as exc:
                 if "no coordinate system" not in str(exc):
                     raise
-                ans = QMessageBox.question(self, "Import lineaments",
-                                           f"{exc}.\n\nTreat the coordinates as a projected plane and use grid "
-                                           "azimuths (lengths in the file's units)?")
+                ans = QMessageBox.question(self, _("Import lineaments"),
+                                           f"{exc}.\n\n" + _("Treat the coordinates as a projected plane and use "
+                                                               "grid azimuths (lengths in the file's units)?"))
                 if ans != QMessageBox.StandardButton.Yes:
                     return None
                 feats, crs = read(True)
                 settings = dict(settings, true_north=False)
             true_north = settings["true_north"] and not crs.geographic and crs.tm is not None
             if settings["true_north"] and not crs.geographic and crs.tm is None:
-                QMessageBox.information(self, "Import lineaments",
-                                        f"{crs.name} is not a Transverse Mercator projection: azimuths are "
-                                        "given from grid north.")
+                QMessageBox.information(self, _("Import lineaments"),
+                                        _("{crs} is not a Transverse Mercator projection: azimuths are "
+                                          "given from grid north.").format(crs=crs.name))
             az, ln, unit, note = line_azimuths(feats, crs, settings["mode"], true_north)
         except (OSError, ValueError, sqlite3.Error) as exc:
-            QMessageBox.warning(self, "Import lineaments", f"{path.name}: {exc}")
+            QMessageBox.warning(self, _("Import lineaments"), f"{path.name}: {exc}")
             return None
         name = path.stem if not gpkg else f"{path.stem} {settings['layer']}"
         src = {"path": str(path), "format": "GeoPackage" if gpkg else "ESRI Shapefile", "layer": settings["layer"],
@@ -606,7 +629,8 @@ class MainWindow(QMainWindow):
                "features": len(feats)}
         item = self.ctl.add_item(name, AzimuthSet(az, ln), src)
         self.show_panel("rose")
-        self.statusBar().showMessage(f"{len(az)} azimuths from {len(feats)} lines: {note}", 15000)
+        self.statusBar().showMessage(_("{n} azimuths from {lines} lines: {note}").format(
+            n=len(az), lines=len(feats), note=note), 15000)
         return item
 
     def new_dataset_dialog(self):
@@ -616,16 +640,16 @@ class MainWindow(QMainWindow):
         from ..core.io import parse_table
         from ..importers import IMPORT_TYPES, ImportSpec, build_dataset
         dlg = QDialog(self)
-        dlg.setWindowTitle("New dataset")
+        dlg.setWindowTitle(_("New dataset"))
         dlg.resize(560, 480)
         lay = QVBoxLayout(dlg)
         form = QFormLayout()
-        name = QLineEdit("new dataset")
+        name = QLineEdit(_("new dataset"))
         kind = QComboBox()
         for k, t in IMPORT_TYPES.items():
-            kind.addItem(t.label, k)
-        form.addRow("Name", name)
-        form.addRow("Type", kind)
+            kind.addItem(_(t.label), k)
+        form.addRow(_("Name"), name)
+        form.addRow(_("Type"), kind)
         lay.addLayout(form)
         table = QTableWidget(8, 2)
         lay.addWidget(table)
@@ -633,12 +657,12 @@ class MainWindow(QMainWindow):
         def set_columns():
             fields = IMPORT_TYPES[kind.currentData()].fields
             table.setColumnCount(len(fields))
-            table.setHorizontalHeaderLabels(fields)
+            table.setHorizontalHeaderLabels([_(f) for f in fields])
 
         kind.currentIndexChanged.connect(lambda _i: set_columns())
         set_columns()
         row_bar = QHBoxLayout()
-        add = QPushButton("Add rows")
+        add = QPushButton(_("Add rows"))
         add.clicked.connect(lambda: table.setRowCount(table.rowCount() + 8))
         row_bar.addWidget(add)
         row_bar.addStretch(1)
@@ -654,11 +678,11 @@ class MainWindow(QMainWindow):
                 if not any(cells):
                     continue
                 if not all(cells):
-                    QMessageBox.warning(dlg, "New dataset", f"row {r + 1} is incomplete")
+                    QMessageBox.warning(dlg, _("New dataset"), _("row {row} is incomplete").format(row=r + 1))
                     return
                 rows.append("\t".join(cells))
             if not rows:
-                QMessageBox.warning(dlg, "New dataset", "type at least one measurement")
+                QMessageBox.warning(dlg, _("New dataset"), _("type at least one measurement"))
                 return
             try:
                 t = parse_table("\n".join(rows), source="typed")
@@ -666,7 +690,7 @@ class MainWindow(QMainWindow):
                 result["data"] = build_dataset(t, spec)
                 result["spec"] = spec
             except ValueError as exc:
-                QMessageBox.warning(dlg, "New dataset", str(exc))
+                QMessageBox.warning(dlg, _("New dataset"), str(exc))
                 return
             dlg.accept()
 
@@ -674,7 +698,7 @@ class MainWindow(QMainWindow):
         bb.rejected.connect(dlg.reject)
         if not dlg.exec():
             return None
-        item = self.ctl.add_item(name.text().strip() or "new dataset", result["data"],
+        item = self.ctl.add_item(name.text().strip() or _("new dataset"), result["data"],
                                  {"typed": True, "import": result["spec"].to_dict()})
         return item
 
@@ -683,13 +707,13 @@ class MainWindow(QMainWindow):
         rejected by the counting-deviation test of Delvaux & Sperner (2003)."""
         from PySide6.QtWidgets import QInputDialog
         if item is None or item.kind != "faults":
-            QMessageBox.information(self, "Split", "Select a fault dataset.")
+            QMessageBox.information(self, _("Split"), _("Select a fault dataset."))
             return
         dl = item.layer("dihedra")
         current = dl.style.reject if dl is not None and dl.style.method == "delvaux" else "none"
-        options = ["CD > mean + 1 s.d.", "CD > mean + 2 s.d."]
-        k_txt, ok = QInputDialog.getItem(self, "Split by counting deviation",
-                                         "Reject faults with counting deviation (iterated):", options,
+        options = [_("CD > mean + 1 s.d."), _("CD > mean + 2 s.d.")]
+        k_txt, ok = QInputDialog.getItem(self, _("Split by counting deviation"),
+                                         _("Reject faults with counting deviation (iterated):"), options,
                                          0 if current in ("none", "1") else 1, False)
         if not ok:
             return
@@ -698,17 +722,18 @@ class MainWindow(QMainWindow):
         try:
             self.ctl.split_by_cd(item, k, grid)
         except ValueError as exc:
-            QMessageBox.warning(self, "Split", str(exc))
+            QMessageBox.warning(self, _("Split"), str(exc))
 
     def paleostress(self):
         item = self.ctl.current_item
         if item is None or item.kind != "faults":
-            QMessageBox.information(self, "Paleostress",
-                                    "Select a fault dataset (File → Open data…, type 'Faults').\n\n"
-                                    "Available layers: Angelier and slip-linear plots, P/T axes, right dihedra "
-                                    "(Angelier & Mechler 1977) and paleostress inversion (Angelier 1990, "
-                                    "Mostafa 2005, Michael 1984, Fry 1999, Shan et al. 2004, Spang 1972, "
-                                    "Turner 1953 - choose in Properties). Results: Paleostress and Statistics tabs.")
+            QMessageBox.information(self, _("Paleostress"),
+                                    _("Select a fault dataset (File → Open data…, type 'Faults').\n\n"
+                                      "Available layers: Angelier and slip-linear plots, P/T axes, right dihedra "
+                                      "(Angelier & Mechler 1977) and paleostress inversion (Angelier 1990, "
+                                      "Mostafa 2005, Michael 1984, Fry 1999, Shan et al. 2004, Spang 1972, "
+                                      "Turner 1953 - choose in Properties). Results: Paleostress and Statistics "
+                                      "tabs."))
             return
         for k in ("pt_axes", "dihedra", "paleostress"):
             lyr = item.layer(k)
@@ -718,16 +743,18 @@ class MainWindow(QMainWindow):
         self.show_panel("paleostress")
 
     # ------------------------------------------------------------------ project
-    def _confirm_discard(self, action: str = "continuing") -> bool:
-        """Offer to save unsaved changes. Returns False if the user cancels."""
+    def _confirm_discard(self, action: str | None = None) -> bool:
+        """Offer to save unsaved changes. Returns False if the user cancels.
+        ``action``: translated phrase completing "... before {action}?"."""
         if not self.ctl.modified or not self.ctl.project.items:
             return True
-        name = Path(self.ctl.project.path).name if self.ctl.project.path else "this project"
+        name = Path(self.ctl.project.path).name if self.ctl.project.path else _("this project")
         box = QMessageBox(QMessageBox.Icon.Question, "OpenStereo",
-                          f"Do you want to save the changes to {name} before {action}?",
+                          _("Do you want to save the changes to {name} before {action}?").format(
+                              name=name, action=action or _("continuing")),
                           QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard
                           | QMessageBox.StandardButton.Cancel, self)
-        box.setInformativeText("Your changes will be lost if you don't save them.")
+        box.setInformativeText(_("Your changes will be lost if you don't save them."))
         box.setDefaultButton(QMessageBox.StandardButton.Save)
         r = box.exec()
         if r == QMessageBox.StandardButton.Save:
@@ -736,13 +763,14 @@ class MainWindow(QMainWindow):
         return r == QMessageBox.StandardButton.Discard
 
     def new_project(self):
-        if self._confirm_discard("starting a new project"):
+        if self._confirm_discard(_("starting a new project")):
             self.ctl.new_project()
 
     def open_project_dialog(self):
-        if not self._confirm_discard("opening another project"):
+        if not self._confirm_discard(_("opening another project")):
             return
-        path, _ = QFileDialog.getOpenFileName(self, "Open project", self.settings.value("last_dir", ""), PROJECT_FILTER)
+        path, _filter = QFileDialog.getOpenFileName(self, _("Open project"), self.settings.value("last_dir", ""),
+                                                     _(PROJECT_FILTER))
         if path:
             self.open_project(path)
 
@@ -750,19 +778,19 @@ class MainWindow(QMainWindow):
         try:
             self.ctl.load_project(path)
         except (OSError, ValueError, KeyError) as exc:
-            QMessageBox.warning(self, "Open project", f"Could not open {path}:\n{exc}")
+            QMessageBox.warning(self, _("Open project"), _("Could not open {path}:").format(path=path) + f"\n{exc}")
         self._update_title()
 
     def save_project(self, ask=False):
         path = self.ctl.project.path
         if ask or path is None:
-            p, _ = QFileDialog.getSaveFileName(self, "Save project", "project.osproj", PROJECT_FILTER)
+            p, _filter = QFileDialog.getSaveFileName(self, _("Save project"), "project.osproj", _(PROJECT_FILTER))
             if not p:
                 return
             path = p if p.endswith(".osproj") else p + ".osproj"
         self.ctl.save_project(path)
         self._update_title()
-        self.statusBar().showMessage(f"Project saved: {path}", 8000)
+        self.statusBar().showMessage(_("Project saved: {path}").format(path=path), 8000)
 
     def export_current(self):
         w = self.tabs.currentWidget()
@@ -778,19 +806,28 @@ class MainWindow(QMainWindow):
         apply_theme(QApplication.instance(), mode)
         self.settings.setValue("theme", mode)
 
+    def set_language(self, code: str):
+        """The texts are translated when the windows are built, so offer a restart."""
+        self.settings.setValue("language", code)
+        self.settings.sync()
+        r = QMessageBox.question(self, _("Language"),
+                                 _("The new language is used when OpenStereo starts. Restart now?"))
+        if r == QMessageBox.StandardButton.Yes:
+            self.restart()
+
     def set_cursor_size(self, size: int):
         """Qt reads the cursor size only at start-up, so offer a restart."""
         self.settings.setValue("cursor_size", size)
         self.settings.sync()
-        label = "automatic" if size == 0 else f"{size} px"
-        r = QMessageBox.question(self, "Mouse cursor size",
-                                 f"Cursor size set to {label}.\n\nThe new size is used when OpenStereo starts. "
-                                 "Restart now?")
+        label = _("automatic") if size == 0 else _("{size} px").format(size=size)
+        r = QMessageBox.question(self, _("Mouse cursor size"),
+                                 _("Cursor size set to {size}.\n\nThe new size is used when OpenStereo starts. "
+                                   "Restart now?").format(size=label))
         if r == QMessageBox.StandardButton.Yes:
             self.restart()
 
     def restart(self):
-        if not self._confirm_discard("restarting"):
+        if not self._confirm_discard(_("restarting")):
             return
         from PySide6.QtCore import QProcess
         args = (["-I"] if sys.flags.isolated else []) + ["-m", "openstereo"]
@@ -808,15 +845,15 @@ class MainWindow(QMainWindow):
         QApplication.instance().quit()
 
     def about(self):
-        QMessageBox.about(self, "About OpenStereo", f"""<h3>OpenStereo {__version__}</h3>
-<p>Open-source, multiplatform stereonet analysis for structural geology.</p>
-<p>Carlos H. Grohmann, Ginaldo A. C. Campanha (2009–), Arthur D. Endlein (Qt version)<br>
-University of São Paulo, Brazil</p>
-<p>Released under the GNU General Public License v3 or later.</p>
-<p>Coordinates: x = East, y = North, z = Up. Lower hemisphere unless stated.</p>""")
+        QMessageBox.about(self, _("About OpenStereo"), f"""<h3>OpenStereo {__version__}</h3>
+<p>{_("Open-source, multiplatform stereonet analysis for structural geology.")}</p>
+<p>Carlos H. Grohmann, Ginaldo A. C. Campanha (2009–), Arthur D. Endlein ({_("Qt version")})<br>
+{_("University of São Paulo, Brazil")}</p>
+<p>{_("Released under the GNU General Public License v3 or later.")}</p>
+<p>{_("Coordinates: x = East, y = North, z = Up. Lower hemisphere unless stated.")}</p>""")
 
     def closeEvent(self, e):
-        if not self._confirm_discard("closing"):
+        if not self._confirm_discard(_("closing")):
             e.ignore()
             return
         self.settings.setValue("geometry", self.saveGeometry())

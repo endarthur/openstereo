@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..core.geometry import great_circle_points, project_polylines, small_circle_points
+from ..i18n import N_, _
 from ..core.orientation import angle_between_axes, normalize, vector_to_line
 from ..core.projection import View, rotation_between, rotation_matrix
 from ..plotting.fabric import FabricRenderer
@@ -34,12 +35,13 @@ from ..plotting.view3d import Sphere3DRenderer
 from ..report import project_report
 from .icons import IconToolbar
 
-EXPORT_TIP = "Export the figure as an image (PNG, SVG, PDF, EPS, TIFF)"
-EXPORT_FILTER = "PNG image (*.png);;SVG vector (*.svg);;PDF (*.pdf);;EPS (*.eps);;TIFF (*.tif)"
+EXPORT_TIP = N_("Export the figure as an image (PNG, SVG, PDF, EPS, TIFF)")  # translated where used
+EXPORT_FILTER = (N_("PNG image (*.png)"), N_("SVG vector (*.svg)"), "PDF (*.pdf)", "EPS (*.eps)", "TIFF (*.tif)")
 
 
 def export_figure(parent, fig):
-    path, flt = QFileDialog.getSaveFileName(parent, "Export figure", "", EXPORT_FILTER)
+    path, flt = QFileDialog.getSaveFileName(parent, _("Export figure"), "",
+                                            ";;".join(_(f) for f in EXPORT_FILTER))
     if not path:
         return
     ext = flt.split("*")[1].split(")")[0]
@@ -47,7 +49,7 @@ def export_figure(parent, fig):
         path += ext
     dpi = 300
     if ext in (".png", ".tif"):
-        dpi, ok = QInputDialog.getInt(parent, "Resolution", "DPI:", 300, 50, 1200, 50)
+        dpi, ok = QInputDialog.getInt(parent, _("Resolution"), "DPI:", 300, 50, 1200, 50)
         if not ok:
             return
     fig.savefig(path, dpi=dpi, bbox_inches="tight", facecolor="white")
@@ -98,36 +100,36 @@ class StereonetPanel(_PlotPanel):
     # toolbar, in this order: (key, icon, text, tooltip); a key in MODES is a
     # mouse mode (checkable), the others are actions; None separates groups
     MODES = ("info", "rotate", "measure", "digitize", "digitize_gc", "lasso", "polygon", "cone", "set")
-    TOOLS = (
-        ("info", "info", "Info", "Info: hover to read the attitude under the cursor; click to pick the "
-                                 "nearest measurement"),
-        ("rotate", "rotate", "Rotate", "Rotate the sphere: drag (Shift+drag spins about the view axis)"),
-        ("center", "center", "Centre on…", "Centre on…: rotate so that a given line plots at the centre"),
-        ("reset", "reset", "Reset rotation", "Reset rotation: remove the display rotation"),
+    TOOLS = (  # texts marked with N_() and translated when the toolbar is built
+        ("info", "info", N_("Info"), N_("Info: hover to read the attitude under the cursor; click to pick the "
+                                        "nearest measurement")),
+        ("rotate", "rotate", N_("Rotate"), N_("Rotate the sphere: drag (Shift+drag spins about the view axis)")),
+        ("center", "center", N_("Centre on…"), N_("Centre on…: rotate so that a given line plots at the centre")),
+        ("reset", "reset", N_("Reset rotation"), N_("Reset rotation: remove the display rotation")),
         None,
-        ("measure", "measure", "Measure", "Measure: drag between two points for the angle and the plane "
-                                          "containing both"),
-        ("digitize", "digitize", "Digitize", "Digitize: click to add measurements to a digitized dataset "
-                                             "(planes: click the pole); right-click removes the last one"),
-        ("digitize_gc", "digitize_gc", "Digitize great circle",
-         "Digitize great circle: drag between two points of a great circle to add its plane to a digitized "
-         "planes dataset; right-click removes the last one"),
+        ("measure", "measure", N_("Measure"), N_("Measure: drag between two points for the angle and the plane "
+                                                 "containing both")),
+        ("digitize", "digitize", N_("Digitize"), N_("Digitize: click to add measurements to a digitized dataset "
+                                                    "(planes: click the pole); right-click removes the last one")),
+        ("digitize_gc", "digitize_gc", N_("Digitize great circle"),
+         N_("Digitize great circle: drag between two points of a great circle to add its plane to a digitized "
+            "planes dataset; right-click removes the last one")),
         None,
-        ("lasso", "lasso", "Lasso", "Lasso selection: freehand selection of the current dataset "
-                                    "(Shift: add, Ctrl: remove)"),
-        ("polygon", "polygon", "Polygon", "Polygon selection: click the vertices, close on the first one "
-                                          "(Shift: add, Ctrl: remove)"),
-        ("cone", "cone", "Cone", "Cone selection: drag from a centre to select the measurements inside a "
-                                 "small circle (Shift: add, Ctrl: remove)"),
-        ("set", "setwindow", "Set window", "Set window: drag between opposite corners to add a set window to "
-                                           "the current dataset (drag outside the circle to wrap it; Shift: add "
-                                           "the window to the selected set)"),
+        ("lasso", "lasso", N_("Lasso"), N_("Lasso selection: freehand selection of the current dataset "
+                                           "(Shift: add, Ctrl: remove)")),
+        ("polygon", "polygon", N_("Polygon"), N_("Polygon selection: click the vertices, close on the first one "
+                                                 "(Shift: add, Ctrl: remove)")),
+        ("cone", "cone", N_("Cone"), N_("Cone selection: drag from a centre to select the measurements inside a "
+                                        "small circle (Shift: add, Ctrl: remove)")),
+        ("set", "setwindow", N_("Set window"), N_("Set window: drag between opposite corners to add a set window "
+                                                  "to the current dataset (drag outside the circle to wrap it; "
+                                                  "Shift: add the window to the selected set)")),
         None,
-        ("subset", "subset", "Subset", "Subset: new dataset from the selected measurements"),
-        ("invert", "invert", "Invert", "Invert selection"),
-        ("clear", "clear", "Clear", "Clear selection"),
+        ("subset", "subset", N_("Subset"), N_("Subset: new dataset from the selected measurements")),
+        ("invert", "invert", N_("Invert"), N_("Invert selection")),
+        ("clear", "clear", N_("Clear"), N_("Clear selection")),
         None,
-        ("export", "export", "Export…", "Export the stereonet as an image (PNG, SVG, PDF, EPS, TIFF)"),
+        ("export", "export", N_("Export…"), N_("Export the stereonet as an image (PNG, SVG, PDF, EPS, TIFF)")),
     )
 
     def __init__(self, controller, parent=None):
@@ -149,7 +151,7 @@ class StereonetPanel(_PlotPanel):
                 self.toolbar.addSeparator()
                 continue
             key, icon_name, text, tip = tool
-            a = self.toolbar.add_tool(icon_name, text, tip, slots.get(key), checkable=key in self.MODES)
+            a = self.toolbar.add_tool(icon_name, _(text), _(tip), slots.get(key), checkable=key in self.MODES)
             a.setData(key)
             if key in self.MODES:
                 a.setChecked(key == "info")
@@ -200,7 +202,7 @@ class StereonetPanel(_PlotPanel):
             self._measure = None
             self.redraw()
         self._reset_selector()
-        for a, _ in self._icon_actions:  # keep the toolbar in step when the mode is set from code
+        for a, _icon in self._icon_actions:  # keep the toolbar in step when the mode is set from code
             if a.data() == mode and not a.isChecked():
                 a.setChecked(True)
         tips = {t[0]: t[3] for t in self.TOOLS if t is not None}
@@ -225,8 +227,9 @@ class StereonetPanel(_PlotPanel):
     def _target(self):
         item = self.ctl.current_item
         if item is None or item.selection_vectors() is None:
-            QMessageBox.information(self, "Selection",
-                                    "Choose a dataset (planes, lines, faults or small circles) in the Layers panel first.")
+            QMessageBox.information(self, _("Selection"),
+                                    _("Choose a dataset (planes, lines, faults or small circles) in the Layers "
+                                      "panel first."))
             return None
         return item
 
@@ -270,12 +273,14 @@ class StereonetPanel(_PlotPanel):
         v = self.view.unproject(x, y)
         t, p = vector_to_line(v)
         t, p = float(t), float(p)
-        msg = (f"Line {t:05.1f}/{p:04.1f}   |   plane with this pole {(t + 180) % 360:05.1f}/{90 - p:04.1f}"
-               f"   (strike RHR {(t + 90) % 360:05.1f})")
+        msg = _("Line {t:05.1f}/{p:04.1f}   |   plane with this pole {dd:05.1f}/{dip:04.1f}"
+                "   (strike RHR {strike:05.1f})").format(t=t, p=p, dd=(t + 180) % 360, dip=90 - p,
+                                                         strike=(t + 90) % 360)
         hit = self._nearest(x, y)
         if hit is not None:
             item, i = hit
-            msg += f"   |   {item.name} row {i + 1}: {self._describe(item, i)}"
+            msg += "   |   " + _("{name} row {row}: {value}").format(name=item.name, row=i + 1,
+                                                                  value=self._describe(item, i))
         self.ctl.status.emit(msg)
 
     def _describe(self, item, i) -> str:
@@ -386,8 +391,8 @@ class StereonetPanel(_PlotPanel):
         v = self.view.unproject(event.xdata, event.ydata)
         kind = None
         if target is None:
-            opts = ["Planes (click their poles)", "Lines"]
-            choice, ok = QInputDialog.getItem(self, "Digitize", "New dataset of:", opts, 0, False)
+            opts = [_("Planes (click their poles)"), _("Lines")]
+            choice, ok = QInputDialog.getItem(self, _("Digitize"), _("New dataset of:"), opts, 0, False)
             if not ok:
                 return
             kind = "planes" if choice == opts[0] else "lines"
@@ -398,7 +403,7 @@ class StereonetPanel(_PlotPanel):
         a x b) to the current digitized planes dataset, or to a new one."""
         n = np.cross(a, b)
         if np.linalg.norm(n) < 1e-6:  # a click, or two points on one axis: no plane
-            self.ctl.status.emit("Drag between two different points of the great circle")
+            self.ctl.status.emit(_("Drag between two different points of the great circle"))
             return
         item = self.ctl.current_item
         target = item if (item is not None and item.source.get("digitized") and item.kind == "planes") else None
@@ -406,13 +411,14 @@ class StereonetPanel(_PlotPanel):
 
     def _undo_digitize(self):
         if not self.ctl.undo_digitize(self.ctl.current_item):
-            self.ctl.status.emit("Right-click removes the last measurement of the selected digitized dataset")
+            self.ctl.status.emit(_("Right-click removes the last measurement of the selected digitized dataset"))
 
     def _report_digitized(self, it):
         self.ctl.set_current(it, None)
         d = it.data
         last = f"{d.dipdir[-1]:05.1f}/{d.dip[-1]:04.1f}" if d.kind == "planes" else f"{d.trend[-1]:05.1f}/{d.plunge[-1]:04.1f}"
-        self.ctl.status.emit(f"{it.name}: {len(d)} measurements, last {last} (right-click: remove the last)")
+        self.ctl.status.emit(_("{name}: {n} measurements, last {last} (right-click: remove the last)").format(
+            name=it.name, n=len(d), last=last))
 
     def _corner(self, x, y):
         """Plot coordinates -> (trend, plunge) without folding to the lower
@@ -426,8 +432,8 @@ class StereonetPanel(_PlotPanel):
     def _set_target(self):
         item = self.ctl.current_item
         if item is None or item.selection_vectors() is None:
-            QMessageBox.information(self, "Set window",
-                                    "Choose a dataset of planes, lines, faults or small circles in Layers first.")
+            QMessageBox.information(self, _("Set window"),
+                                    _("Choose a dataset of planes, lines, faults or small circles in Layers first."))
             return None
         return item
 
@@ -441,8 +447,8 @@ class StereonetPanel(_PlotPanel):
         w = SetWindow("preview", t1, p1, t2, p2)
         X, Y = project_polylines(window_outline(w)[None], self.view, axial=True)
         self._overlay += self.renderer.ax.plot(X, Y, color="#e6550d", lw=1.5, zorder=900)
-        self.ctl.status.emit(f"Set window {t1:05.1f}/{p1:04.1f} to {t2:05.1f}/{p2:04.1f}"
-                             + ("  (wrapped)" if min(p1, p2) < 0 else ""))
+        self.ctl.status.emit(_("Set window {t1:05.1f}/{p1:04.1f} to {t2:05.1f}/{p2:04.1f}").format(
+            t1=t1, p1=p1, t2=t2, p2=p2) + (_("  (wrapped)") if min(p1, p2) < 0 else ""))
         self.canvas.draw_idle()
 
     def _finish_set(self, c1, c2):
@@ -472,7 +478,7 @@ class StereonetPanel(_PlotPanel):
             alpha = float(angle_between_axes(a, b))
             X, Y = project_polylines(small_circle_points(a, alpha), self.view, axial=True)
             self._overlay += ax.plot(X, Y, color="#e6550d", lw=1.5, zorder=900)
-            self.ctl.status.emit(f"Cone half-angle {alpha:.1f}°")
+            self.ctl.status.emit(_("Cone half-angle {alpha:.1f}°").format(alpha=alpha))
         else:
             self._draw_measure(a, b, preview=True)
         self.canvas.draw_idle()
@@ -489,8 +495,8 @@ class StereonetPanel(_PlotPanel):
         art += ax.plot(Xa, Ya, ls="none", marker="o", ms=6, mfc="#e6550d", mec="black", zorder=901)
         ang = float(angle_between_axes(a, b))
         t, p = vector_to_line(n)
-        msg = (f"Angle {ang:.1f}°  |  plane containing both: {(float(t) + 180) % 360:05.1f}/{90 - float(p):04.1f}"
-               f"  (pole {float(t):05.1f}/{float(p):04.1f})")
+        msg = _("Angle {angle:.1f}°  |  plane containing both: {dd:05.1f}/{dip:04.1f}  (pole {t:05.1f}/{p:04.1f})"
+                ).format(angle=ang, dd=(float(t) + 180) % 360, dip=90 - float(p), t=float(t), p=float(p))
         txt = ax.text(-1.05, 1.05, msg, fontsize=8, color="#a63603", zorder=902, va="bottom")
         self._overlay += art + [txt]
         self.ctl.status.emit(msg)
@@ -501,14 +507,15 @@ class StereonetPanel(_PlotPanel):
         self.ctl.notify()
 
     def center_on(self):
-        text, ok = QInputDialog.getText(self, "Centre view", "Line to place at the centre (trend/plunge):", text="0/90")
+        text, ok = QInputDialog.getText(self, _("Centre view"), _("Line to place at the centre (trend/plunge):"),
+                                         text="0/90")
         if not ok:
             return
         try:
             t, p = (float(x) for x in text.replace(",", "/").replace(" ", "/").split("/") if x)
             v = View(self.ctl.project.view.projection, self.ctl.project.view.hemisphere).centered_on(t, p)
         except ValueError as exc:
-            QMessageBox.warning(self, "Centre view", f"Invalid attitude: {exc}")
+            QMessageBox.warning(self, _("Centre view"), _("Invalid attitude: {error}").format(error=exc))
             return
         self.ctl.project.view.rotation = v.rotation.tolist()
         self.ctl.notify()
@@ -519,7 +526,7 @@ class RosePanel(_PlotPanel):
     def __init__(self, controller, parent=None):
         super().__init__(controller, parent)
         self.renderer = RoseRenderer(self.canvas.figure)
-        self.toolbar.add_tool("export", "Export…", EXPORT_TIP, lambda: export_figure(self, self.canvas.figure))
+        self.toolbar.add_tool("export", _("Export…"), _(EXPORT_TIP), lambda: export_figure(self, self.canvas.figure))
 
     def redraw(self):
         self._dirty = False
@@ -531,7 +538,7 @@ class FabricPanel(_PlotPanel):
     def __init__(self, controller, parent=None):
         super().__init__(controller, parent)
         self.renderer = FabricRenderer(self.canvas.figure)
-        self.toolbar.add_tool("export", "Export…", EXPORT_TIP, lambda: export_figure(self, self.canvas.figure))
+        self.toolbar.add_tool("export", _("Export…"), _(EXPORT_TIP), lambda: export_figure(self, self.canvas.figure))
 
     def redraw(self):
         self._dirty = False
@@ -543,10 +550,10 @@ class View3DPanel(_PlotPanel):
     """Rotatable 3-D view (drag with the left mouse button; right button or
     wheel to zoom). Settings are in the panel on the right."""
 
-    VIEWS = {"Top": (90.0, -90.0, "view_top", "Camera: from above"),
-             "Oblique": (28.0, -60.0, "view_oblique", "Camera: oblique view"),
-             "From S": (0.0, -90.0, "view_south", "Camera: horizontal view from the south"),
-             "From E": (0.0, 0.0, "view_east", "Camera: horizontal view from the east")}
+    VIEWS = {N_("Top"): (90.0, -90.0, "view_top", N_("Camera: from above")),
+             N_("Oblique"): (28.0, -60.0, "view_oblique", N_("Camera: oblique view")),
+             N_("From S"): (0.0, -90.0, "view_south", N_("Camera: horizontal view from the south")),
+             N_("From E"): (0.0, 0.0, "view_east", N_("Camera: horizontal view from the east"))}
 
     def __init__(self, controller, parent=None):
         super().__init__(controller, parent)
@@ -555,9 +562,9 @@ class View3DPanel(_PlotPanel):
         self._build_form = build_form
         self.renderer = Sphere3DRenderer(self.canvas.figure)
         for name, (elev, azim, icon_name, tip) in self.VIEWS.items():
-            self.toolbar.add_tool(icon_name, name, tip, lambda e=elev, a=azim: self.set_camera(e, a))
+            self.toolbar.add_tool(icon_name, _(name), _(tip), lambda e=elev, a=azim: self.set_camera(e, a))
         self.toolbar.addSeparator()
-        self.toolbar.add_tool("export", "Export…", EXPORT_TIP, lambda: export_figure(self, self.canvas.figure))
+        self.toolbar.add_tool("export", _("Export…"), _(EXPORT_TIP), lambda: export_figure(self, self.canvas.figure))
         # settings panel on the right
         lay = self.layout()
         lay.removeWidget(self.canvas)
@@ -594,8 +601,8 @@ class View3DPanel(_PlotPanel):
     def _rebuild_form(self):
         box = QWidget()
         v = QVBoxLayout(box)
-        info = QLabel("<b>3-D view</b><br><small>Shows the datasets and layers checked in Layers. "
-                      "Drag to rotate; mouse wheel to zoom; the camera buttons reset the zoom.</small>")
+        info = QLabel(_("<b>3-D view</b><br><small>Shows the datasets and layers checked in Layers. "
+                        "Drag to rotate; mouse wheel to zoom; the camera buttons reset the zoom.</small>"))
         info.setWordWrap(True)
         v.addWidget(info)
         v.addWidget(self._build_form(self.ctl.project.view3d, lambda _n: self.ctl.notify()))
@@ -632,15 +639,15 @@ class PaleostressPanel(_PlotPanel):
         from ..core.paleostress import METHODS
         self.method_combo = QComboBox()
         for key, label in METHODS.items():
-            self.method_combo.addItem(label, key)
-        self.method_combo.setToolTip("Inversion method of the selected layer (same as in Properties)")
+            self.method_combo.addItem(_(label), key)
+        self.method_combo.setToolTip(_("Inversion method of the selected layer (same as in Properties)"))
         self.method_combo.currentIndexChanged.connect(self._method_chosen)
-        self.toolbar.addWidget(QLabel(" Dataset / layer: "))
+        self.toolbar.addWidget(QLabel(" " + _("Dataset / layer:") + " "))
         self.toolbar.addWidget(self.combo)
-        self.toolbar.addWidget(QLabel("  Method: "))
+        self.toolbar.addWidget(QLabel("  " + _("Method:") + " "))
         self.toolbar.addWidget(self.method_combo)
         self.toolbar.addSeparator()
-        self.toolbar.add_tool("export", "Export…", EXPORT_TIP, lambda: export_figure(self, self.canvas.figure))
+        self.toolbar.add_tool("export", _("Export…"), _(EXPORT_TIP), lambda: export_figure(self, self.canvas.figure))
         self.ctl.current_changed.connect(self._on_changed)
         self._targets: list = []
 
@@ -666,7 +673,7 @@ class PaleostressPanel(_PlotPanel):
             if [mc.itemData(i) for i in range(mc.count())] != list(methods):
                 mc.clear()
                 for key, label in methods.items():
-                    mc.addItem(label, key)
+                    mc.addItem(_(label), key)
             mc.setCurrentIndex(mc.findData(target[1].style.method))
         mc.blockSignals(False)
 
@@ -685,14 +692,14 @@ class PaleostressPanel(_PlotPanel):
         self.combo.blockSignals(True)
         self.combo.clear()
         for i, (item, lyr) in enumerate(targets):
-            kind = "right dihedra" if lyr.kind == "dihedra" else "inversion"
-            self.combo.addItem(f"{item.name} — {kind}: {self._methods_for(lyr)[lyr.style.method]}", i)
+            kind = _("right dihedra") if lyr.kind == "dihedra" else _("inversion")
+            self.combo.addItem(f"{item.name} — {kind}: {_(self._methods_for(lyr)[lyr.style.method])}", i)
         self._targets = targets
         # selected layer > first inversion of the selected dataset > previous choice
         # identity, not ==: layers are dataclasses and equal-looking layers of
         # different datasets compare equal
-        by_layer = [i for i, (_, lyr) in enumerate(targets) if lyr is self.ctl.current_layer]
-        by_item = [i for i, (it, _) in enumerate(targets) if it is self.ctl.current_item]
+        by_layer = [i for i, (_it, lyr) in enumerate(targets) if lyr is self.ctl.current_layer]
+        by_item = [i for i, (it, _lyr) in enumerate(targets) if it is self.ctl.current_item]
         if by_layer:
             idx = by_layer[0]
         elif by_item:
@@ -726,11 +733,11 @@ class ReportPanel(QWidget):
         self.ctl = controller
         self.browser = QTextBrowser()
         bar = IconToolbar()
-        bar.add_tool("copy", "Copy", "Copy the report as text",
+        bar.add_tool("copy", _("Copy"), _("Copy the report as text"),
                      lambda: QApplication.clipboard().setText(self.browser.toPlainText()))
-        bar.add_tool("save", "Save HTML…", "Save the report as an HTML file", self._save)
+        bar.add_tool("save", _("Save HTML…"), _("Save the report as an HTML file"), self._save)
         bar.addSeparator()
-        self.only_current = QCheckBox("Only the dataset selected in Layers")
+        self.only_current = QCheckBox(_("Only the dataset selected in Layers"))
         self.only_current.toggled.connect(lambda _v: self.refresh())
         self.ctl.current_changed.connect(self._on_changed)
         bar.addWidget(self.only_current)
@@ -763,13 +770,14 @@ class ReportPanel(QWidget):
         self._dirty = False
         items = self.items()
         if not items:
-            self.browser.setHtml("<p>No dataset is checked in the Layers panel"
-                                 + (" / selected" if self.only_current.isChecked() else "") + ".</p>")
+            self.browser.setHtml("<p>" + (_("No dataset is selected in the Layers panel.")
+                                          if self.only_current.isChecked()
+                                          else _("No dataset is checked in the Layers panel.")) + "</p>")
             return
         self.browser.setHtml(project_report(self.ctl.project, items))
 
     def _save(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Save report", "", "HTML (*.html)")
+        path, _filter = QFileDialog.getSaveFileName(self, _("Save report"), "", "HTML (*.html)")
         if path:
             with open(path, "w", encoding="utf-8") as f:
                 f.write("<html><meta charset='utf-8'><body>" + project_report(self.ctl.project, self.items())
