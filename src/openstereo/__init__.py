@@ -1,2 +1,2 @@
 """OpenStereo - open-source, multiplatform stereonet analysis."""
-__version__ = "3.0.0a38"
+__version__ = "3.0.0a39"
