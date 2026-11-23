@@ -50,6 +50,34 @@ def test_outline_is_closed_on_window_boundary():
     assert in_window(o, SetWindow("A", 59.99, 29.99, 100.01, 50.01)).all()
 
 
+def test_long_arc_windows():
+    # A. Endlein (a36, P3 11): windows wider than 180 deg of trend
+    w = SetWindow("L", 60, 30, 100, 50, long_arc=True)
+    assert w.trend_range == (100.0, 320.0)
+    v = line_to_vector([80, 200, 350, 40, 200], [40, 40, 40, 40, 60])
+    assert in_window(v, w).tolist() == [False, True, True, True, False]
+    # the complement of the shorter arc, at the same plunges
+    short = in_window(v, SetWindow("S", 60, 30, 100, 50))
+    assert (in_window(v, w) ^ short).tolist() == [True, True, True, True, False]
+    # equal trends: the whole ring between the two plunges
+    ring = SetWindow("R", 0, 20, 0, 40, long_arc=True)
+    assert ring.trend_range == (0.0, 360.0)
+    assert in_window(line_to_vector(np.arange(0, 360, 15), 30), ring).all()
+    assert not in_window(line_to_vector(np.arange(0, 360, 15), 10), ring).any()
+    # the outline runs along the longer arc
+    o = window_outline(w)
+    assert in_window(o, SetWindow("L", 60.01, 29.99, 99.99, 50.01, long_arc=True)).all()
+    assert not in_window(line_to_vector(80, 40)[None], SetWindow("L", 60.01, 29.99, 99.99, 50.01, True)).any()
+
+
+def test_long_arc_style_label_and_old_projects():
+    from openstereo.project import Layer, SetWindowStyle
+    st = SetWindowStyle(trend1=60, plunge1=30, trend2=100, plunge2=50, long_arc=True)
+    assert st.window_def().trend_range == (100.0, 320.0)
+    assert "(longer arc)" in Layer("set_window", st, True).display_label
+    assert SetWindowStyle().long_arc is False  # projects saved before a45 keep the shorter arc
+
+
 def test_set_names_escaped_once_in_report():
     # S21 (A. Endlein, a36): set names were HTML-escaped twice
     from openstereo.core.io import read_table

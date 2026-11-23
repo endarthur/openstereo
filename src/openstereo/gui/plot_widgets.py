@@ -23,11 +23,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..core.geometry import great_circle_points, project_polylines, small_circle_points
+from ..core.geometry import great_circle_points, plane_intersection, project_polylines, small_circle_points
 from ..i18n import N_, _
 from ..core.orientation import angle_between_axes, normalize, vector_to_line
 from ..core.projection import View, rotation_between, rotation_matrix
 from ..plotting.fabric import FabricRenderer
+from ..project import INTERSECT_PICK_TOLERANCE, INTERSECTION_MIN_ANGLE as INTERSECT_MIN_ANGLE
 from ..plotting.rose import RoseRenderer
 from ..plotting.stereonet import StereonetRenderer
 from ..plotting.paleostress_plot import PaleostressRenderer, paleostress_targets
@@ -108,7 +109,7 @@ DEFAULT_ROTATION_MODE = "blit"
 class StereonetPanel(_PlotPanel):
     # toolbar, in this order: (key, icon, text, tooltip); a key in MODES is a
     # mouse mode (checkable), the others are actions; None separates groups
-    MODES = ("info", "rotate", "measure", "digitize", "digitize_gc", "lasso", "polygon", "cone", "set")
+    MODES = ("info", "rotate", "measure", "digitize", "digitize_gc", "intersect", "lasso", "polygon", "cone", "set")
     TOOLS = (  # texts marked with N_() and translated when the toolbar is built
         ("info", "info", N_("Info"), N_("Info: hover to read the attitude under the cursor; click to pick the "
                                         "nearest measurement")),
@@ -123,6 +124,9 @@ class StereonetPanel(_PlotPanel):
         ("digitize_gc", "digitize_gc", N_("Digitize great circle"),
          N_("Digitize great circle: drag between two points of a great circle to add its plane to a digitized "
             "planes dataset; right-click removes the last one")),
+        ("intersect", "intersect", N_("Intersect great circles"),
+         N_("Intersect great circles: click two great circles drawn on the net (planes or fault planes) to add "
+            "their intersection line to a digitized lines dataset; right-click removes the last one")),
         None,
         ("lasso", "lasso", N_("Lasso"), N_("Lasso selection: freehand selection of the current dataset "
                                            "(Shift: add, Ctrl: remove)")),
@@ -132,7 +136,8 @@ class StereonetPanel(_PlotPanel):
                                         "small circle (Shift: add, Ctrl: remove)")),
         ("set", "setwindow", N_("Set window"), N_("Set window: drag between opposite corners to add a set window "
                                                   "to the current dataset (drag outside the circle to wrap it; "
-                                                  "Shift: add the window to the selected set)")),
+                                                  "more than half-way round the net for a window wider than "
+                                                  "180°; Shift: add the window to the selected set)")),
         None,
         ("subset", "subset", N_("Subset"), N_("Subset: new dataset from the selected measurements")),
         ("invert", "invert", N_("Invert"), N_("Invert selection")),
@@ -147,6 +152,8 @@ class StereonetPanel(_PlotPanel):
         self.renderer.defer_density = True  # large densities in the background
         self.mode = "info"
         self._press = None
+        self._sweep = None  # set-window drag: [first trend, last trend, trend swept]
+        self._isect = []  # intersect mode: picked great circles [(label, pole)], up to two
         self._selector = None
         self._overlay = []
         self._measure = None
@@ -187,6 +194,8 @@ class StereonetPanel(_PlotPanel):
         self._overlay = []
         if self._measure is not None:
             self._draw_measure(*self._measure)
+        if self._isect:
+            self._draw_intersection()
         self._reset_selector()
         self.canvas.draw_idle()
 
@@ -214,6 +223,9 @@ class StereonetPanel(_PlotPanel):
         self._press = None
         if mode != "measure" and self._measure is not None:
             self._measure = None
+            self.redraw()
+        if self._isect:
+            self._isect = []
             self.redraw()
         self._reset_selector()
         for a, _icon in self._icon_actions:  # keep the toolbar in step when the mode is set from code
@@ -330,8 +342,11 @@ class StereonetPanel(_PlotPanel):
                 and event.button in (1, 3)):
             self._digitize(event)
             return
-        if self.mode == "digitize_gc" and event.button == 3:
+        if self.mode in ("digitize_gc", "intersect") and event.button == 3:
             self._undo_digitize()
+            return
+        if self.mode == "intersect" and event.button == 1 and self._inside(event):
+            self._intersect_click(event.xdata, event.ydata)
             return
         if event.inaxes is not self.renderer.ax or event.xdata is None or event.button != 1:
             return
@@ -348,6 +363,7 @@ class StereonetPanel(_PlotPanel):
             self._press = self._display_vec(event.xdata, event.ydata)
         elif self.mode == "set":
             self._press = self._corner(event.xdata, event.ydata)
+            self._sweep = [self._press[0], self._press[0], 0.0]  # first and last trend, trend swept clockwise
 
     def _on_release(self, event):
         if self._press is None:
@@ -362,7 +378,7 @@ class StereonetPanel(_PlotPanel):
             return
         if self.mode == "set":
             self._clear_overlay()
-            self._finish_set(press, self._corner(event.xdata, event.ydata))
+            self._finish_set(press, *self._swept_corner(event.xdata, event.ydata))
             return
         p1 = self._display_vec(event.xdata, event.ydata)
         a = self.view.from_display(press)
@@ -449,6 +465,75 @@ class StereonetPanel(_PlotPanel):
         target = item if (item is not None and item.source.get("digitized") and item.kind == "planes") else None
         self._report_digitized(self.ctl.digitize(target, normalize(n), "planes"))
 
+    def _great_circles(self):
+        """[(item, poles)] of the great circles drawn on the net: visible plane
+        and fault datasets whose great-circle layer is on."""
+        out = []
+        for it in self.ctl.project.items:
+            if not it.visible:
+                continue
+            layer_kind = {"planes": "great_circles", "faults": "fault_planes"}.get(it.kind)
+            if layer_kind is None or not any(lyr.kind == layer_kind and lyr.visible for lyr in it.layers):
+                continue
+            out.append((it, it.data.vectors if it.kind == "planes" else it.data.planes.vectors))
+        return out
+
+    def _pick_great_circle(self, x, y, tol_deg=INTERSECT_PICK_TOLERANCE):
+        """(label, pole) of the drawn great circle closest to plot point (x, y)
+        (angular distance from the clicked axis to the plane), or None."""
+        v = self.view.unproject(x, y)
+        best = None
+        for it, poles in self._great_circles():
+            dist = np.degrees(np.arcsin(np.clip(np.abs(poles @ v), 0.0, 1.0)))
+            i = int(np.argmin(dist))
+            if dist[i] <= tol_deg and (best is None or dist[i] < best[0]):
+                best = (float(dist[i]), it, i, poles[i])
+        if best is None:
+            return None
+        _d, it, i, pole = best
+        return _("{name} row {row} ({value})").format(name=it.name, row=i + 1, value=self._describe(it, i)), pole
+
+    def _intersect_click(self, x, y):
+        """Pick a great circle; the second pick adds the intersection line of
+        the two planes to the current digitized lines dataset (or a new one)."""
+        pick = self._pick_great_circle(x, y)
+        if pick is None:
+            self.ctl.status.emit(_("No great circle here: show the great circles (or fault planes) of a dataset "
+                                   "and click on one"))
+            return
+        if len(self._isect) != 1:  # start a new pair
+            self._isect = [pick]
+            self.redraw()
+            self.ctl.status.emit(_("First plane: {plane}. Click a second great circle.").format(plane=pick[0]))
+            return
+        first = self._isect[0]
+        angle = float(angle_between_axes(first[1], pick[1]))
+        if angle < INTERSECT_MIN_ANGLE:
+            self.ctl.status.emit(_("The two planes are {angle:.1f}° apart (less than {min:g}°): their intersection "
+                                   "is undefined. Click another great circle.").format(angle=angle,
+                                                                                    min=INTERSECT_MIN_ANGLE))
+            return
+        line = plane_intersection(first[1], pick[1])
+        self._isect = [first, pick]
+        item = self.ctl.current_item
+        target = item if (item is not None and item.source.get("digitized") and item.kind == "lines") else None
+        it = self.ctl.digitize(target, line, "lines")
+        self.ctl.set_current(it, None)
+        t, p = (float(c) for c in vector_to_line(line))
+        self.ctl.status.emit(_("Intersection of {a} and {b}: line {t:05.1f}/{p:04.1f} (planes {angle:.1f}° apart); "
+                               "added to {name} (right-click: remove the last)").format(
+            a=first[0], b=pick[0], t=t, p=p, angle=angle, name=it.name))
+
+    def _draw_intersection(self):
+        """Highlight the picked great circles and their intersection."""
+        ax = self.renderer.ax
+        poles = np.array([pole for _label, pole in self._isect])
+        X, Y = project_polylines(great_circle_points(poles), self.view, axial=False)
+        self._overlay += ax.plot(X, Y, color="#e6550d", lw=2.2, zorder=900)
+        if len(poles) == 2:
+            Xa, Ya = self.view.project_axes(plane_intersection(poles[0], poles[1])[None])
+            self._overlay += ax.plot(Xa, Ya, ls="none", marker="o", ms=7, mfc="#e6550d", mec="black", zorder=901)
+
     def _undo_digitize(self):
         if not self.ctl.undo_digitize(self.ctl.current_item):
             self.ctl.status.emit(_("Right-click removes the last measurement of the selected digitized dataset"))
@@ -469,6 +554,19 @@ class StereonetPanel(_PlotPanel):
         t, p = vector_to_trend_plunge(self.view.from_display(d))
         return float(t), float(max(-89.0, p))
 
+    def _swept_corner(self, x, y):
+        """Second corner of the set window being dragged and whether its trend
+        range is the longer arc: the trend swept during the drag decides, so
+        dragging more than half-way round the net makes a window wider than
+        180° (all the way round: the whole ring)."""
+        t2, p2 = self._corner(x, y)
+        t1, last, swept = self._sweep
+        swept += (t2 - last + 180.0) % 360.0 - 180.0
+        self._sweep = [t1, t2, swept]
+        if abs(swept) >= 360.0:
+            return (t1, p2), True
+        return (t2, p2), abs(swept) > 180.0
+
     def _set_target(self):
         item = self.ctl.current_item
         if item is None or item.selection_vectors() is None:
@@ -483,24 +581,25 @@ class StereonetPanel(_PlotPanel):
             return
         self._clear_overlay()
         t1, p1 = self._press
-        t2, p2 = self._corner(event.xdata, event.ydata)
-        w = SetWindow("preview", t1, p1, t2, p2)
+        (t2, p2), long_arc = self._swept_corner(event.xdata, event.ydata)
+        w = SetWindow("preview", t1, p1, t2, p2, long_arc)
         X, Y = project_polylines(window_outline(w)[None], self.view, axial=True)
         self._overlay += self.renderer.ax.plot(X, Y, color="#e6550d", lw=1.5, zorder=900)
         self.ctl.status.emit(_("Set window {t1:05.1f}/{p1:04.1f} to {t2:05.1f}/{p2:04.1f}").format(
-            t1=t1, p1=p1, t2=t2, p2=p2) + (_("  (wrapped)") if min(p1, p2) < 0 else ""))
+            t1=t1, p1=p1, t2=t2, p2=p2) + (_("  (wrapped)") if min(p1, p2) < 0 else "")
+            + (_("  (trend range {width:.0f}°)").format(width=w.trend_range[1]) if long_arc else ""))
         self.canvas.draw_idle()
 
-    def _finish_set(self, c1, c2):
+    def _finish_set(self, c1, c2, long_arc=False):
         item = self._set_target()
         if item is None:
             return
-        if abs(c1[0] - c2[0]) < 0.5 and abs(c1[1] - c2[1]) < 0.5:
+        if abs(c1[0] - c2[0]) < 0.5 and abs(c1[1] - c2[1]) < 0.5 and not long_arc:
             return  # a click, not a drag
         cur = self.ctl.current_layer
         join = cur if (cur is not None and cur.kind == "set_window" and cur in item.layers and
                        QGuiApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier) else None
-        self.ctl.add_set_window(item, (*c1, *c2), same_set_as=join)
+        self.ctl.add_set_window(item, (*c1, *c2, long_arc), same_set_as=join)
 
     def _clear_overlay(self):
         for a in self._overlay:

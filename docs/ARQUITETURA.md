@@ -277,7 +277,10 @@ diedro extensional, isto é, 100 − P %).
 * Camada `set_window` por janela (modo "Set window" no estereograma: arrastar
   entre cantos opostos; fora do círculo = janela que atravessa a primitiva, com
   plunge negativo; Shift junta a janela ao conjunto selecionado). Cantos, nome e
-  cor editáveis nas propriedades. Faixa de trend = arco menor entre os cantos.
+  cor editáveis nas propriedades. Faixa de trend = arco menor entre os cantos,
+  ou o maior com `long_arc` (> 180°; trends iguais = anel inteiro). No arrasto,
+  quem decide é o trend varrido (acumulado com sinal): mais de meia volta dá o
+  arco maior, uma volta inteira dá o anel. Projetos antigos ficam no arco menor.
 * Janelas com o mesmo nome formam um conjunto (união, cada ponto conta uma vez).
   Sobreposição entre conjuntos diferentes, opção do dataset: a mais recente
   leva (regra do Dips), a primeira mantém, ou o ponto fica em todos.
@@ -490,6 +493,13 @@ seguinte:
   "diggle_fisher"`. Testes em `tests/test_os2_import.py` com projetos
   gravados pelo próprio OS2 (`tests/data/os2_import/`); as comparações
   diretas com o OS2 e o auttitude ficaram na suíte do autor.
+* **Interseção por clique** (modo "Intersect great circles" do
+  estereograma): cada clique pega o círculo máximo desenhado mais próximo
+  (conjuntos visíveis de planos com "Great circles" ligado ou de falhas com
+  "Fault planes"; distância angular |v·n| até 3°, `INTERSECT_PICK_TOLERANCE`);
+  o segundo dá a linha (`plane_intersection`), que vai para um conjunto de
+  linhas digitalizadas (botão direito remove a última). Planos a menos de
+  `INTERSECTION_MIN_ANGLE` (5°, o mesmo de Data → Intersections) são recusados.
 
 ### 7.13 Densidade de conjuntos grandes (S13)
 

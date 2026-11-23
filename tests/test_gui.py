@@ -504,6 +504,106 @@ def test_set_windows_workflow(window, tmp_path):
     assert l1.style.set_name == "Set 1"
 
 
+def test_set_window_drag_round_the_net(window):
+    # A. Endlein (a36, P3 11): dragging more than half-way round makes a window > 180 deg
+    from openstereo.core.orientation import line_to_vector
+    w, app = window
+    ctl = w.ctl
+    t = read_table(DATA / "tocher.txt")
+    from openstereo.importers import guess_spec
+    item = ctl.add_item("sweep", build_dataset(t, guess_spec(t)))
+    w.tabs.setCurrentWidget(w.stereo)
+    _process(app)
+    w.stereo.set_mode("set")
+    view = w.stereo.view
+
+    class Ev:
+        inaxes, button, xdata, ydata = w.stereo.renderer.ax, 1, 0.0, 0.0
+
+    def at(trend, plunge):
+        X, Y = view.project_axes(line_to_vector(trend, plunge)[None])
+        Ev.inaxes, Ev.xdata, Ev.ydata = w.stereo.renderer.ax, float(X[0]), float(Y[0])
+        return Ev
+
+    def drag(path):
+        w.stereo._on_press(at(*path[0]))
+        for tp in path[1:-1]:
+            w.stereo._on_motion(at(*tp))
+        w.stereo._on_release(at(*path[-1]))
+        return ctl.current_layer.style
+
+    st = drag([(90, 30), (150, 35), (210, 35), (270, 35), (330, 35), (30, 40)])  # clockwise, 300 deg
+    assert st.long_arc and abs(st.trend1 - 90) < 1e-6 and abs(st.trend2 - 30) < 1e-6
+    assert np.allclose(st.window_def().trend_range, (90.0, 300.0))
+    st = drag([(90, 30), (60, 35), (30, 40)])  # the same corners the short way: 60 deg
+    assert not st.long_arc and np.allclose(st.window_def().trend_range, (30.0, 60.0))
+    st = drag([(90, 30), (180, 35), (270, 35), (0, 35), (60, 35), (90, 40)])  # all the way round: ring
+    assert st.long_arc and np.allclose(st.window_def().trend_range, (90.0, 360.0))
+    _process(app)
+    assert w.stereo.renderer.errors == []
+    ctl.remove_item(item)
+
+
+def test_intersect_great_circles_tool(window):
+    # A. Endlein (a36, P3 14): click two great circles, get their intersection line
+    from openstereo.core.datasets import PlaneSet
+    from openstereo.core.geometry import plane_intersection
+    from openstereo.core.orientation import angle_between_axes, line_to_vector
+    w, app = window
+    ctl = w.ctl
+    for it in ctl.project.items:
+        it.visible = False
+    item = ctl.add_item("gc", PlaneSet([90.0, 0.0], [60.0, 30.0]))
+    item.layer("great_circles").visible = True
+    w.tabs.setCurrentWidget(w.stereo)
+    _process(app)
+    w.stereo.set_mode("intersect")
+    view = w.stereo.view
+
+    class Ev:
+        inaxes, button, xdata, ydata = None, 1, 0.0, 0.0
+
+    def click(trend, plunge, button=1):
+        X, Y = view.project_axes(line_to_vector(trend, plunge)[None])
+        Ev.inaxes = w.stereo.renderer.ax  # a redraw makes new axes
+        Ev.button, Ev.xdata, Ev.ydata = button, float(X[0]), float(Y[0])
+        w.stereo._on_press(Ev)
+        w.stereo._on_release(Ev)
+
+    n0 = len(ctl.project.items)
+    click(90, 59)  # 1 deg off the dip line of plane 1
+    assert len(w.stereo._isect) == 1 and len(ctl.project.items) == n0
+    click(90, 60)  # the same plane again: no intersection
+    assert len(ctl.project.items) == n0
+    click(0, 30)  # dip line of plane 2
+    lines = ctl.current_item
+    assert lines.kind == "lines" and lines.source.get("digitized") and len(lines.data) == 1
+    expected = plane_intersection(item.data.vectors[0], item.data.vectors[1])
+    assert float(angle_between_axes(lines.data.vectors[0], expected)) < 1e-6
+    assert len(w.stereo._isect) == 2
+    _process(app)
+    assert w.stereo.renderer.errors == []
+    # far from every great circle: nothing picked
+    click(225, 5)
+    assert len(w.stereo._isect) == 2 and len(lines.data) == 1
+    # a second pair goes to the same digitized lines dataset
+    click(0, 30)
+    click(90, 60)
+    assert ctl.current_item is lines and len(lines.data) == 2
+    # right-click removes the last line; hidden great circles cannot be picked
+    click(0, 0, button=3)
+    assert len(lines.data) == 1
+    item.layer("great_circles").visible = False
+    w.stereo._isect = []
+    click(90, 60)
+    assert w.stereo._isect == []
+    w.stereo.set_mode("info")
+    ctl.remove_item(lines)
+    ctl.remove_item(item)
+    for it in ctl.project.items:
+        it.visible = True
+
+
 def test_terzaghi_traverse(window):
     w, app = window
     ctl = w.ctl

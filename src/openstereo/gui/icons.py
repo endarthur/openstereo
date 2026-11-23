@@ -38,6 +38,9 @@ SVG = {
     # digitize a great circle: primitive, a great circle and its two points
     "digitize_gc": f'<circle cx="12" cy="12" r="9" {_S}/><path d="M12 3 Q4.5 12 12 21" {_S}/>'
                    f'<circle cx="8.6" cy="8" r="1.9" {_F}/><circle cx="8.6" cy="16" r="1.9" {_F}/>',
+    # intersect great circles: two crossing great circles and their intersection
+    "intersect": f'<circle cx="12" cy="12" r="9" {_S}/><path d="M7 4.5 Q15 12 7 19.5" {_S}/>'
+                 f'<path d="M3.5 9 Q12 15 20.5 9" {_S}/><circle cx="10.6" cy="11.7" r="2" {_F}/>',
     # lasso: free loop with a tail
     "lasso": f'<path d="M7 15.5 C2 13 3 5 12 4.5 C20 4 22 11 16 14 C13 15.5 9 15.8 7 15.5 Z" {_S}/>'
              f'<path d="M7 15.5 C6 18 8 19.5 6.5 21.5" {_S}/>',

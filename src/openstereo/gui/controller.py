@@ -370,8 +370,9 @@ class ProjectController(QObject):
         return made
 
     def add_set_window(self, item: DatasetItem, corners=None, same_set_as: Layer | None = None) -> Layer:
-        """New set-window layer. ``corners`` = (t1, p1, t2, p2); ``same_set_as``:
-        a set-window layer whose set the new window joins (union)."""
+        """New set-window layer. ``corners`` = (t1, p1, t2, p2) or (t1, p1, t2,
+        p2, long_arc); ``same_set_as``: a set-window layer whose set the new
+        window joins (union)."""
         from ..project import PALETTE, SetWindowStyle
         if same_set_as is not None:
             name, color = same_set_as.style.set_name, same_set_as.style.color
@@ -384,7 +385,8 @@ class ProjectController(QObject):
             color = PALETTE[(k - 1) % len(PALETTE)]
         st = SetWindowStyle(set_name=name, color=color)
         if corners is not None:
-            st.trend1, st.plunge1, st.trend2, st.plunge2 = (float(x) for x in corners)
+            st.trend1, st.plunge1, st.trend2, st.plunge2 = (float(x) for x in corners[:4])
+            st.long_arc = bool(corners[4]) if len(corners) > 4 else False
         layer = Layer("set_window", st, True)
         self.add_layer(item, layer)
         return layer

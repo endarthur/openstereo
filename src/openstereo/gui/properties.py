@@ -286,7 +286,7 @@ class PropertyPanel(QScrollArea):
             layer.visible = True
             self.ctl.status.emit(_("Layer '{name}' switched on").format(name=layer.display_label))
             QTimer.singleShot(0, self._relabel)
-        elif name in ("method", "set_name", "trend1", "plunge1", "trend2", "plunge2"):
+        elif name in ("method", "set_name", "trend1", "plunge1", "trend2", "plunge2", "long_arc"):
             # the method is part of the layer's name: update the tree and the
             # section titles after the combo box has finished emitting its signal,
             # without rebuilding this panel (no flicker, scroll position kept)

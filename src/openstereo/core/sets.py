@@ -4,7 +4,9 @@ into sets, after the "curved set windows" of Dips (Rocscience).
 A window is the region between two trends and two plunges given by opposite
 corners: its sides are lines of constant trend (radial on the net) and of
 constant plunge (small circles about the vertical). The trend range is the
-shorter arc between the two corner trends. A negative plunge continues the
+shorter arc between the two corner trends, or the longer one (more than
+180°, up to the whole ring of 360° when both trends are equal) when the
+window is marked ``long_arc``. A negative plunge continues the
 window past the primitive onto the opposite side of the net ("wrapped"
 window): a measurement (trend, plunge) is also tested as (trend + 180,
 -plunge), which is the same axis.
@@ -46,13 +48,20 @@ class SetWindow:
     plunge1: float
     trend2: float
     plunge2: float
+    long_arc: bool = False
 
     @property
     def trend_range(self) -> tuple[float, float]:
-        """(start, width) of the shorter arc from one corner trend to the other, clockwise."""
+        """(start, width) of the trend range, clockwise from start: the shorter
+        arc between the corner trends, or the longer one with ``long_arc``
+        (equal trends then give the whole ring, width 360)."""
         a, b = self.trend1 % 360.0, self.trend2 % 360.0
         w = (b - a) % 360.0
-        return (a, w) if w <= 180.0 else (b, 360.0 - w)
+        short = (a, w) if w <= 180.0 else (b, 360.0 - w)
+        if not self.long_arc:
+            return short
+        start, width = short
+        return (start + width) % 360.0, 360.0 - width
 
     @property
     def plunge_range(self) -> tuple[float, float]:

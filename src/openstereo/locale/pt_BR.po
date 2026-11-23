@@ -1129,6 +1129,14 @@ msgid "Digitize great circle: drag between two points of a great circle to add i
 msgstr "Digitalizar grande círculo: arraste entre dois pontos de um grande círculo para adicionar seu plano a um conjunto de planos digitalizado; o botão direito remove o último"
 
 #: gui/plot_widgets.py
+msgid "Intersect great circles"
+msgstr "Interseção de grandes círculos"
+
+#: gui/plot_widgets.py
+msgid "Intersect great circles: click two great circles drawn on the net (planes or fault planes) to add their intersection line to a digitized lines dataset; right-click removes the last one"
+msgstr "Interseção de grandes círculos: clique em dois grandes círculos desenhados na rede (planos ou planos de falha) para acrescentar a linha de interseção a um conjunto de linhas digitalizadas; o botão direito remove a última"
+
+#: gui/plot_widgets.py
 msgid "Lasso"
 msgstr "Laço"
 
@@ -1157,8 +1165,8 @@ msgid "Set window"
 msgstr "Janela de família"
 
 #: gui/plot_widgets.py
-msgid "Set window: drag between opposite corners to add a set window to the current dataset (drag outside the circle to wrap it; Shift: add the window to the selected set)"
-msgstr "Janela de família: arraste entre cantos opostos para adicionar uma janela de família ao conjunto de dados atual (arraste para fora do círculo para dar a volta; Shift: adiciona a janela à família selecionada)"
+msgid "Set window: drag between opposite corners to add a set window to the current dataset (drag outside the circle to wrap it; more than half-way round the net for a window wider than 180°; Shift: add the window to the selected set)"
+msgstr "Janela de família: arraste entre cantos opostos para adicionar uma janela de família ao conjunto de dados atual (arraste para fora do círculo para dar a volta; mais de meia volta na rede para uma janela com mais de 180°; Shift: adiciona a janela à família selecionada)"
 
 #: gui/plot_widgets.py
 msgid "Subset"
@@ -1220,6 +1228,30 @@ msgid "Drag between two different points of the great circle"
 msgstr "Arraste entre dois pontos diferentes do grande círculo"
 
 #: gui/plot_widgets.py
+#, python-brace-format
+msgid "{name} row {row} ({value})"
+msgstr "{name} linha {row} ({value})"
+
+#: gui/plot_widgets.py
+msgid "No great circle here: show the great circles (or fault planes) of a dataset and click on one"
+msgstr "Nenhum grande círculo aqui: mostre os grandes círculos (ou planos de falha) de um conjunto e clique em um deles"
+
+#: gui/plot_widgets.py
+#, python-brace-format
+msgid "First plane: {plane}. Click a second great circle."
+msgstr "Primeiro plano: {plane}. Clique em um segundo grande círculo."
+
+#: gui/plot_widgets.py
+#, python-brace-format
+msgid "The two planes are {angle:.1f}° apart (less than {min:g}°): their intersection is undefined. Click another great circle."
+msgstr "Os dois planos estão a {angle:.1f}° (menos de {min:g}°): a interseção é indefinida. Clique em outro grande círculo."
+
+#: gui/plot_widgets.py
+#, python-brace-format
+msgid "Intersection of {a} and {b}: line {t:05.1f}/{p:04.1f} (planes {angle:.1f}° apart); added to {name} (right-click: remove the last)"
+msgstr "Interseção de {a} e {b}: linha {t:05.1f}/{p:04.1f} (planos a {angle:.1f}°); acrescentada a {name} (botão direito: remover a última)"
+
+#: gui/plot_widgets.py
 msgid "Right-click removes the last measurement of the selected digitized dataset"
 msgstr "O botão direito remove a última medida do conjunto digitalizado selecionado"
 
@@ -1240,6 +1272,11 @@ msgstr "Janela de família {t1:05.1f}/{p1:04.1f} a {t2:05.1f}/{p2:04.1f}"
 #: gui/plot_widgets.py
 msgid "  (wrapped)"
 msgstr "  (dando a volta)"
+
+#: gui/plot_widgets.py
+#, python-brace-format
+msgid "  (trend range {width:.0f}°)"
+msgstr "  (faixa de direção {width:.0f}°)"
 
 #: gui/plot_widgets.py
 #, python-brace-format
@@ -2330,6 +2367,10 @@ msgid "Corner 2 plunge (< 0: past the primitive)"
 msgstr "Caimento do canto 2 (< 0: além da primitiva)"
 
 #: project.py
+msgid "Longer trend arc (> 180°; equal trends: whole ring)"
+msgstr "Arco de direção maior (> 180°; direções iguais: anel inteiro)"
+
+#: project.py
 msgid "Set colour"
 msgstr "Cor da família"
 
@@ -2438,6 +2479,10 @@ msgstr "Paleotensão — {method}"
 #, python-brace-format
 msgid "Set window — {name} ({t1:.0f}/{p1:.0f} to {t2:.0f}/{p2:.0f})"
 msgstr "Janela de família — {name} ({t1:.0f}/{p1:.0f} a {t2:.0f}/{p2:.0f})"
+
+#: project.py
+msgid "(longer arc)"
+msgstr "(arco maior)"
 
 #: project.py
 msgid "Equal-area (Schmidt)"
@@ -2651,3 +2696,6 @@ msgstr "todos os conjuntos de dados"
 
 #~ msgid "Dilation tendency map (planes by pole)"
 #~ msgstr "Mapa de tendência de dilatação (planos pelo polo)"
+
+#~ msgid "Set window: drag between opposite corners to add a set window to the current dataset (drag outside the circle to wrap it; Shift: add the window to the selected set)"
+#~ msgstr "Janela de família: arraste entre cantos opostos para adicionar uma janela de família ao conjunto de dados atual (arraste para fora do círculo para dar a volta; Shift: adiciona a janela à família selecionada)"

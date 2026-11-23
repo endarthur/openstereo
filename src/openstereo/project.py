@@ -66,6 +66,9 @@ GRID_LABELS = {"crude": N_("crude"), "low": N_("low"), "medium": N_("medium"), "
 # more pairs than the limit are refused (memory: ~100 bytes per pair).
 INTERSECTION_MIN_ANGLE = 5.0
 INTERSECTION_MAX_PAIRS = 5_000_000
+# stereonet tool 'Intersect great circles': a click picks the great circle
+# closest to it within this angle (deg)
+INTERSECT_PICK_TOLERANCE = 3.0
 
 
 # ------------------------------------------------------------------ styles
@@ -375,6 +378,7 @@ class SetWindowStyle:
     plunge1: float = opt(50.0, "Corner 1 plunge (< 0: past the primitive)", "float", min=-89.0, max=90.0, step=1.0)
     trend2: float = opt(100.0, "Corner 2 trend", "float", min=0.0, max=360.0, step=1.0)
     plunge2: float = opt(30.0, "Corner 2 plunge (< 0: past the primitive)", "float", min=-89.0, max=90.0, step=1.0)
+    long_arc: bool = opt(False, "Longer trend arc (> 180°; equal trends: whole ring)", "bool")
     color: str = opt("#1f77b4", "Set colour", "color")
     window: bool = opt(True, "Window outline", "bool")
     window_width: float = opt(1.5, "Outline width", "float", min=0.1, max=6.0, step=0.1)
@@ -388,7 +392,8 @@ class SetWindowStyle:
 
     def window_def(self):
         from .core.sets import SetWindow
-        return SetWindow(self.set_name.strip() or "Set", self.trend1, self.plunge1, self.trend2, self.plunge2)
+        return SetWindow(self.set_name.strip() or "Set", self.trend1, self.plunge1, self.trend2, self.plunge2,
+                         self.long_arc)
 
 
 # ------------------------------------------------------------------ layer registry
@@ -470,8 +475,9 @@ class Layer:
             return _("Paleostress — {method}").format(method=_(METHODS[self.style.method]))
         if self.kind == "set_window":
             st = self.style
-            return _("Set window — {name} ({t1:.0f}/{p1:.0f} to {t2:.0f}/{p2:.0f})").format(
+            label = _("Set window — {name} ({t1:.0f}/{p1:.0f} to {t2:.0f}/{p2:.0f})").format(
                 name=st.set_name, t1=st.trend1, p1=st.plunge1, t2=st.trend2, p2=st.plunge2)
+            return label + (" " + _("(longer arc)") if st.long_arc else "")
         if self.kind == "dihedra" and self.style.method != "angelier_mechler":
             from .core.dihedra import METHODS as DM
             return f"{_(self.label)} — {_(DM[self.style.method])}"

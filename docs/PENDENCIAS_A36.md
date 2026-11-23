@@ -56,11 +56,17 @@ padrão); painéis Camadas/Propriedades com 400 px e combos com lista na
 largura total e dica com o texto inteiro; pt_PT (e outra variante sem
 arquivo) cai no pt_BR.
 
-No 3.0.0a43 (ainda não entregue): tendência de deslizamento (Morris et al. 1996) no mapa
+No 3.0.0a43: tendência de deslizamento (Morris et al. 1996) no mapa
 de tendência da paleotensão (`tendency_kind`, σ3/σ1 efetivo com padrão 0,32
 = limite de atrito para μ 0,6, normalizada por Ts máx. ou absoluta) e diedros
 contínuos como o OS2 (método `continuous`, eixos exatos pelos autovetores do
 tensor somado).
+
+No 3.0.0a44 (ainda não entregue): janelas de família com mais de 180° de
+direção (`SetWindow.long_arc`; no arrasto, decide o trend varrido; uma volta
+inteira = anel) e interseção por clique em dois círculos máximos (modo
+"Intersect great circles"; a linha vai para um conjunto de linhas
+digitalizadas). Detalhes: `docs/ARQUITETURA.md` 7.4 e 7.12.
 
 ## Adiado por decisão do usuário
 
@@ -78,9 +84,8 @@ tensor somado).
 
 P2: nenhum.
 
-P3: traduzir texto das figuras e dos plug-ins; agrupamento automático em famílias; janelas de família > 180°;
-figura escura no tema escuro; interseção por clique em dois círculos;
-taludes com mergulho > 90°; T-TECTO, TectonicsFP, vetores diferença, modelos
+P3: traduzir texto das figuras e dos plug-ins; agrupamento automático em
+famílias; figura escura no tema escuro; taludes com mergulho > 90°; T-TECTO, TectonicsFP, vetores diferença, modelos
 de estilo; modo rascunho no arrasto (mapas de diedros/tendência hoje somem
 durante o arrasto). Fora, por decisão do usuário: PLY → planos (ply2atti),
 talvez no futuro, mas não no OpenStereo.

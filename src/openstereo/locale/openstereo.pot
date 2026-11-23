@@ -1114,6 +1114,14 @@ msgid "Digitize great circle: drag between two points of a great circle to add i
 msgstr ""
 
 #: gui/plot_widgets.py
+msgid "Intersect great circles"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "Intersect great circles: click two great circles drawn on the net (planes or fault planes) to add their intersection line to a digitized lines dataset; right-click removes the last one"
+msgstr ""
+
+#: gui/plot_widgets.py
 msgid "Lasso"
 msgstr ""
 
@@ -1142,7 +1150,7 @@ msgid "Set window"
 msgstr ""
 
 #: gui/plot_widgets.py
-msgid "Set window: drag between opposite corners to add a set window to the current dataset (drag outside the circle to wrap it; Shift: add the window to the selected set)"
+msgid "Set window: drag between opposite corners to add a set window to the current dataset (drag outside the circle to wrap it; more than half-way round the net for a window wider than 180°; Shift: add the window to the selected set)"
 msgstr ""
 
 #: gui/plot_widgets.py
@@ -1205,6 +1213,30 @@ msgid "Drag between two different points of the great circle"
 msgstr ""
 
 #: gui/plot_widgets.py
+#, python-brace-format
+msgid "{name} row {row} ({value})"
+msgstr ""
+
+#: gui/plot_widgets.py
+msgid "No great circle here: show the great circles (or fault planes) of a dataset and click on one"
+msgstr ""
+
+#: gui/plot_widgets.py
+#, python-brace-format
+msgid "First plane: {plane}. Click a second great circle."
+msgstr ""
+
+#: gui/plot_widgets.py
+#, python-brace-format
+msgid "The two planes are {angle:.1f}° apart (less than {min:g}°): their intersection is undefined. Click another great circle."
+msgstr ""
+
+#: gui/plot_widgets.py
+#, python-brace-format
+msgid "Intersection of {a} and {b}: line {t:05.1f}/{p:04.1f} (planes {angle:.1f}° apart); added to {name} (right-click: remove the last)"
+msgstr ""
+
+#: gui/plot_widgets.py
 msgid "Right-click removes the last measurement of the selected digitized dataset"
 msgstr ""
 
@@ -1224,6 +1256,11 @@ msgstr ""
 
 #: gui/plot_widgets.py
 msgid "  (wrapped)"
+msgstr ""
+
+#: gui/plot_widgets.py
+#, python-brace-format
+msgid "  (trend range {width:.0f}°)"
 msgstr ""
 
 #: gui/plot_widgets.py
@@ -2308,6 +2345,10 @@ msgid "Corner 2 plunge (< 0: past the primitive)"
 msgstr ""
 
 #: project.py
+msgid "Longer trend arc (> 180°; equal trends: whole ring)"
+msgstr ""
+
+#: project.py
 msgid "Set colour"
 msgstr ""
 
@@ -2415,6 +2456,10 @@ msgstr ""
 #: project.py
 #, python-brace-format
 msgid "Set window — {name} ({t1:.0f}/{p1:.0f} to {t2:.0f}/{p2:.0f})"
+msgstr ""
+
+#: project.py
+msgid "(longer arc)"
 msgstr ""
 
 #: project.py
