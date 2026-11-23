@@ -76,6 +76,16 @@ msgstr ""
 
 #: gui/controller.py
 #, python-brace-format
+msgid "Computing the density of {name}…"
+msgstr ""
+
+#: gui/controller.py
+#, python-brace-format
+msgid "Density of {name} ready"
+msgstr ""
+
+#: gui/controller.py
+#, python-brace-format
 msgid "Bootstrap of {name} failed: {error}"
 msgstr ""
 

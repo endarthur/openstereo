@@ -138,6 +138,20 @@ class StereonetRenderer:
         self.drag_hidden: list = []  # view-dependent artists that cannot be moved
         self.static_artists: list = []  # drawn once per view settings (net grid)
         self.vs = None
+        # interactive use: large densities are left to the caller (pending_density)
+        # instead of being computed while drawing
+        self.defer_density = False
+        self.pending_bootstrap: list = []
+        self.pending_density: list = []
+
+    DEFER_MIN_PAIRS = 10_000_000  # data x grid nodes above which a density is deferred
+    DEFER_DIGGLE_FISHER_N = 300  # automatic k by cross-validation costs O(n^2)
+
+    def _defer(self, data, n_nodes: int, params: dict) -> bool:
+        if not self.defer_density:
+            return False
+        return (len(data) * n_nodes > self.DEFER_MIN_PAIRS
+                or (params.get("k") == "diggle_fisher" and len(data) > self.DEFER_DIGGLE_FISHER_N))
 
     def mover(self, artist, update):
         """Register an artist drawn for the current view and the function
@@ -164,6 +178,7 @@ class StereonetRenderer:
         self.view = view = view_from_settings(vs)
         self.errors = []
         self.pending_bootstrap = []  # (item, layer) whose bootstrap is not computed yet
+        self.pending_density = []  # (item, method, n_nodes, weights, params) not computed yet
         self._symbol_drawn = False
         self.movers, self.drag_hidden, self.static_artists = [], [], []
         self.vs = vs
@@ -290,7 +305,12 @@ class StereonetRenderer:
             if len(d) < 1:
                 raise ValueError("no data")
             tw = item.terzaghi_weights()
-            res = d.density(st.method, GRID_DETAIL[st.grid], weights=tw, **st.density_kwargs())
+            n_nodes, kw = GRID_DETAIL[st.grid], st.density_kwargs()
+            res = d.density(st.method, n_nodes, weights=tw, compute=not self._defer(d, n_nodes, kw), **kw)
+            if res is None:  # large: computed in the background, drawn when ready
+                self.pending_density.append((item, st.method, n_nodes, tw, kw))
+                handles.append(Line2D([], [], ls="none", label=f"{name} density: computing…"))
+                return handles, None
             cs = self._contour(res.nodes, res.values, st, view, z)
             if res.method == "fisher" and len(res.params) == 2:  # automatic k
                 from ..core.density import K_RULES

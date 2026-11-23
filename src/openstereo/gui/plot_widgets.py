@@ -144,6 +144,7 @@ class StereonetPanel(_PlotPanel):
     def __init__(self, controller, parent=None):
         super().__init__(controller, parent)
         self.renderer = StereonetRenderer(self.canvas.figure)
+        self.renderer.defer_density = True  # large densities in the background
         self.mode = "info"
         self._press = None
         self._selector = None
@@ -181,6 +182,8 @@ class StereonetPanel(_PlotPanel):
         self.renderer.draw(self.ctl.project, self.ctl.selection)
         for it, lyr in getattr(self.renderer, "pending_bootstrap", []):
             self.ctl.request_bootstrap(it, lyr)
+        for job in self.renderer.pending_density:
+            self.ctl.request_density(*job)
         self._overlay = []
         if self._measure is not None:
             self._draw_measure(*self._measure)

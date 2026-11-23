@@ -67,6 +67,29 @@ METHODS = {
 }
 
 _CHUNK_ELEMENTS = 4_000_000  # max nodes*data entries held in memory at once
+# Fisher and cosine kernels: pairs contributing less than this fraction of a
+# datum's expected kernel value are skipped (the density changes by less than
+# this, in MUD); the counting cones, Kamb and DIPS kernels are exactly zero
+# beyond their angle, so their results are exact.
+TRUNCATION = 1e-7
+
+
+def _power(m: float):
+    """|c|^m; integer exponents by repeated squaring (much faster than pow)."""
+    if float(m).is_integer() and 0 < m <= 1024:
+        m = int(m)
+
+        def f(c):
+            out, base, e = None, c, m
+            while e:
+                if e & 1:
+                    out = base.copy() if out is None else out * base
+                e >>= 1
+                if e:
+                    base = base * base
+            return out
+        return f
+    return lambda c: c ** m
 
 K_RULES = {
     "diggle_fisher": "Diggle & Fisher (1985) cross-validation",
@@ -217,7 +240,15 @@ def dips_fisher_influence(cone_deg: float, n_table: int = 201) -> tuple[np.ndarr
     return np.degrees(xi), infl, K
 
 
-def _kernel_sum(nodes: np.ndarray, data: np.ndarray, kernel, weights=None) -> np.ndarray:
+def _kernel_sum(nodes: np.ndarray, data: np.ndarray, kernel, weights=None, max_angle: float | None = None
+                ) -> np.ndarray:
+    """Sum over the data of ``kernel(|node . datum|)`` at each node.
+
+    ``max_angle`` (deg): the kernel is zero (or negligible, see ``density``)
+    beyond this angle, so only nearby pairs are evaluated
+    (:func:`_kernel_sum_local`); None evaluates every pair."""
+    if max_angle is not None and max_angle < LOCAL_MAX_ANGLE and len(data) * len(nodes) > LOCAL_MIN_PAIRS:
+        return _kernel_sum_local(nodes, data, kernel, weights, max_angle)
     out = np.zeros(nodes.shape[0])
     step = max(1, _CHUNK_ELEMENTS // max(1, nodes.shape[0]))
     for start in range(0, data.shape[0], step):
@@ -227,6 +258,68 @@ def _kernel_sum(nodes: np.ndarray, data: np.ndarray, kernel, weights=None) -> np
             out += kernel(c).sum(axis=1)
         else:
             out += kernel(c) @ weights[start:start + step]
+    return out
+
+
+LOCAL_MAX_ANGLE = 60.0  # deg: beyond this, evaluating every pair is as fast
+LOCAL_MIN_PAIRS = 2_000_000  # small problems: every pair (no bookkeeping)
+_N_CELLS = 600  # cells (whole sphere) used to find nearby pairs
+
+
+def _fibonacci_sphere(n: int) -> np.ndarray:
+    i = np.arange(n) + 0.5
+    z = 1.0 - 2.0 * i / n
+    r = np.sqrt(1.0 - z * z)
+    phi = np.pi * (3.0 - np.sqrt(5.0)) * i
+    return np.stack((r * np.cos(phi), r * np.sin(phi), z), axis=1)
+
+
+def _assign(points: np.ndarray, centres: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Nearest centre of each point and, per centre, the largest angle (rad)
+    to a point assigned to it (0 for empty cells)."""
+    cell = np.empty(len(points), int)
+    best = np.empty(len(points))
+    step = max(1, _CHUNK_ELEMENTS // len(centres))
+    for s0 in range(0, len(points), step):
+        c = points[s0:s0 + step] @ centres.T
+        cell[s0:s0 + step] = np.argmax(c, axis=1)
+        best[s0:s0 + step] = c[np.arange(len(c)), cell[s0:s0 + step]]
+    radius = np.zeros(len(centres))
+    np.maximum.at(radius, cell, np.arccos(np.clip(best, -1.0, 1.0)))
+    return cell, radius
+
+
+def _kernel_sum_local(nodes, data, kernel, weights, max_angle) -> np.ndarray:
+    """``_kernel_sum`` evaluating only pairs closer than ``max_angle``.
+
+    The axial data are put on the whole sphere (each datum and its antipode)
+    and grouped, like the nodes, by the nearest of ``_N_CELLS`` quasi-uniform
+    cell centres. For the nodes of one cell, only the data of cells whose
+    centres are within max_angle + both cell radii can be closer than
+    max_angle, and only those are evaluated. As max_angle < 90 deg, at most
+    one of a datum and its antipode is within reach of a node, so the sum
+    equals the axial one, sum kernel(|node . datum|)."""
+    full = np.vstack((data, -data))
+    w = None if weights is None else np.concatenate((weights, weights))
+    centres = _fibonacci_sphere(_N_CELLS)
+    dcell, drad = _assign(full, centres)
+    ncell, nrad = _assign(nodes, centres)
+    order = np.argsort(dcell, kind="stable")
+    starts = np.searchsorted(dcell[order], np.arange(_N_CELLS + 1))
+    centre_angle = np.arccos(np.clip(centres @ centres.T, -1.0, 1.0))
+    reach = np.radians(max_angle) + 1e-9
+    cos_cut = np.cos(reach)
+    out = np.zeros(len(nodes))
+    for g in np.unique(ncell):
+        rows = np.flatnonzero(ncell == g)
+        near = np.flatnonzero(centre_angle[g] <= reach + nrad[g] + drad)
+        idx = np.concatenate([order[starts[b]:starts[b + 1]] for b in near]) if len(near) else order[:0]
+        if len(idx) == 0:
+            continue
+        c = nodes[rows] @ full[idx].T
+        np.clip(c, 0.0, 1.0, out=c)
+        val = np.where(c > cos_cut, kernel(c), 0.0)
+        out[rows] = val.sum(axis=1) if w is None else val @ w[idx]
     return out
 
 
@@ -278,14 +371,19 @@ def density(
                 raise ValueError(f"unknown rule for k {rule!r}; choose from {list(K_RULES)}")
         if k is None or k <= 0:
             raise ValueError("fisher method needs k > 0")
-        counts = _kernel_sum(nodes, data, lambda c: np.exp(k * (c - 1.0)), weights)
         expected = (1.0 - np.exp(-k)) / k
+        # pairs whose kernel is below TRUNCATION x a datum's expected value are
+        # skipped: the density changes by less than TRUNCATION (in MUD)
+        cut = 1.0 + np.log(TRUNCATION * expected) / k
+        counts = _kernel_sum(nodes, data, lambda c: np.exp(k * (c - 1.0)), weights,
+                             max_angle=float(np.degrees(np.arccos(cut))) if cut > -1.0 else None)
         values = counts / (n * expected)
         units, params = "MUD", ((k,) if rule is None else (k, rule))
     elif method == "cosine":
         if exponent is None or exponent <= 0:
             raise ValueError("cosine method needs exponent > 0")
-        counts = _kernel_sum(nodes, data, lambda c: c ** exponent, weights)
+        cut = (TRUNCATION / (exponent + 1.0)) ** (1.0 / exponent)  # as for fisher
+        counts = _kernel_sum(nodes, data, _power(exponent), weights, max_angle=float(np.degrees(np.arccos(cut))))
         values = counts / (n / (exponent + 1.0))
         units, params = "MUD", (exponent,)
     elif method in ("cone_area", "cone_angle"):
@@ -300,7 +398,7 @@ def density(
             angle = angle_deg
             params = (angle_deg,)
         cos_a = np.cos(np.radians(angle))
-        counts = _kernel_sum(nodes, data, lambda c: (c >= cos_a).astype(float), weights)
+        counts = _kernel_sum(nodes, data, lambda c: (c >= cos_a).astype(float), weights, max_angle=angle)
         values = counts / (n * (1.0 - cos_a))
         units = "MUD"
     elif method == "dips_fisher":
@@ -315,7 +413,7 @@ def density(
             out[c < cos_lim] = 0.0
             return out
 
-        counts = _kernel_sum(nodes, data, kernel, weights)
+        counts = _kernel_sum(nodes, data, kernel, weights, max_angle=float(xi_tab[-1]))
         values = counts / (n * (1.0 - np.cos(np.radians(angle))))  # MUD (= % per 1 % area for 1 %)
         units, params = "MUD", (area_percent, K)
     elif method == "kamb":
@@ -323,7 +421,8 @@ def density(
             raise ValueError("kamb method needs sigma > 0")
         area = sigma ** 2 / (n + sigma ** 2)
         cos_a = 1.0 - area
-        counts = _kernel_sum(nodes, data, lambda c: (c >= cos_a).astype(float), weights)
+        counts = _kernel_sum(nodes, data, lambda c: (c >= cos_a).astype(float), weights,
+                             max_angle=float(np.degrees(np.arccos(cos_a))))
         std = np.sqrt(n * area * (1.0 - area))
         values = counts / std
         units, params = "sigma", (sigma,)

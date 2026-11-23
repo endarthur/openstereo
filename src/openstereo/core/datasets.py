@@ -55,13 +55,37 @@ class _VectorStatsMixin:
             cache[confidence] = fisher_stats(self.vectors, confidence) if len(self.vectors) >= 2 else None
         return cache[confidence]
 
-    def density(self, method: str, n_nodes: int, weights=None, **params) -> _density.DensityResult:
-        cache = self.__dict__.setdefault("_density_cache", {})
+    @staticmethod
+    def _density_key(method, n_nodes, weights, params) -> tuple:
         wkey = None if weights is None else hash(np.asarray(weights, float).tobytes())
-        key = (method, n_nodes, wkey, tuple(sorted(params.items())))
+        return (method, n_nodes, wkey, tuple(sorted(params.items())))
+
+    def density(self, method: str, n_nodes: int, weights=None, *, compute: bool = True,
+                **params) -> _density.DensityResult | None:
+        """Density on ``n_nodes`` grid nodes, cached per parameters. With
+        ``compute=False`` only a cached result is returned (None if there is
+        none yet; see :meth:`density_job`)."""
+        cache = self.__dict__.setdefault("_density_cache", {})
+        key = self._density_key(method, n_nodes, weights, params)
         if key not in cache:
+            if not compute:
+                return None
             cache[key] = _density.density(self.vectors, method, n_nodes, weights=weights, **params)
-        return cache[key]
+        res = cache[key]
+        if isinstance(res, Exception):  # computed elsewhere and failed (store_density)
+            raise res
+        return res
+
+    def density_job(self, method: str, n_nodes: int, weights=None, **params) -> tuple:
+        """(key, function) to compute a density elsewhere (a worker thread):
+        ``function()`` returns the result, to be given to :meth:`store_density`."""
+        vectors = self.vectors
+        return (self._density_key(method, n_nodes, weights, params),
+                lambda: _density.density(vectors, method, n_nodes, weights=weights, **params))
+
+    def store_density(self, key, result) -> None:
+        """Store a result, or the exception raised computing it, from elsewhere."""
+        self.__dict__.setdefault("_density_cache", {})[key] = result
 
 
 @dataclass(frozen=True, eq=False)

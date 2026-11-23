@@ -29,6 +29,7 @@ class ProjectController(QObject):
     status = Signal(str)
     error = Signal(str)
     _bootstrap_done = Signal(str)  # emitted from the worker thread (queued to the GUI thread)
+    _density_done = Signal()  # emitted from a density thread (queued to the GUI thread)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -54,6 +55,10 @@ class ProjectController(QObject):
         self._proc: subprocess.Popen | None = None
         self._closing = False
         self._bootstrap_done.connect(self._on_bootstrap_done)
+        # large densities run in threads (numpy releases the GIL in the heavy parts)
+        self._density_jobs: dict = {}  # (id(data), key) -> data being computed
+        self._density_results: list = []
+        self._density_done.connect(self._on_density_done)
 
     # ------------------------------------------------------------ background bootstrap
     def request_bootstrap(self, item: DatasetItem, layer: Layer):
@@ -114,6 +119,47 @@ class ProjectController(QObject):
                 return
             self._results.append((data, key, jkey, name, res))
             self._bootstrap_done.emit("")
+
+    # ------------------------------------------------------------ background density
+    def request_density(self, item: DatasetItem, method: str, n_nodes: int, weights, params: dict):
+        """Compute a density in a thread; the plots redraw when it is stored."""
+        data = item.data
+        key, compute = data.density_job(method, n_nodes, weights, **params)
+        jkey = (id(data), key)
+        if jkey in self._density_jobs:
+            return
+        self._density_jobs[jkey] = data
+        self.status.emit(_("Computing the density of {name}…").format(name=item.name))
+        threading.Thread(target=self._run_density, args=(data, key, jkey, item.name, compute),
+                         name="density", daemon=True).start()
+
+    def _run_density(self, data, key, jkey, name, compute):
+        try:
+            res = compute()
+            # also triangulate its grid on the sphere (cached), so drawing it does not pause
+            from ..plotting.spherecontour import contourer_for
+            contourer_for(res.nodes)
+        except ValueError as exc:  # bad parameters: shown on the plot, as when drawing
+            res = exc
+        except Exception as exc:  # noqa: BLE001 - a bug: reported in the window, never lost in the thread
+            import traceback
+            res = RuntimeError(f"density computation failed: {exc}\n{traceback.format_exc()}")
+        self._density_results.append((data, key, jkey, name, res))
+        self._density_done.emit()
+
+    def density_busy(self) -> bool:
+        return bool(self._density_jobs)
+
+    def _on_density_done(self):
+        while self._density_results:
+            data, key, jkey, name, res = self._density_results.pop(0)
+            data.store_density(key, res)
+            self._density_jobs.pop(jkey, None)
+            if isinstance(res, RuntimeError):
+                self.error.emit(f"{name}: {res}")
+            else:
+                self.status.emit(_("Density of {name} ready").format(name=name))
+        self.notify(modified=False)
 
     def bootstrap_busy(self) -> bool:
         return bool(self._job_keys)

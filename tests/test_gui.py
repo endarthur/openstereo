@@ -1065,3 +1065,28 @@ def test_undo_redo(window, monkeypatch):
 def rotation_about_x(deg):
     from openstereo.core.projection import rotation_matrix
     return rotation_matrix(np.array([1.0, 0.0, 0.0]), np.radians(deg)).tolist()
+
+
+def test_large_density_in_background(window):
+    """S13 (a36 report): a large density is computed in a thread; the
+    stereonet first says so, then draws the contours."""
+    import time
+    w, app = window
+    ctl = w.ctl
+    ctl.new_project()
+    w.tabs.setCurrentWidget(w.stereo)
+    it = ctl.add_item("rand_15k", build_dataset(read_table(DATA / "rand_15k.txt"), ImportSpec("planes_dd", [0, 1])))
+    it.layer("contours").visible = True
+    ctl.notify()
+    _process(app)
+    assert ctl.density_busy() or it.data.density("fisher", 2000, compute=False, k=100.0) is not None
+    t0 = time.perf_counter()
+    while ctl.density_busy() and time.perf_counter() - t0 < 60:
+        app.processEvents()
+        time.sleep(0.01)
+    _process(app)
+    st = w.stereo
+    assert not ctl.density_busy() and st.renderer.errors == [] and st.renderer.cax is not None
+    assert not any("computing" in t.get_text() for t in st.renderer.ax.get_legend().get_texts())
+    ctl.new_project()
+    _process(app)

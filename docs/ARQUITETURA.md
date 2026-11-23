@@ -488,6 +488,28 @@ seguinte:
   gravados pelo próprio OS2 (`tests/data/os2_import/`); as comparações
   diretas com o OS2 e o auttitude ficaram na suíte do autor.
 
+### 7.13 Densidade de conjuntos grandes (S13)
+
+* **Só pares próximos** (`core/density.py`, `_kernel_sum_local`): os dados
+  (e seus antípodas) e os nós são agrupados pelo centro mais próximo de 600
+  células na esfera; para os nós de uma célula só entram os dados das células
+  a menos de (ângulo de corte + raios das duas células). Cones, Kamb e DIPS
+  são zero além do seu ângulo: resultado idêntico. Fisher e cossenos são
+  truncados onde a contribuição desprezada é < 10⁻⁷ MUD (`TRUNCATION`);
+  com corte acima de 60° (k pequeno) avaliam-se todos os pares. Potências
+  inteiras dos cossenos por quadrados sucessivos. rand_50k, 2000 / 8000 nós:
+  Fisher k=100 1,0 → 0,5 s / 3,3 → 1,4 s; cone 1 % 0,6 → 0,2 s / 2,0 → 0,2 s;
+  Kamb 0,5 → 0,1 s; DIPS 1,6 → 0,5 s / 7,0 → 1,2 s.
+* **Em segundo plano**: no estereograma interativo
+  (`StereonetRenderer.defer_density`), densidades com mais de 10⁷ pares
+  dado×nó (ou k automático de Diggle & Fisher com mais de 300 medidas) não
+  são calculadas no desenho: a legenda diz "computing…", o controlador as
+  calcula numa thread (o numpy libera o GIL) junto com a triangulação
+  esférica da grade, guarda no cache do dataset e redesenha. Erros vão para o
+  cache e aparecem na figura como os outros. Scripts, exportação, 3-D e
+  relatório calculam na hora. rand_50k com os contornos padrão: maior pausa
+  da interface ~100 ms (antes 1–3 s), quase toda do desenho dos 50 mil polos.
+
 ## 8. Plug-ins
 
 O programa-base tem as redes estereográficas, roseta, diagramas de fábrica,

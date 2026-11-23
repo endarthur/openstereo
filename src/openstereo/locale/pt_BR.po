@@ -78,6 +78,16 @@ msgstr "Bootstrap de {name} ({n} réplicas) rodando em segundo plano…"
 
 #: gui/controller.py
 #, python-brace-format
+msgid "Computing the density of {name}…"
+msgstr "Calculando a densidade de {name}…"
+
+#: gui/controller.py
+#, python-brace-format
+msgid "Density of {name} ready"
+msgstr "Densidade de {name} pronta"
+
+#: gui/controller.py
+#, python-brace-format
 msgid "Bootstrap of {name} failed: {error}"
 msgstr "O bootstrap de {name} falhou: {error}"
 
