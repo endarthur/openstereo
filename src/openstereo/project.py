@@ -134,11 +134,12 @@ class DihedraStyle:
     method: str = opt("angelier_mechler", "Method", "choice", choices={
         "angelier_mechler": "Angelier & Mechler (1977) counting",
         "lisle": "Lisle (1988) right trihedra",
-        "delvaux": "Delvaux & Sperner (2003) improved (Win-Tensor)"})
+        "delvaux": "Delvaux & Sperner (2003) improved (Win-Tensor)",
+        "continuous": "Continuous (OpenStereo 2), axes exact"})
     reject: str = opt("none", "Reject incompatible faults (Delvaux)", "choice", choices={
         "none": "no", "2": "CD > mean + 2 s.d.", "1": "CD > mean + 1 s.d."})
     field_threshold: float = opt(100.0, "σ1/σ3 field threshold % (Lisle)", "float", min=51.0, max=100.0, step=1.0)
-    show_axes: bool = opt(True, "Show σ1/σ2/σ3 (Delvaux, Lisle)", "bool")
+    show_axes: bool = opt(True, "Show σ1/σ2/σ3 (Delvaux, Lisle, continuous)", "bool")
     show_fields: bool = opt(True, "Show σ1/σ3 regions (Delvaux, Lisle)", "bool")
     display: str = opt("contours", "Display", "choice", choices={
         "contours": "contours", "dots": "graduated dots (as Win-Tensor)"})
@@ -299,7 +300,14 @@ class PaleostressStyle:
     confidence: float = opt(95.0, "Confidence level (%)", "float", min=50.0, max=99.9, step=0.5)
     cloud_size: float = opt(2.0, "Cloud point size", "float", min=0.5, max=10.0, step=0.5)
     stress_symbol: bool = opt(False, "Horizontal stress symbol", "bool")
-    tendency: bool = opt(False, "Dilation tendency map (planes by pole)", "bool")
+    tendency: bool = opt(False, "Tendency map (planes by pole)", "bool")
+    tendency_kind: str = opt("dilation", "Tendency", "choice", choices={
+        "dilation": "dilation (Ferrill et al. 1999)", "slip": "slip (Morris et al. 1996)"})
+    # effective sigma3/sigma1 of a crust at the frictional limit for mu = 0.6
+    # (core.paleostress.frictional_limit_ratio(0.6) = 0.3205)
+    sigma3_ratio: float = opt(0.32, "Slip tendency: effective σ3/σ1 (0.32 = frictional limit, μ 0.6)", "float",
+                              min=0.01, max=0.99, step=0.01)
+    slip_normalised: bool = opt(True, "Slip tendency normalised (Ts / Ts max)", "bool")
     tendency_cmap: str = opt("turbo", "Tendency colour map", "choice", choices={c: c for c in CMAPS})
     tendency_alpha: float = opt(0.85, "Tendency opacity", "float", min=0.05, max=1.0, step=0.05)
     tendency_levels: str = opt("zero-one", "Tendency levels", "choice", choices={
@@ -317,6 +325,20 @@ class PaleostressStyle:
 
     def bootstrap_kwargs(self) -> dict:
         return {"n_boot": self.n_boot, "seed": self.boot_seed, **self.inversion_kwargs()}
+
+    def tendency_map(self, res):
+        """(function of plane normals -> tendency, upper bound of its values,
+        label) of the tendency map, for the inversion result ``res``."""
+        from .core.paleostress import dilation_tendency, max_slip_tendency, slip_tendency
+        if self.tendency_kind == "dilation":
+            return (lambda n: dilation_tendency(res, n)), 1.0, "Dilation tendency Td"
+        if self.tendency_kind == "slip":
+            r, norm = self.sigma3_ratio, self.slip_normalised
+            ts_max = max_slip_tendency(r)
+            label = (f"Slip tendency Ts / Ts max (σ3/σ1 = {r:g}, Ts max = {ts_max:.2f})" if norm
+                     else f"Slip tendency Ts (σ3/σ1 = {r:g}, max {ts_max:.2f})")
+            return (lambda n: slip_tendency(res, n, r, norm)), (1.0 if norm else ts_max), label
+        raise ValueError(f"unknown tendency {self.tendency_kind!r}")
 
     def inversion_kwargs(self) -> dict:
         m = self.method

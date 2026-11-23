@@ -61,7 +61,8 @@ from .orientation import angle_between_vectors, normalize, to_lower_hemisphere, 
 from ..i18n import N_  # labels translated where shown
 
 __all__ = ["METHODS", "StressResult", "invert", "stress_regime", "shmax_azimuth", "mohr_points",
-           "dilation_tendency", "BootstrapResult", "bootstrap"]
+           "dilation_tendency", "slip_tendency", "max_slip_tendency", "frictional_limit_ratio",
+           "BootstrapResult", "bootstrap"]
 
 METHODS = {  # in chronological order (as listed in the interface)
     "turner": N_("Turner (1953) PTN"),
@@ -432,6 +433,44 @@ def dilation_tendency(result: StressResult, n: np.ndarray) -> np.ndarray:
     n = np.asarray(n, float)
     sn = np.einsum("ij,jk,ik->i", n, T, n)
     return 1.0 - sn
+
+
+def frictional_limit_ratio(friction: float) -> float:
+    """Effective sigma3/sigma1 of a crust at the frictional limit for the
+    friction coefficient mu: sigma1/sigma3 = (sqrt(1 + mu^2) + mu)^2
+    (Jaeger & Cook; Zoback 2007). 0.32 for mu = 0.6 (Byerlee 1978)."""
+    if friction <= 0:
+        raise ValueError("friction coefficient must be > 0")
+    return float(1.0 / (np.sqrt(1.0 + friction ** 2) + friction) ** 2)
+
+
+def max_slip_tendency(sigma3_ratio: float) -> float:
+    """Largest slip tendency over all planes, (sigma1 - sigma3)/(2 sqrt(sigma1
+    sigma3)), with sigma1 = 1 and sigma3 = ``sigma3_ratio`` (reached in the
+    sigma1-sigma3 plane)."""
+    if not 0.0 < sigma3_ratio < 1.0:
+        raise ValueError("effective sigma3/sigma1 must be between 0 and 1 (exclusive)")
+    return float((1.0 - sigma3_ratio) / (2.0 * np.sqrt(sigma3_ratio)))
+
+
+def slip_tendency(result: StressResult, n: np.ndarray, sigma3_ratio: float, normalised: bool) -> np.ndarray:
+    """Slip tendency Ts = tau / sigma_n of planes with unit normals ``n``
+    (Morris et al. 1996, Geology 24(3)). Unlike the dilation tendency it needs
+    the stress magnitudes, not only the reduced tensor: the effective
+    principal stresses are taken as sigma1 = 1, sigma3 = ``sigma3_ratio``
+    (compression positive, pore pressure subtracted) and sigma2 from the
+    stress ratio of the inversion. ``normalised``: Ts / Ts_max (Morris et
+    al.'s normalised slip tendency, 0-1); otherwise Ts itself, to compare with
+    the friction coefficient (slip when Ts >= mu)."""
+    T = _normalised_compressive(result)  # sigma1 = 1, sigma3 = 0
+    ts_max = max_slip_tendency(sigma3_ratio)
+    S = sigma3_ratio * _E + (1.0 - sigma3_ratio) * T  # sigma1 = 1, sigma3 = sigma3_ratio
+    n = np.asarray(n, float)
+    t = n @ S
+    sn = np.einsum("ij,ij->i", t, n)
+    tau = np.sqrt(np.clip(np.einsum("ij,ij->i", t, t) - sn ** 2, 0.0, None))
+    ts = tau / sn
+    return ts / ts_max if normalised else ts
 
 
 @dataclass(frozen=True)

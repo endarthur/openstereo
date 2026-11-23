@@ -112,3 +112,33 @@ def test_stress_symbol_horizontal_stresses():
     T = (axes.T * lam) @ axes
     az, SH, Sh, sv = horizontal_stresses(T, lam)
     assert min(az, 180 - az) < 1e-6 and abs(SH - R) < 1e-12 and abs(Sh) < 1e-12 and abs(sv - 1.0) < 1e-12
+
+
+def test_continuous_right_dihedra():
+    # OpenStereo 2's continuous map (auttitude angelier_graphical): each fault
+    # adds -2 (u.n)(u.s), +1 at its P axis, -1 at its T axis, 0 on its planes
+    from openstereo.core.dihedra import continuous_tensor
+    from openstereo.core.orientation import normalize
+    fs = _synthetic(STRESS, 1, 3)
+    n, s, known, _ = fs.kinematics
+    P, T = normalize(n[0] - s[0]), normalize(n[0] + s[0])
+    nodes = np.array([P, T, normalize(np.cross(n[0], s[0])), s[0]])
+    one = right_dihedra_analysis(n, s, nodes, "continuous")
+    assert np.allclose(one.values, [100.0, 0.0, 50.0, 50.0])
+    # many faults: values in [0, 100]; the exact axes are the extremes of the
+    # map and lie near the true stress axes
+    fs = _synthetic(STRESS, 400, 2)
+    r = fs.dihedra("continuous", 4000)
+    assert r.values.min() >= 0.0 and r.values.max() <= 100.0
+    assert np.isnan(r.ratio) and np.allclose(r.axes @ r.axes.T, np.eye(3), atol=1e-9)
+    spacing = np.degrees(np.sqrt(2 * np.pi / 4000))
+    assert angle_between_axes(r.nodes[np.argmax(r.values)], r.axes[0]) < spacing
+    assert angle_between_axes(r.nodes[np.argmin(r.values)], r.axes[2]) < spacing
+    assert angle_between_axes(r.axes[0], [0, 0, -1]) < 8.0
+    assert angle_between_axes(r.axes[2], [1, 0, 0]) < 8.0
+    n, s, known, _ = fs.kinematics
+    S = continuous_tensor(n[known], s[known])
+    assert np.allclose(r.values, 50.0 * (1.0 + np.einsum("ki,ij,kj->k", r.nodes, S, r.nodes)))
+    # the continuous map agrees with the counting net in sign: P % > 50 where most faults are P
+    count = fs.dihedra("angelier_mechler", 4000)
+    assert np.corrcoef(r.values, count.values)[0, 1] > 0.9

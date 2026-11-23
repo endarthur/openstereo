@@ -32,6 +32,18 @@ Methods
                       one axis, the part of the other axis's field in the
                       same pair is eliminated; repeated until no change.
 
+``continuous``        Continuous right dihedra, as OpenStereo 2 (auttitude
+                      ``angelier_graphical``): instead of counting 0 or 1
+                      per fault, each fault contributes -2 (u.n)(u.s),
+                      which is +1 on its P axis, -1 on its T axis and 0 on
+                      its nodal planes (the radiation pattern of the fault
+                      as a double couple). The mean C(u) = u.S.u, with
+                      S = -mean(n s^T + s n^T), is shown as
+                      "P %" = 50 (1 + C) for comparison with the counting
+                      net. As C is a quadratic form, its maximum and minimum
+                      are exactly the eigenvectors of S: they are given as
+                      sigma1 and sigma3 (no stress ratio).
+
 Differences from the original programs: nodes are a quasi-uniform
 Fibonacci grid instead of TENSOR's 384-point rectangular grid; Delvaux &
 Sperner do not say which axis is kept fixed when sigma1 and sigma3 are made
@@ -55,12 +67,13 @@ from .faults import right_dihedra
 from .orientation import normalize, to_lower_hemisphere, vector_to_line
 from ..i18n import N_  # labels translated where shown
 
-__all__ = ["METHODS", "DihedraResult", "compressional", "right_dihedra_analysis"]
+__all__ = ["METHODS", "DihedraResult", "compressional", "continuous_tensor", "right_dihedra_analysis"]
 
 METHODS = {  # in chronological order
     "angelier_mechler": N_("Angelier & Mechler (1977)"),
     "lisle": N_("Lisle (1988) right trihedra"),
     "delvaux": N_("Delvaux & Sperner (2003) improved"),
+    "continuous": N_("Continuous (OpenStereo 2)"),
 }
 
 
@@ -217,4 +230,20 @@ def right_dihedra_analysis(n: np.ndarray, s: np.ndarray, nodes: np.ndarray, meth
         info.update(fixed_axis=info2["fixed_axis"])
         return DihedraResult(method, nodes, vals, all_idx, np.array([], int), np.full(m, np.nan), axes,
                              float("nan"), f1, f3, info, info2["raw_axes"])
+    if method == "continuous":
+        S = continuous_tensor(n, s)
+        vals = 50.0 * (1.0 + np.einsum("ki,ij,kj->k", nodes, S, nodes))
+        ev, vec = np.linalg.eigh(S)  # ascending: sigma3 (most T-like) ... sigma1 (most P-like)
+        axes = to_lower_hemisphere(vec[:, ::-1].T)
+        info = {"eigenvalues": ev[::-1].tolist()}
+        return DihedraResult(method, nodes, vals, all_idx, np.array([], int), np.full(m, np.nan), axes,
+                             float("nan"), None, None, info, axes)
     raise ValueError(f"unknown right-dihedra method {method!r}; choose from {list(METHODS)}")
+
+
+def continuous_tensor(n: np.ndarray, s: np.ndarray) -> np.ndarray:
+    """S = -mean(n s^T + s n^T) of the faults (unit n, s): u.S.u is the mean of
+    -2 (u.n)(u.s), +1 at the P axis of every fault and -1 at its T axis."""
+    n = normalize(np.asarray(n, float))
+    s = normalize(np.asarray(s, float))
+    return -(np.einsum("ki,kj->ij", n, s) + np.einsum("ki,kj->ij", s, n)) / len(n)

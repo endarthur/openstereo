@@ -315,7 +315,8 @@ def test_paleostress_tab_method_list_and_dihedra_variants(window):
     dl = item.layer("dihedra")
     dl.visible = True
     w.tabs.setCurrentWidget(w.stereo)
-    for m, extra in (("angelier_mechler", {}), ("delvaux", {"reject": "2"}), ("lisle", {"field_threshold": 95.0})):
+    for m, extra in (("angelier_mechler", {}), ("delvaux", {"reject": "2"}), ("lisle", {"field_threshold": 95.0}),
+                     ("continuous", {})):
         dl.style.method = m
         for k, v in extra.items():
             setattr(dl.style, k, v)

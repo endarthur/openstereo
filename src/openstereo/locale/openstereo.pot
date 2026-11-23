@@ -17,6 +17,10 @@ msgstr ""
 msgid "Delvaux & Sperner (2003) improved"
 msgstr ""
 
+#: core/dihedra.py
+msgid "Continuous (OpenStereo 2)"
+msgstr ""
+
 #: core/paleostress.py project.py
 msgid "Turner (1953) PTN"
 msgstr ""
@@ -1808,6 +1812,10 @@ msgid "Delvaux & Sperner (2003) improved (Win-Tensor)"
 msgstr ""
 
 #: project.py
+msgid "Continuous (OpenStereo 2), axes exact"
+msgstr ""
+
+#: project.py
 msgid "Reject incompatible faults (Delvaux)"
 msgstr ""
 
@@ -1816,7 +1824,7 @@ msgid "σ1/σ3 field threshold % (Lisle)"
 msgstr ""
 
 #: project.py
-msgid "Show σ1/σ2/σ3 (Delvaux, Lisle)"
+msgid "Show σ1/σ2/σ3 (Delvaux, Lisle, continuous)"
 msgstr ""
 
 #: project.py
@@ -2160,7 +2168,27 @@ msgid "Horizontal stress symbol"
 msgstr ""
 
 #: project.py
-msgid "Dilation tendency map (planes by pole)"
+msgid "Tendency map (planes by pole)"
+msgstr ""
+
+#: project.py
+msgid "Tendency"
+msgstr ""
+
+#: project.py
+msgid "dilation (Ferrill et al. 1999)"
+msgstr ""
+
+#: project.py
+msgid "slip (Morris et al. 1996)"
+msgstr ""
+
+#: project.py
+msgid "Slip tendency: effective σ3/σ1 (0.32 = frictional limit, μ 0.6)"
+msgstr ""
+
+#: project.py
+msgid "Slip tendency normalised (Ts / Ts max)"
 msgstr ""
 
 #: project.py

@@ -47,7 +47,7 @@ canto superior esquerdo, texto completo na barra de status), S33 (planar:
 `planar_criterion` "daylight" = envelope, como o Dips, padrão; "face_dip" =
 Wyllie & Mah; escolha na janela da análise e em Propriedades).
 
-No 3.0.0a42 (ainda não entregue), lote de P3 pequenos: Mostafa como padrão de
+No 3.0.0a42, lote de P3 pequenos: Mostafa como padrão de
 paleotensão (projetos salvos mantêm o método) e nota no relatório de que o
 Vavryčuk é para mecanismos focais; aviso grade × largura do kernel
 (`project.grid_warning`, na legenda e no relatório); linhas dos planos
@@ -55,6 +55,12 @@ nodais nas bolas de praia (botão na aba de mecanismos focais, ligado por
 padrão); painéis Camadas/Propriedades com 400 px e combos com lista na
 largura total e dica com o texto inteiro; pt_PT (e outra variante sem
 arquivo) cai no pt_BR.
+
+No 3.0.0a43 (ainda não entregue): tendência de deslizamento (Morris et al. 1996) no mapa
+de tendência da paleotensão (`tendency_kind`, σ3/σ1 efetivo com padrão 0,32
+= limite de atrito para μ 0,6, normalizada por Ts máx. ou absoluta) e diedros
+contínuos como o OS2 (método `continuous`, eixos exatos pelos autovetores do
+tensor somado).
 
 ## Adiado por decisão do usuário
 
@@ -72,8 +78,7 @@ arquivo) cai no pt_BR.
 
 P2: nenhum.
 
-P3: traduzir texto das figuras e dos plug-ins; slip tendency; diedros
-contínuos; agrupamento automático em famílias; janelas de família > 180°;
+P3: traduzir texto das figuras e dos plug-ins; agrupamento automático em famílias; janelas de família > 180°;
 figura escura no tema escuro; interseção por clique em dois círculos;
 taludes com mergulho > 90°; T-TECTO, TectonicsFP, vetores diferença, modelos
 de estilo; modo rascunho no arrasto (mapas de diedros/tendência hoje somem
@@ -86,5 +91,4 @@ Os de núcleo/falhas/paleotensão/plug-ins cobrem a lista "Não quebrar" da
 especificação e valeria adaptá-los (os que comparam com mplstereonet,
 auttitude, PmagPy precisariam de valores de referência gravados).
 
-Próximo passo sugerido: slip tendency e diedros contínuos (mesma estrutura
-de mapas na esfera).
+Próximo passo: a definir com o usuário.

@@ -19,6 +19,10 @@ msgstr "Lisle (1988) triedros retos"
 msgid "Delvaux & Sperner (2003) improved"
 msgstr "Delvaux & Sperner (2003) melhorado"
 
+#: core/dihedra.py
+msgid "Continuous (OpenStereo 2)"
+msgstr "Contínuo (OpenStereo 2)"
+
 #: core/paleostress.py project.py
 msgid "Turner (1953) PTN"
 msgstr "Turner (1953) PTN"
@@ -1830,6 +1834,10 @@ msgid "Delvaux & Sperner (2003) improved (Win-Tensor)"
 msgstr "Delvaux & Sperner (2003) melhorado (Win-Tensor)"
 
 #: project.py
+msgid "Continuous (OpenStereo 2), axes exact"
+msgstr "Contínuo (OpenStereo 2), eixos exatos"
+
+#: project.py
 msgid "Reject incompatible faults (Delvaux)"
 msgstr "Rejeitar falhas incompatíveis (Delvaux)"
 
@@ -1838,8 +1846,8 @@ msgid "σ1/σ3 field threshold % (Lisle)"
 msgstr "Limiar % dos campos de σ1/σ3 (Lisle)"
 
 #: project.py
-msgid "Show σ1/σ2/σ3 (Delvaux, Lisle)"
-msgstr "Mostrar σ1/σ2/σ3 (Delvaux, Lisle)"
+msgid "Show σ1/σ2/σ3 (Delvaux, Lisle, continuous)"
+msgstr "Mostrar σ1/σ2/σ3 (Delvaux, Lisle, contínuo)"
 
 #: project.py
 msgid "Show σ1/σ3 regions (Delvaux, Lisle)"
@@ -2182,8 +2190,28 @@ msgid "Horizontal stress symbol"
 msgstr "Símbolo de tensão horizontal"
 
 #: project.py
-msgid "Dilation tendency map (planes by pole)"
-msgstr "Mapa de tendência de dilatação (planos pelo polo)"
+msgid "Tendency map (planes by pole)"
+msgstr "Mapa de tendência (planos pelo polo)"
+
+#: project.py
+msgid "Tendency"
+msgstr "Tendência"
+
+#: project.py
+msgid "dilation (Ferrill et al. 1999)"
+msgstr "dilatação (Ferrill et al. 1999)"
+
+#: project.py
+msgid "slip (Morris et al. 1996)"
+msgstr "deslizamento (Morris et al. 1996)"
+
+#: project.py
+msgid "Slip tendency: effective σ3/σ1 (0.32 = frictional limit, μ 0.6)"
+msgstr "Tendência de deslizamento: σ3/σ1 efetivo (0,32 = limite de atrito, μ 0,6)"
+
+#: project.py
+msgid "Slip tendency normalised (Ts / Ts max)"
+msgstr "Tendência de deslizamento normalizada (Ts / Ts máx.)"
 
 #: project.py
 msgid "Tendency colour map"
@@ -2617,3 +2645,9 @@ msgstr "todos os conjuntos de dados"
 
 #~ msgid "Girdle colour"
 #~ msgstr "Cor da guirlanda"
+
+#~ msgid "Show σ1/σ2/σ3 (Delvaux, Lisle)"
+#~ msgstr "Mostrar σ1/σ2/σ3 (Delvaux, Lisle)"
+
+#~ msgid "Dilation tendency map (planes by pole)"
+#~ msgstr "Mapa de tendência de dilatação (planos pelo polo)"

@@ -72,39 +72,40 @@ def contour_levels(values: np.ndarray, style) -> np.ndarray:
     return lv
 
 
-def tendency_levels(values: np.ndarray, style) -> np.ndarray:
-    """Contour levels of a dilation-tendency map (Td is bounded to [0, 1]).
+def tendency_levels(values: np.ndarray, style, upper: float = 1.0) -> np.ndarray:
+    """Contour levels of a tendency map, bounded to [0, ``upper``] (1 for the
+    dilation and the normalised slip tendency; Ts max for the slip tendency).
 
     ``style`` is a :class:`~openstereo.project.PaleostressStyle`:
     ``zero-one`` gives ``tendency_n_levels`` equal intervals over the whole
     range, ``min-max`` "nice" levels spanning the values of this map, and
-    ``custom`` the user's list, which must lie within [0, 1].
+    ``custom`` the user's list, which must lie within [0, upper].
     """
     mode = style.tendency_levels
     if mode == "zero-one":
-        return np.linspace(0.0, 1.0, style.tendency_n_levels + 1)
+        return np.linspace(0.0, upper, style.tendency_n_levels + 1)
     if mode == "custom":
         lv = _parse_levels(style.tendency_custom_levels)
-        if lv[0] < 0.0 or lv[-1] > 1.0:
-            raise ValueError("dilation tendency levels must lie between 0 and 1, "
+        if lv[0] < 0.0 or lv[-1] > upper + 1e-12:
+            raise ValueError(f"tendency levels must lie between 0 and {upper:.3g}, "
                              f"got {style.tendency_custom_levels!r}")
         return lv
     if mode == "min-max":
         vmin, vmax = float(np.min(values)), float(np.max(values))
         if vmax - vmin < 1e-9:  # isotropic tensor in the plane: a constant map
-            return np.array([max(vmin - 0.05, 0.0), min(vmax + 0.05, 1.0)])
-        # "nice" round levels enclosing the values of the map, kept inside [0, 1]
+            return np.array([max(vmin - 0.05 * upper, 0.0), min(vmax + 0.05 * upper, upper)])
+        # "nice" round levels enclosing the values of the map, kept inside [0, upper]
         lv = MaxNLocator(style.tendency_n_levels, min_n_ticks=2).tick_values(vmin, vmax)
-        lv = np.round(lv[(lv >= -1e-12) & (lv <= 1.0 + 1e-12)], 12)
+        lv = np.round(lv[(lv >= -1e-12) & (lv <= upper + 1e-12)], 12)
         lo = lv[lv <= vmin + 1e-12]
         hi = lv[lv >= vmax - 1e-12]
-        lv = lv[(lv >= (lo[-1] if lo.size else 0.0)) & (lv <= (hi[0] if hi.size else 1.0))]
+        lv = lv[(lv >= (lo[-1] if lo.size else 0.0)) & (lv <= (hi[0] if hi.size else upper))]
         if lv[0] > vmin:
             lv = np.insert(lv, 0, 0.0)
         if lv[-1] < vmax:
-            lv = np.append(lv, 1.0)
+            lv = np.append(lv, upper)
         return lv
-    raise ValueError(f"unknown dilation tendency level mode {mode!r}")
+    raise ValueError(f"unknown tendency level mode {mode!r}")
 
 
 CONTOUR_ENGINES = ("sphere", "triangulation")
@@ -422,10 +423,14 @@ class StereonetRenderer:
         handles = []
         if st.display == "dots":
             # graduated symbols on a coarse grid (as TENSOR / Win-Tensor): dot area ~ P %
-            from ..core.dihedra import compressional
+            from ..core.dihedra import compressional, continuous_tensor
             n_all, s_all, _, _ = d.kinematics
             coarse = fibonacci_hemisphere(400)
-            pv = 100.0 * compressional(n_all[res.used], s_all[res.used], coarse).mean(axis=1)
+            if st.method == "continuous":
+                S = continuous_tensor(n_all[res.used], s_all[res.used])
+                pv = 50.0 * (1.0 + np.einsum("ki,ij,kj->k", coarse, S, coarse))
+            else:
+                pv = 100.0 * compressional(n_all[res.used], s_all[res.used], coarse).mean(axis=1)
             dsp = view.to_display(np.vstack((coarse, -coarse)))
             vals2 = np.concatenate((pv, pv))
             keep = dsp[:, 2] <= 1e-9
@@ -480,28 +485,32 @@ class StereonetRenderer:
         if st.method == "delvaux":
             note += f"\nR = {res.ratio:.2f}, {len(res.used)} faults" + (
                 f", {len(res.rejected)} rejected" if len(res.rejected) else "")
+        if st.method == "continuous":
+            note += f"\nP % = 50 (1 + mean of -2 (u·n)(u·s)), {len(res.used)} faults"
         if res.info.get("heterogeneous"):
             note += "\nσ1 or σ3 field fully eliminated:\nlower the field threshold"
         handles.append(Line2D([], [], ls="none", label=note))
         return handles, cs
 
     def _paleostress(self, item, layer, view: View, z, fs):
-        from ..core.paleostress import METHODS, dilation_tendency
+        from ..core.paleostress import METHODS
         ax, st, d = self.ax, layer.style, item.data
         res = d.paleostress(st.method, **st.inversion_kwargs())
         handles = []
         cs = None
         if st.tendency:
-            # dilation tendency of planes as a function of their pole (Ferrill et al. 1999)
+            # dilation (Ferrill et al. 1999) or slip (Morris et al. 1996)
+            # tendency of planes as a function of their pole
             nodes = fibonacci_hemisphere(GRID_DETAIL["high"])
-            td = dilation_tendency(res, nodes)
+            tend, upper, label = st.tendency_map(res)
+            td = tend(nodes)
             zt = 150  # above density / dihedra maps, under curves and points
             pts = np.vstack((nodes, -nodes))
             vals = np.concatenate((td, td))
             dsp = view.to_display(pts)
             keep = dsp[:, 2] <= 0.08
             X, Y = view.project_display_lower(dsp[keep])
-            levels = tendency_levels(vals[keep], st)
+            levels = tendency_levels(vals[keep], st, upper)
             tri = Triangulation(X, Y)
             if st.tendency_filled:
                 v = vals[keep]
@@ -524,10 +533,10 @@ class StereonetRenderer:
                 (h,) = ax.plot(Xp, Yp, ls="none", marker="o", ms=3.5, mfc="black", mec="white", mew=0.4,
                                zorder=zt + 1, label=f"{item.name} fault poles")
                 handles.append(h)
-            td_f = dilation_tendency(res, d.kinematics[0])
+            td_f = tend(d.kinematics[0])
             shown = "colours" if st.tendency_filled else ("contours" if st.tendency_lines else "not drawn")
-            handles.append(Line2D([], [], ls="none", label=f"Dilation tendency ({shown})\n"
-                                                           f"faults: median Td = {np.median(td_f):.2f}"))
+            handles.append(Line2D([], [], ls="none", label=f"{label} ({shown})\n"
+                                                           f"faults: median {np.median(td_f):.2f}"))
         if st.bootstrap:
             try:
                 b = d.paleostress_bootstrap(st.method, compute=False, **st.bootstrap_kwargs())
@@ -781,7 +790,9 @@ class StereonetRenderer:
         if layer.kind == "dihedra":
             units = "% compressional"
         elif layer.kind == "paleostress":
-            units = "dilation tendency"
+            st = layer.style
+            units = ("dilation tendency" if st.tendency_kind == "dilation" else
+                     "slip tendency / max" if st.slip_normalised else "slip tendency τ/σn")
         elif layer.style.method == "kamb":
             units = "σ (Kamb)"
         else:

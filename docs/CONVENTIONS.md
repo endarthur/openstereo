@@ -97,6 +97,25 @@ faults differ (the OpenStereo 2 project import says so).
   their auxiliary planes (2 of the 38 faults of `angelier_1979`); the report
   lists the rows where it did.
 
+* **Tendency maps** (planes by their pole, from the inverted tensor):
+  * *dilation tendency* Td = (σ1 − σn)/(σ1 − σ3) (Ferrill et al. 1999)
+    needs only the reduced tensor;
+  * *slip tendency* Ts = τ/σn (Morris et al. 1996) needs the magnitudes: the
+    effective principal stresses are taken as σ1 = 1, σ3 = σ3/σ1 (a
+    parameter; default 0.32, a crust at the frictional limit for μ = 0.6, where
+    the best-oriented plane has Ts = μ) and σ2 from the stress ratio. Shown
+    normalised by its maximum Ts max = (1 − r)/(2√r) (0–1), or as Ts itself
+    to compare with the friction coefficient.
+
+## Right dihedra
+
+* The counting methods show the percentage of faults whose compressional
+  (P) dihedron contains each direction. The *continuous* method (as
+  OpenStereo 2) adds −2 (u·n)(u·s) per fault instead (+1 at the fault's P
+  axis, −1 at its T axis, 0 on its planes) and shows 50 (1 + mean), so it
+  reads as a smooth "P %". Its extremes are exactly the eigenvectors of the
+  summed tensor −mean(n sᵀ + s nᵀ), given as σ1 and σ3 (no stress ratio).
+
 ## Kinematic analysis of slopes (plugin)
 
 `plugins/kinematics/analysis.py`.

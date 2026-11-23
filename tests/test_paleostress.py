@@ -186,6 +186,41 @@ def test_dilation_tendency_analytic():
     assert abs(dilation_tendency(r, u[None])[0] - 0.5) < 1e-9
 
 
+def test_slip_tendency_analytic():
+    # Morris et al. (1996): Ts = tau / sigma_n with sigma1 = 1, sigma3 = r (effective)
+    from openstereo.core.density import fibonacci_hemisphere
+    from openstereo.core.paleostress import (frictional_limit_ratio, max_slip_tendency, mohr_points,
+                                             slip_tendency)
+    n, s, known = _synthetic_faults(30, 1)
+    res = invert(n, s, known, "mostafa", lam=LAMBDA_ANGELIER, max_iter=100, tol=1e-12)
+    ax = res.axes
+    r = 0.25
+    # planes normal to a principal axis carry no shear
+    assert np.allclose(slip_tendency(res, ax, r, False), 0.0, atol=1e-9)
+    # in the sigma1-sigma3 plane: sigma_n = cos^2 + r sin^2, tau = (1 - r) sin cos
+    for th in (10.0, 30.0, 45.0, 70.0):
+        t = np.radians(th)
+        u = np.cos(t) * ax[0] + np.sin(t) * ax[2]
+        sn, tau = np.cos(t) ** 2 + r * np.sin(t) ** 2, (1 - r) * np.sin(t) * np.cos(t)
+        assert abs(slip_tendency(res, u[None], r, False)[0] - tau / sn) < 1e-9
+    # maximum (1 - r) / (2 sqrt r), at tan theta = 1 / sqrt r (theta: normal to sigma1); normalised map tops at 1
+    assert abs(max_slip_tendency(r) - 0.75) < 1e-12
+    t = np.arctan(1.0 / np.sqrt(r))
+    u = np.cos(t) * ax[0] + np.sin(t) * ax[2]
+    assert abs(slip_tendency(res, u[None], r, True)[0] - 1.0) < 1e-9
+    grid = slip_tendency(res, fibonacci_hemisphere(4000), r, True)
+    assert grid.max() <= 1.0 + 1e-9 and grid.max() > 0.99 and grid.min() >= 0.0
+    # same as the Mohr points scaled to sigma3 = r
+    sn0, tau0 = mohr_points(res, n[known])
+    assert np.allclose(slip_tendency(res, n[known], r, False), (1 - r) * tau0 / (r + (1 - r) * sn0))
+    # crust at the frictional limit: the best-oriented plane has Ts = mu
+    for mu in (0.4, 0.6, 0.85):
+        assert abs(max_slip_tendency(frictional_limit_ratio(mu)) - mu) < 1e-12
+    assert abs(frictional_limit_ratio(0.6) - 0.3205) < 1e-4
+    with pytest.raises(ValueError):
+        slip_tendency(res, ax, 1.0, True)
+
+
 def test_bootstrap_reproducible_and_shrinks_with_n():
     from openstereo.core.paleostress import bootstrap
     n, s, known = _synthetic_faults(30, 2, noise_deg=10.0)
@@ -304,6 +339,37 @@ def test_tendency_contours_drawn(faults):
     lyr.style.tendency_custom_levels = "0, 2"
     r.draw(p)
     assert any("between 0 and 1" in e for e in r.errors)
+
+
+def test_slip_tendency_map_drawn_and_reported(faults):
+    import matplotlib
+    matplotlib.use("Agg")
+    from matplotlib.figure import Figure
+    from openstereo.core.paleostress import max_slip_tendency
+    from openstereo.plotting.stereonet import StereonetRenderer
+    from openstereo.project import Project
+    from openstereo.report import item_report
+    p = Project()
+    item = p.add("f", faults)
+    lyr = item.layer("paleostress")
+    lyr.visible = True
+    st = lyr.style
+    st.tendency, st.tendency_kind = True, "slip"
+    assert (st.sigma3_ratio, st.slip_normalised) == (0.32, True)
+    r = StereonetRenderer(Figure())
+    r.draw(p)
+    assert r.errors == []
+    labels = [t.get_text() for t in r.ax.get_legend().get_texts()]
+    assert any(lab.startswith("Slip tendency Ts / Ts max (σ3/σ1 = 0.32") for lab in labels)
+    cs = [c for c in r.ax.collections if hasattr(c, "levels") and c.filled]
+    assert any(np.allclose(c.levels, np.linspace(0, 1, 11)) for c in cs)
+    assert "slip tendency / max" in r.cax.get_ylabel()
+    # absolute Ts: levels up to Ts max
+    st.slip_normalised = False
+    r.draw(p)
+    cs = [c for c in r.ax.collections if hasattr(c, "levels") and c.filled]
+    assert any(np.isclose(c.levels[-1], max_slip_tendency(0.32)) for c in cs)
+    assert "Slip tendency Ts (σ3/σ1 = 0.32" in item_report(item)
 
 
 def test_vavrycuk_bootstrap_seeds_do_not_collide():

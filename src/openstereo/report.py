@@ -9,7 +9,7 @@ from . import __version__
 from . import registry as R
 from .core.orientation import vector_to_line
 from .core.dihedra import METHODS as DMETHODS
-from .core.paleostress import METHODS, dilation_tendency
+from .core.paleostress import METHODS
 from .plotting.rose import rose_values
 from .project import GRID_DETAIL, Project
 
@@ -150,8 +150,9 @@ def item_report(item) -> str:
                         txt += f"; {b.failed} failed ({html.escape(b.first_error)})"
                     rows.append(_row("  Bootstrap (faults resampled)", txt))
             if st.tendency and res.tensor is not None:
-                td = dilation_tendency(res, d.kinematics[0])
-                rows.append(_row("  Dilation tendency of the faults", f"median {np.median(td):.2f}, "
+                tend, _upper, label = st.tendency_map(res)
+                td = tend(d.kinematics[0])
+                rows.append(_row(f"  {label} of the faults", f"median {np.median(td):.2f}, "
                                  f"range {td.min():.2f}–{td.max():.2f}"))
         dl = item.layer("dihedra")
         if dl is not None and dl.visible:
@@ -163,7 +164,12 @@ def item_report(item) -> str:
             else:
                 rows.append(_row("Right dihedra", f"<b>{DMETHODS[st.method]}</b>, {len(res.used)} faults"))
                 full = res.values >= 100.0 - 1e-9
-                if full.any():
+                if st.method == "continuous":
+                    ev = res.info["eigenvalues"]
+                    rows.append(_row("  Continuous value", "P % = 50 (1 + C), C = mean of −2 (u·n)(u·s) "
+                                     f"(OpenStereo 2); range {res.values.min():.0f}–{res.values.max():.0f} %; "
+                                     "eigenvalues of the summed tensor " + ", ".join(f"{e:.3f}" for e in ev)))
+                elif full.any():
                     from .core.density import DensityResult
                     v, ntop = DensityResult(res.nodes, res.values, res.values, "%", "", ()).max_direction
                     rows.append(_row("  100 % P region centre", f"{_att(v)} ({int(full.sum())} nodes)"))
@@ -173,7 +179,7 @@ def item_report(item) -> str:
                 if res.axes is not None:
                     cv = res.counting_values(res.axes)
                     for i, lab in enumerate(("σ1", "σ2", "σ3")):
-                        raw = f"raw {_att(res.raw_axes[i])}, " if i != 1 else ""
+                        raw = f"raw {_att(res.raw_axes[i])}, " if i != 1 and st.method != "continuous" else ""
                         rows.append(_row(f"  {lab}", f"{_att(res.axes[i])} ({raw}C.V. {cv[i]:.0f} % P)"))
                 if st.method == "delvaux":
                     rows.append(_row("  Stress ratio R = P%(σ2)/100", f"{res.ratio:.2f} (empirical, ±0.1; "
