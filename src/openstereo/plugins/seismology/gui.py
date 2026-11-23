@@ -52,9 +52,10 @@ def import_ndk(window, path: str | None = None, fault_plane: int | None = None, 
             return None
         fault_plane = plane.currentData()
         selection = sel.currentData() if isc else None
+    skipped: list = []
     try:
         if isc:
-            sols = select_isc(parse_isc_focal(text), selection)
+            sols = select_isc(parse_isc_focal(text, skipped), selection)
             data = focal_from_isc(sols, fault_plane)
             src = {"path": str(path), "format": "ISC Bulletin CSV", "solutions": selection,
                    "author_priority": list(DEFAULT_AUTHOR_PRIORITY), "fault_plane": fault_plane}
@@ -64,8 +65,16 @@ def import_ndk(window, path: str | None = None, fault_plane: int | None = None, 
     except ValueError as exc:
         QMessageBox.warning(window, "Import focal mechanisms", str(exc))
         return None
+    if skipped:
+        src["skipped_lines"] = [i for i, _why in skipped]
     item = window.ctl.add_item(Path(path).stem, data, src)
     window.show_panel("focal")
+    if skipped:  # S27: unreadable rows are left out, and said so
+        QMessageBox.information(
+            window, "Import focal mechanisms",
+            f"{len(skipped)} row(s) could not be read and were left out:\n"
+            + "\n".join(f"line {i}: {why}" for i, why in skipped[:15])
+            + ("\n…" if len(skipped) > 15 else ""))
     return item
 
 def swap_fault_plane(window, item):
@@ -81,8 +90,13 @@ def swap_fault_plane(window, item):
 def looks_like_polarities(table) -> bool:
     if table.n_columns < 3:
         return False
+    from .focal import POLARITY_CODES
     last = {str(x).strip().upper() for x in table.str_column(table.n_columns - 1, missing="")}
-    return bool(last) and last <= {"C", "D", "U"}
+    if not last or not last <= set(POLARITY_CODES):  # the codes parse_polarities reads (S29)
+        return False
+    # a column of numbers 1 / -1 only is taken as polarities when both signs
+    # occur (a column of 1s is more likely a weight or a count)
+    return bool(last - {"1", "-1"}) or last == {"1", "-1"}
 
 def fit_polarities_dialog(window):
     path, _ = QFileDialog.getOpenFileName(window, "First-motion polarities", "", "Text (*.txt *.csv *.dat);;All files (*)")

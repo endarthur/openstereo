@@ -22,7 +22,8 @@ GIS-like layer interface and interactive stereonets.
 * Statistics computed once and cached: orientation tensor eigenvectors and
   eigenvalues, Woodcock K and C, Vollmer P/G/R/B, Fisher mean, k and cone
   of confidence, density (Fisher kernel, cosine sums, counting cone by area
-  or angle, Kamb) in multiples of uniform distribution or Kamb sigma.
+  or angle, Kamb) in multiples of uniform distribution or Kamb sigma
+  (units and conventions: [docs/CONVENTIONS.md](docs/CONVENTIONS.md)).
 * Rose diagrams (axial or vector, equal-area or linear petals), weighted by
   number of measurements or by length (azimuth/length files), full or half
   roses - e.g. count in the upper half and length in the lower half for the
@@ -119,6 +120,7 @@ src/openstereo/
   plotting/      matplotlib renderers (stereonet, rose, fabric, 3-D) - no Qt
   gui/           PySide6 interface
   plugins/       built-in plugins: seismology/, paleomag/, kinematics/
+docs/CONVENTIONS.md  conventions and units: density (MUD, Kamb), sense-of-slip codes, roses, slopes
 docs/PLUGINS.md  how to write a plugin (example: docs/plugin_example/beta_diagram.py)
 packaging/linux, packaging/windows  portable bundles (python-build-standalone + pinned wheels)
 ```

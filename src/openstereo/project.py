@@ -357,6 +357,9 @@ LAYER_KINDS = R.LAYER_TYPES
 STYLE_TYPES = R.STYLE_TYPES
 DEFAULT_LAYERS = R.DEFAULT_LAYERS
 
+# short legend texts where the label is long or has a parenthesis (S31)
+_LEGENDS = {"angelier": "Angelier plot", "slip_linear": "Hoeppner plot"}
+
 for _kind, _label, _style, _target, _z in (
     ("poles", N_("Poles"), PointStyle, "stereonet", 300),
     ("points", N_("Lines"), PointStyle, "stereonet", 300),
@@ -376,7 +379,7 @@ for _kind, _label, _style, _target, _z in (
     ("rose", N_("Rose diagram"), RoseStyle, "rose", 300),
     ("fabric", N_("Fabric diagrams"), FabricStyle, "fabric", 300),
 ):
-    R.register_layer_type(R.LayerType(_kind, _label, _style, _target, _z))
+    R.register_layer_type(R.LayerType(_kind, _label, _style, _target, _z, legend=_LEGENDS.get(_kind)))
 
 DEFAULT_LAYERS.update({
     "planes": [("poles", True), ("great_circles", False), ("contours", False), ("eigen", False),
@@ -408,6 +411,12 @@ class Layer:
     @property
     def label(self) -> str:
         return self.type.label
+
+    @property
+    def legend_label(self) -> str:
+        """Short text naming the layer in plot legends (S31)."""
+        t = self.type
+        return t.legend if t.legend is not None else t.label.lower()
 
     @property
     def display_label(self) -> str:

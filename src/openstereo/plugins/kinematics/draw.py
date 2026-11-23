@@ -48,23 +48,29 @@ def draw(renderer, item, layer, view, z, fs):
     if st.show_planar or st.show_wedge:
         res = kinematic_analysis(d.dipdir, d.dip, p, st.max_pairs, np.random.default_rng(st.seed))
     if st.show_planar:
-        # daylight envelope: poles of planes whose dip vector lies on the face
-        gc = great_circle_points(face[None], 721)[0]
-        gc = gc[gc[:, 2] < -1e-9]
-        trend, plunge = vector_to_line(gc)
-        env = line_to_vector(trend + 180.0, 90.0 - plunge)
-        order = np.argsort((trend - st.face_dipdir + 180.0) % 360.0)
-        X, Y = project_polylines(env[order][None], view, axial=False)
+        into = st.face_dipdir + 180.0
+        if st.planar_criterion == "daylight":
+            # daylight envelope: poles of planes whose dip vector lies on the face
+            gc = great_circle_points(face[None], 721)[0]
+            gc = gc[gc[:, 2] < -1e-9]
+            trend, plunge = vector_to_line(gc)
+            env = line_to_vector(trend + 180.0, 90.0 - plunge)
+            order = np.argsort((trend - st.face_dipdir + 180.0) % 360.0)
+            X, Y = project_polylines(env[order][None], view, axial=False)
+        else:
+            # Wyllie & Mah: poles of planes dipping as the face, within the lateral limits
+            X, Y = project_polylines(_arc(90.0 - st.face_dip, into - st.lateral_limit,
+                                          into + st.lateral_limit)[None], view, axial=False)
         ax.plot(X, Y, color=st.planar_color, lw=1.0, ls="--", zorder=z)
         X, Y = project_polylines(small_circle_points(DOWN, st.friction), view, axial=True)
         ax.plot(X, Y, color=st.planar_color, lw=0.8, ls=":", zorder=z)
-        into = st.face_dipdir + 180.0
         _lines(ax, [_radial(into - st.lateral_limit), _radial(into + st.lateral_limit)], view, st.planar_color, ":", z)
         crit = res.planar
         X, Y = view.project_axes(d.vectors[crit])
         (hh,) = ax.plot(X, Y, ls="none", marker="o", ms=st.size, mfc=st.planar_color, mec="black",
                         mew=0.3, zorder=z + 120, clip_on=False,
-                        label=f"   planar sliding: {crit.sum()}/{len(crit)} ({100 * crit.mean():.1f}%)")
+                        label=f"   planar sliding: {crit.sum()}/{len(crit)} ({100 * crit.mean():.1f}%)"
+                              + (" [face dip, Wyllie & Mah]" if st.planar_criterion == "face_dip" else ""))
         h.append(hh)
     if st.show_wedge:
         X, Y = project_polylines(small_circle_points(DOWN, 90.0 - st.friction), view, axial=True)

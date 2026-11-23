@@ -1233,6 +1233,14 @@ msgid "Angle {angle:.1f}°  |  plane containing both: {dd:05.1f}/{dip:04.1f}  (p
 msgstr ""
 
 #: gui/plot_widgets.py
+#, python-brace-format
+msgid ""
+"Angle {angle:.1f}°\n"
+"plane {dd:05.1f}/{dip:04.1f}\n"
+"pole {t:05.1f}/{p:04.1f}"
+msgstr ""
+
+#: gui/plot_widgets.py
 msgid "Centre view"
 msgstr ""
 

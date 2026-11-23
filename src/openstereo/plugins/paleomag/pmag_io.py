@@ -3,7 +3,8 @@ older 2.5 tables) with directions or anisotropy tensors.
 
 MagIC text format: line 1 ``tab <table name>`` (or ``tab delimited``),
 line 2 the column names, then one tab-separated row per record; ``>>>>>>``
-separates tables in a combined file (only the first table is read).
+separates tables in a combined file (e.g. a whole MagIC contribution);
+:func:`read_magic_tables` reads them all. Files may start with a UTF-8 BOM.
 Column names follow https://www2.earthref.org/MagIC/data-models/3.0
 (``dir_dec``, ``dir_inc``, ``dir_tilt_correction``, ``bed_dip_direction``,
 ``bed_dip``, ``lat``, ``lon``, ``dir_alpha95``, ``aniso_s``,
@@ -16,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-__all__ = ["MagicTable", "read_magic", "looks_like_magic", "magic_tilt_corrections", "directions_from_magic",
+__all__ = ["MagicTable", "read_magic", "read_magic_tables", "magic_table_has_data", "looks_like_magic", "magic_tilt_corrections", "directions_from_magic",
            "ams_from_magic", "MAGIC_TILT_LABELS"]
 
 MAGIC_TILT_LABELS = {-1.0: "specimen coordinates", 0.0: "geographic (in situ)", 100.0: "tilt-corrected"}
@@ -55,32 +56,74 @@ class MagicTable:
 
 def looks_like_magic(path) -> bool:
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
+        with open(path, encoding="utf-8-sig", errors="replace") as f:  # S28: Excel/Windows BOM
             first = f.readline()
     except OSError:
         return False
     return first.strip().lower().startswith("tab") and len(first.split()) >= 2
 
 
-def read_magic(path) -> MagicTable:
+def read_magic_tables(path) -> list[MagicTable]:
+    """Every table of a MagIC file, in file order (tables separated by a line
+    of '>>>>'; tables without records are left out). S28: the BOM some
+    editors write is ignored, and all tables of a combined file are read."""
     path = Path(path)
-    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-    if len(lines) < 2 or not lines[0].strip().lower().startswith("tab"):
-        raise ValueError(f"{path.name}: not a MagIC table (first line must be 'tab <table name>')")
-    name = lines[0].split("\t")[1].strip() if "\t" in lines[0] else lines[0].split()[-1].strip()
-    cols = [c.strip() for c in lines[1].split("\t")]
-    cols = [_V25.get(c, c) for c in cols]
-    rows = []
-    for ln in lines[2:]:
+    lines = path.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+    blocks: list[list[str]] = [[]]
+    for ln in lines:
         if ln.startswith(">>>>"):
-            break
-        if not ln.strip():
-            continue
-        vals = ln.split("\t")
-        rows.append({c: (vals[i].strip() if i < len(vals) else "") for i, c in enumerate(cols)})
-    if not rows:
-        raise ValueError(f"{path.name}: MagIC table {name!r} has no records")
-    return MagicTable(name, cols, rows, str(path))
+            blocks.append([])
+        else:
+            blocks[-1].append(ln)
+    tables = []
+    for i, block in enumerate(blocks):
+        while block and not block[0].strip():
+            block = block[1:]
+        if not block and i > 0:
+            continue  # trailing separator
+        if len(block) < 2 or not block[0].strip().lower().startswith("tab"):
+            where = "" if i == 0 else f" (table {i + 1})"
+            raise ValueError(f"{path.name}{where}: not a MagIC table (first line must be 'tab <table name>')")
+        name = block[0].split("\t")[1].strip() if "\t" in block[0] else block[0].split()[-1].strip()
+        cols = [_V25.get(c.strip(), c.strip()) for c in block[1].split("\t")]
+        rows = []
+        for ln in block[2:]:
+            if not ln.strip():
+                continue
+            vals = ln.split("\t")
+            rows.append({c: (vals[j].strip() if j < len(vals) else "") for j, c in enumerate(cols)})
+        if rows:
+            tables.append(MagicTable(name, cols, rows, str(path)))
+    if not tables:
+        raise ValueError(f"{path.name}: the MagIC file has no records")
+    return tables
+
+
+def magic_table_has_data(table: MagicTable) -> bool:
+    """True if the table has directions (dir_dec/dir_inc) or anisotropy tensors."""
+    return any((r.get("dir_dec") and r.get("dir_inc")) or _aniso_s(r) is not None for r in table.rows)
+
+
+def read_magic(path, table: str | None = None) -> MagicTable:
+    """One table of a MagIC file: the one named ``table``, or - when None -
+    the only table with directions or tensors (ValueError if there are
+    several: name one)."""
+    tables = read_magic_tables(path)
+    name = Path(path).name
+    if table is not None:
+        match = [t for t in tables if t.name == table]
+        if not match:
+            raise ValueError(f"{name}: no MagIC table {table!r}; tables: " + ", ".join(t.name for t in tables))
+        return match[0]
+    if len(tables) == 1:
+        return tables[0]
+    with_data = [t for t in tables if magic_table_has_data(t)]
+    if len(with_data) == 1:
+        return with_data[0]
+    if not with_data:
+        return tables[0]  # reported by the caller as a table without directions or tensors
+    raise ValueError(f"{name}: several MagIC tables with directions or tensors - choose one: "
+                     + ", ".join(t.name for t in with_data))
 
 
 def _num(x: str) -> float:

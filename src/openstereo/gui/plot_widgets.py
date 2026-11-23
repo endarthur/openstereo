@@ -537,7 +537,12 @@ class StereonetPanel(_PlotPanel):
         t, p = vector_to_line(n)
         msg = _("Angle {angle:.1f}°  |  plane containing both: {dd:05.1f}/{dip:04.1f}  (pole {t:05.1f}/{p:04.1f})"
                 ).format(angle=ang, dd=(float(t) + 180) % 360, dip=90 - float(p), t=float(t), p=float(p))
-        txt = ax.text(-1.05, 1.05, msg, fontsize=8, color="#a63603", zorder=902, va="bottom")
+        # short text in the corner outside the net; the full line goes to the
+        # status bar (S32: a long line at the top was written over the "N")
+        short = _("Angle {angle:.1f}°\nplane {dd:05.1f}/{dip:04.1f}\npole {t:05.1f}/{p:04.1f}").format(
+            angle=ang, dd=(float(t) + 180) % 360, dip=90 - float(p), t=float(t), p=float(p))
+        txt = ax.text(-1.07, 1.07, short, fontsize=8, color="#a63603", zorder=902, va="top", ha="left",
+                      bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.8))
         self._overlay += art + [txt]
         self.ctl.status.emit(msg)
 

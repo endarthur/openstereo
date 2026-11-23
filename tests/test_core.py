@@ -510,3 +510,26 @@ def test_density_methods_list_every_method():
     v = line_to_vector([10.0, 20.0, 30.0], [40.0, 50.0, 60.0])
     for m in dens.METHODS:
         dens.density(v, m, 200, **ContourStyle(method=m).density_kwargs())
+
+
+def test_documented_conventions():
+    """The conventions stated in docs/CONVENTIONS.md."""
+    from openstereo.core.orientation import validate_trend_plunge
+    # negative plunges are rejected, not turned into antipodes
+    with pytest.raises(ValueError, match="plunge must be within"):
+        validate_trend_plunge([10.0], [-20.0])
+    # R is reverse, L is sinistral
+    assert parse_sense("R") == "reverse" and parse_sense("L") == "sinistral"
+    assert parse_sense("right-lateral") == "dextral"
+    # axial rose: each half adds up to 100 %, the whole rose to 200 %
+    edges, counts = rose_histogram([5.0, 15.0, 100.0, 170.0], 10, 0, axial=True)
+    pct = 100.0 * counts / 4
+    assert abs(pct.sum() - 200.0) < 1e-9 and abs(pct[edges < 180].sum() - 100.0) < 1e-9
+    # OpenStereo 2 showed 100 * sum(kernel) / n: MUD x 100 (1 - e^-k) / k for
+    # the Fisher kernel, MUD x A for a counting cone of A % of the hemisphere
+    v = line_to_vector([10.0, 40.0, 200.0, 300.0, 85.0], [20.0, 60.0, 5.0, 45.0, 80.0])
+    k = 30.0
+    r = dens.density(v, "fisher", 300, k=k)
+    assert np.allclose(100.0 * r.counts / len(v), r.values * 100.0 * (1.0 - np.exp(-k)) / k)
+    r = dens.density(v, "cone_area", 300, area_percent=2.0)
+    assert np.allclose(100.0 * r.counts / len(v), r.values * 2.0)

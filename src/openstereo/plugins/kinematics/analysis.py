@@ -7,8 +7,14 @@ ed., and Hoek & Bray (1981):
 
 Planar sliding (for each discontinuity with dip direction a_j, dip psi_j)
     psi_j > phi                         (steeper than the friction angle)
-    psi_j < psi_f                       (daylights in the slope face)
+    daylights in the slope face, by one of two criteria (``planar_criterion``):
+      "daylight" (default, as Dips and the daylight envelope drawn on the
+                 net): psi_j < apparent dip of the face along a_j,
+                 tan(psi_app) = tan(psi_f) * cos(a_j - a_f)
+      "face_dip" (Wyllie & Mah 2004, Hoek & Bray 1981): psi_j < psi_f
     |a_j - a_f| <= lateral limit        (roughly parallel to the face)
+    Within the lateral limits the two differ only for oblique planes, which
+    "face_dip" may call critical with the pole outside the envelope.
 
 Wedge sliding (for each pair of discontinuities, line of intersection
 with trend a_i, plunge psi_i)
@@ -59,8 +65,13 @@ import numpy as np
 from openstereo.core.geometry import plane_intersection
 from openstereo.core.orientation import plane_to_pole, to_lower_hemisphere, vector_to_line
 
-__all__ = ["SlopeParameters", "KinematicResult", "kinematic_analysis", "angular_difference", "flexural_toppling",
+__all__ = ["PLANAR_CRITERIA", "SlopeParameters", "KinematicResult", "kinematic_analysis", "angular_difference", "flexural_toppling",
            "toppling_zones", "direct_toppling", "DirectTopplingResult", "ZONE_NAMES"]
+
+PLANAR_CRITERIA = {
+    "daylight": "daylight envelope (apparent dip of the face; Dips)",
+    "face_dip": "dip of the face (Wyllie & Mah 2004)",
+}
 
 ZONE_NAMES = {1: "zone 1", 2: "zone 2 (inside friction cone)", 3: "zone 3 (oblique)"}
 
@@ -77,8 +88,12 @@ class SlopeParameters:
     face_dip: float
     friction: float
     lateral_limit: float
+    planar_criterion: str = "daylight"  # key of PLANAR_CRITERIA (S33)
 
     def __post_init__(self):
+        if self.planar_criterion not in PLANAR_CRITERIA:
+            raise ValueError(f"unknown planar-sliding criterion {self.planar_criterion!r}; "
+                             f"choose from {list(PLANAR_CRITERIA)}")
         if not 0 < self.face_dip <= 90:
             raise ValueError("slope face dip must be in (0, 90]")
         if not 0 <= self.friction < 90:
@@ -125,9 +140,13 @@ def kinematic_analysis(
     dipdir = np.asarray(dipdir, float)
     dip = np.asarray(dip, float)
     p = params
-    planar = (dip > p.friction) & (dip < p.face_dip) & (
-        angular_difference(dipdir, p.face_dipdir) <= p.lateral_limit
-    )
+    rel_planes = angular_difference(dipdir, p.face_dipdir)
+    if p.planar_criterion == "daylight":
+        # pole inside the daylight envelope drawn on the net (S33)
+        limit = np.degrees(np.arctan(np.tan(np.radians(p.face_dip)) * np.cos(np.radians(rel_planes))))
+    else:
+        limit = p.face_dip
+    planar = (dip > p.friction) & (dip < limit) & (rel_planes <= p.lateral_limit)
 
     n = len(dip)
     i, j = np.triu_indices(n, k=1)

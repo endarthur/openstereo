@@ -1158,3 +1158,70 @@ def test_checkbox_click_with_nothing_current(window, tmp_path):
     _process(app)
     assert w.messages[n:] == []
     assert ctl.current_item is ctl.project.items[0]
+
+
+def test_magic_combined_file_asks_for_the_table(window, tmp_path, monkeypatch):
+    # S28 (A. Endlein, a36)
+    w, app = window
+    from PySide6.QtWidgets import QInputDialog
+    sites = (PMAG_DATA / "pmag_osler_sites_magic.txt").read_text(encoding="utf-8")
+    specs = (PMAG_DATA / "ams_dike_specimens_magic.txt").read_text(encoding="utf-8")
+    comb = tmp_path / "combined.txt"
+    comb.write_text(sites.rstrip("\n") + "\n>>>>>>>>>>\n" + specs, encoding="utf-8")
+    asked = []
+
+    def pick(parent, title, label, items, *a, **k):
+        asked.append(items)
+        return next(i for i in items if i.startswith("specimens")), True
+    monkeypatch.setattr(QInputDialog, "getItem", staticmethod(pick))
+    it = pm.import_magic(w, str(comb), {"content": "anisotropy", "tilt_correction": 0.0, "exclude_bad": True,
+                                        "aniso_type": None})
+    assert len(asked) == 1 and len(asked[0]) == 2
+    assert it.kind == "ams" and it.source["magic_table"] == "specimens"
+    it2 = pm.import_magic(w, str(comb), {"content": "directions", "tilt_correction": 0.0, "exclude_bad": True,
+                                         "table": "sites"})
+    assert len(asked) == 1 and it2.kind == "directions" and len(it2.data) == 30
+
+
+def test_measure_text_clear_of_north_label(window):
+    # S32 (A. Endlein, a36): the measurement was written over the "N"
+    w, app = window
+    st = w.stereo
+    st.reset_rotation()
+    w.tabs.setCurrentWidget(st)
+    _process(app)
+    status = []
+    w.ctl.status.connect(status.append)
+    st.set_mode("measure")
+    _event(st, "button_press_event", 0.0, 0.0)
+    _event(st, "motion_notify_event", 0.5, 0.0)
+    _event(st, "button_release_event", 0.5, 0.0)
+    _process(app)
+    w.ctl.status.disconnect(status.append)
+    (txt,) = [t for t in st.renderer.ax.texts if t.get_text().startswith("Angle")]
+    x, y = txt.get_position()
+    assert txt.get_ha() == "left" and x < -1.0 and y > 1.0 and txt.get_text().count("\n") == 2
+    assert any(m.startswith("Angle") and "plane containing both" in m for m in status)
+    st.set_mode("info")
+
+
+def test_kinematic_dialog_planar_criterion(window, monkeypatch):
+    # S33: the dialog offers both planar-sliding tests, Dips's by default
+    w, app = window
+    from PySide6.QtWidgets import QComboBox, QDialog
+    from openstereo_plugins import kinematics as kin
+    item = w.ctl.add_item("kin_s33", build_dataset(read_table(DATA / "tocher.txt"), ImportSpec("planes_dd", [0, 1])))
+    seen = []
+
+    def run(dlg):
+        combo = dlg.findChild(QComboBox)
+        seen.append([combo.itemData(i) for i in range(combo.count())])
+        combo.setCurrentIndex(combo.findData(seen[-1][-1]) if len(seen) > 1 else combo.currentIndex())
+        return True
+    monkeypatch.setattr(QDialog, "exec", run)
+    lyr = kin.add_analysis(w, item)
+    assert seen[0] == ["daylight", "face_dip"] and lyr.style.planar_criterion == "daylight"
+    lyr2 = kin.add_analysis(w, item)
+    assert lyr2.style.planar_criterion == "face_dip"
+    _process(app)
+    assert w.stereo.renderer.errors == []

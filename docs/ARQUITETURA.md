@@ -132,6 +132,9 @@ nos três sistemas.
 
 ## 6. Notas científicas
 
+Convenções e unidades para o usuário (densidade, códigos de sentido, roseta,
+taludes, diferenças em relação ao OS2): `docs/CONVENTIONS.md`.
+
 * **Média de Fisher para dados axiais**: o código de 2010 somava as normais sem
   reorientá-las. Quando os polos cruzam a primitiva, extremidades opostas do
   mesmo eixo se cancelam e o vetor resultante fica subestimado (no

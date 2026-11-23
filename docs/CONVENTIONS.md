@@ -1,0 +1,114 @@
+# OpenStereo 3 — conventions and units
+
+What the numbers mean, where OpenStereo 3 differs from other programs and
+from OpenStereo 2, and why. Each item names the code that implements it.
+
+## Data
+
+* **Plunge and dip are 0–90°.** A negative plunge (or dip) is rejected on
+  import, with the offending lines listed; it is not converted. OpenStereo 2
+  accepted it and plotted the antipode (the line pointing the opposite way,
+  plunging down). In OpenStereo 3 a negative value is more often a column
+  mix-up or a typing error than an intended upward line, so it must be fixed
+  in the file (`core/orientation.py`, `validate_trend_plunge`,
+  `validate_dipdir_dip`).
+* Planes are read as dip direction/dip or right-hand-rule strike/dip (and
+  quadrant notation); the import dialog chooses, and for faults it checks
+  which convention puts the slickenlines on their planes.
+* Axes: x = east, y = north, z = up. Nets show the lower hemisphere unless
+  "upper hemisphere" is chosen.
+
+## Sense of slip codes
+
+`core/faults.py`, `SENSE_CODES` (case is ignored; whole words also work):
+
+| Sense | Codes |
+|---|---|
+| normal | `N`, `2`, `-`, `normal` |
+| reverse | `I`, `R`, `1`, `+`, `reverse`, `inverse`, `thrust` |
+| dextral | `D`, `3`, `dextral`, `right-lateral` |
+| sinistral | `S`, `L`, `4`, `sinistral`, `left`, `left-lateral` |
+| unknown | `U`, `F`, `0`, `5`, `?`, empty, `unknown` |
+
+**`R` is reverse, not right-lateral**, as in Angelier's and T-TECTO files,
+while `L` is sinistral. Write `D` or `dextral` for right-lateral faults. Faults
+of unknown sense are plotted but left out of kinematic and dynamic analyses.
+
+Slip vector = movement of the hanging wall; dextral means the opposite block
+moves to the right for an observer standing on either block. OpenStereo 2
+resolved dextral/sinistral the other way round, so old figures of strike-slip
+faults differ (the OpenStereo 2 project import says so).
+
+## Density contours
+
+`core/density.py`.
+
+* **MUD (multiples of a uniform distribution)** for every method except
+  Kamb: 1 is the density expected if the same number of measurements were
+  spread uniformly over the hemisphere, whatever the method and its
+  parameters. Contours of different methods, kernels or datasets are
+  therefore comparable, and Terzaghi-weighted densities keep 1 MUD for
+  uniform data.
+* **Kamb is in units of σ (standard deviations): count / σ_count.** The
+  counting cone is chosen so that a uniform distribution has an expected
+  count of σ² standard deviations (Kamb 1959), so uniform data give the
+  chosen σ (normally 3), not 0. Some programs plot the departure from
+  uniform, (count − expected) / σ_count, instead: that is this value minus σ.
+  Kamb is not defined for weighted data.
+* **Comparison with OpenStereo 2.** OpenStereo 2 showed the raw kernel sum
+  as a percentage of the data, 100 · Σ kernel / n. In MUD:
+  * counting cone covering A % of the hemisphere: OS2 value = MUD × A, so the
+    two are equal for the classic 1 % cone ("% per 1 % area");
+  * Fisher kernel with concentration k: OS2 value = MUD × 100 (1 − e^−k) / k,
+    about MUD × 100 / k (for the default k = 100, about equal).
+
+  This is why custom contour intervals of OpenStereo 2 projects are not
+  carried over by the import.
+
+## Rose diagrams
+
+`core/circular.py`, `plotting/rose.py`.
+
+* **Axial roses add up to 200 %.** Each measurement (a strike, a lineament)
+  is counted at a and a + 180°, so the rose is symmetric, and the petals are
+  the share of the measurements (or of the total length) in each bin. Each
+  half of the rose therefore adds up to 100 %, and a half rose (e.g. counts
+  in the north half, lengths in the south half) reads as a complete
+  distribution. Vector (non-axial) roses add up to 100 %.
+
+## Kinematic analysis of slopes (plugin)
+
+`plugins/kinematics/analysis.py`.
+
+* **Lateral limits are azimuth differences, as in Dips:** a plane (or an
+  intersection line) is within the limits when its dip direction (trend)
+  differs from the slope dip direction — or from the opposite direction, for
+  toppling — by at most L, whatever its dip. On the net they are radial
+  lines. OpenStereo 2 only drew them, as a small circle of radius 90° − L
+  about the face direction: lines at L degrees from the vertical plane
+  through the dip direction, whose azimuth range widens as the plunge
+  increases. The two agree only for horizontal lines.
+* **Planar sliding: two daylight tests**, chosen in the dialog of the
+  analysis (and in Properties):
+  * *daylight envelope* (default, as Dips): the plane dips less than the
+    apparent dip of the face in its own dip direction,
+    tan ψ_app = tan ψ_f · cos(a_j − a_f) — its pole lies inside the daylight
+    envelope drawn on the net;
+  * *dip of the face* (Wyllie & Mah 2004; Hoek & Bray 1981): the plane dips
+    less than the face; the net then shows the limit as an arc of the poles
+    of planes dipping as the face, between the lateral limits.
+
+  They differ only for planes oblique to the face, which the second test may
+  call critical although they do not daylight along their own dip direction.
+  Projects saved before 3.0.0a41 use the default (envelope) when reopened.
+* Wedge sliding uses the apparent dip of the face along the intersection
+  line; direct toppling follows Hudson & Harrison (1997), as in Dips (see the
+  module docstring for all criteria).
+
+## References
+
+* Kamb, W.B. (1959) Ice petrofabric observations from Blue Glacier,
+  Washington, in relation to theory and experiment. J. Geophys. Res. 64,
+  1891–1909.
+* Hudson, J.A. & Harrison, J.P. (1997) Engineering Rock Mechanics: An
+  Introduction to the Principles. Pergamon.

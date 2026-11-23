@@ -164,3 +164,40 @@ def test_menu_context_and_old_projects(tmp_path):
     assert (st.face_dipdir, st.friction, st.show_wedge, st.show_toppling, st.toppling_color) == \
         (120.0, 32.0, False, False, "#00ff00")
     assert st.show_direct  # new test, on by default
+
+
+def test_planar_criteria_daylight_and_face_dip():
+    # S33 (A. Endlein, a36): the planar test used the face dip while the net
+    # shows the daylight envelope. Default now as Dips (envelope); Wyllie &
+    # Mah's face-dip test is an option.
+    dd = np.array([90.0, 110.0, 110.0, 70.0])
+    d = np.array([45.0, 59.0, 58.0, 59.0])
+    # face 090/60, L = 20: apparent dip at 20 deg off the face is atan(tan 60 cos 20) = 58.43
+    day = SlopeParameters(90.0, 60.0, 30.0, 20.0)
+    wm = SlopeParameters(90.0, 60.0, 30.0, 20.0, "face_dip")
+    rng = np.random.default_rng(0)
+    assert kinematic_analysis(dd, d, day, 10, rng).planar.tolist() == [True, False, True, False]
+    assert kinematic_analysis(dd, d, wm, 10, rng).planar.tolist() == [True, True, True, True]
+    with pytest.raises(ValueError, match="planar-sliding criterion"):
+        SlopeParameters(90.0, 60.0, 30.0, 20.0, "other")
+    # the daylight test is the envelope drawn: a pole on the envelope is a plane
+    # whose dip vector lies on the face
+    for rel in (-19.0, -5.0, 0.0, 12.0, 19.0):
+        app = np.degrees(np.arctan(np.tan(np.radians(60.0)) * np.cos(np.radians(rel))))
+        dip_vec = line_to_vector(90.0 + rel, app)
+        assert abs(float(np.dot(dip_vec, plane_to_pole(90.0, 60.0)))) < 1e-9
+        r = kinematic_analysis(np.array([90.0 + rel] * 2), np.array([app - 0.01, app + 0.01]), day, 10, rng)
+        assert r.planar.tolist() == [True, False]
+    # both draw without errors; style default is Dips, old projects get it too
+    assert SlopeStyle().planar_criterion == "daylight"
+    from openstereo.plotting.stereonet import StereonetRenderer
+    for crit in ("daylight", "face_dip"):
+        p = Project()
+        item = p.add("x", PlaneSet(dd, d))
+        item.layers.append(Layer("slope", SlopeStyle(face_dipdir=90.0, face_dip=60.0, planar_criterion=crit)))
+        r = StereonetRenderer(Figure())
+        r.draw(p)
+        assert r.errors == []
+        labels = [h.get_label() for h in r.ax.get_lines()]
+        n = 2 if crit == "daylight" else 4
+        assert any(lab.startswith(f"   planar sliding: {n}/4") for lab in labels), labels

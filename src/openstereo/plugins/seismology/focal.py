@@ -69,12 +69,13 @@ class NdkEvent:
 
 
 def parse_ndk(text: str) -> list[NdkEvent]:
-    """Parse a GCMT 'NDK' file (5 lines per event, fixed format)."""
-    lines = [ln.rstrip("\n") for ln in text.splitlines()]
-    while lines and not lines[-1].strip():
-        lines.pop()
-    if len(lines) % 5:
-        raise ValueError(f"an NDK file has 5 lines per event; this one has {len(lines)} lines")
+    """Parse a GCMT 'NDK' file (5 lines per event, fixed format). Blank lines
+    are ignored (S27); errors give the line number in the file."""
+    numbered = [(i + 1, ln.rstrip("\n")) for i, ln in enumerate(text.splitlines()) if ln.strip()]
+    if len(numbered) % 5:
+        raise ValueError(f"an NDK file has 5 lines per event; this one has {len(numbered)} non-blank lines")
+    line_no = [i for i, _ln in numbered]
+    lines = [ln for _i, ln in numbered]
     out = []
     for k in range(0, len(lines), 5):
         l1, l2, l3, l4, l5 = lines[k:k + 5]
@@ -94,7 +95,7 @@ def parse_ndk(text: str) -> list[NdkEvent]:
             scalar = ev[9]
             plane1, plane2 = tuple(ev[10:13]), tuple(ev[13:16])
         except (IndexError, ValueError) as exc:
-            raise ValueError(f"NDK event starting at line {k + 1} cannot be read: {exc}") from exc
+            raise ValueError(f"NDK event starting at line {line_no[k]} cannot be read: {exc}") from exc
         out.append(NdkEvent(name, f"{date} {time}", lat, lon, depth, region, exponent,
                             mrr, mtt, mpp, mrt, mrp, mtp, scalar, plane1, plane2, t_axis, n_axis, p_axis))
     if not out:
@@ -260,9 +261,13 @@ def is_isc_focal(text: str) -> bool:
     return "FOCAL_MECHANISM_SOLUTIONS" in head or ("EVENT_ID" in head and "STRIKE" in head and "MRR" in head)
 
 
-def parse_isc_focal(text: str) -> list[IscSolution]:
+def parse_isc_focal(text: str, skipped: list | None = None) -> list[IscSolution]:
     """Parse the CSV output of the ISC Bulletin search for focal mechanism
-    solutions (one row per solution; several agencies per event)."""
+    solutions (one row per solution; several agencies per event).
+
+    A row that cannot be read (no nodal plane, a malformed number) raises
+    ValueError with its line number; when ``skipped`` is a list, such rows
+    are left out and recorded in it as (line number, reason) instead (S27)."""
     lines = text.splitlines()
     try:
         h = next(i for i, ln in enumerate(lines) if "EVENT_ID" in ln and "STRIKE" in ln)
@@ -283,31 +288,43 @@ def parse_isc_focal(text: str) -> list[IscSolution]:
             continue
         if ln.strip() == "STOP":
             break
-        f = ln.split(",")
-        if len(f) < len(ISC_COLUMNS):
-            raise ValueError(f"line {k + 1}: {len(f)} fields, {len(ISC_COLUMNS)} expected")
-        p1 = (num(f[20]), num(f[21]), num(f[22]))
-        if not np.all(np.isfinite(p1)):
-            raise ValueError(f"line {k + 1}: no nodal plane")
-        p2 = (num(f[23]), num(f[24]), num(f[25]))
-        p2 = p2 if np.all(np.isfinite(p2)) else None
-        ex_mt = f[13].strip()
-        comps = [num(f[i]) for i in range(14, 20)]  # MRR MTT MPP MRT MTP MPR
-        tensor = None
-        if ex_mt and np.all(np.isfinite(comps)):
-            mrr, mtt, mpp, mrt, mtp, mpr = comps
-            tensor = mt_use_to_enu(mrr, mtt, mpp, mrt, mpr, mtp) * 10.0 ** int(ex_mt) * 1e7  # N m -> dyne-cm
-        mw = num(f[12])
-        if not np.isfinite(mw) and f[10].strip() and np.isfinite(num(f[11])):
-            m0_nm = num(f[11]) * 10.0 ** int(f[10])
-            mw = 2.0 / 3.0 * (np.log10(m0_nm) - 9.1)  # Hanks & Kanamori (1979), M0 in N m
-        t_ax = (num(f[28]), num(f[29])) if np.isfinite(num(f[28])) else None
-        p_ax = (num(f[31]), num(f[32])) if np.isfinite(num(f[31])) else None
-        out.append(IscSolution(f[0].strip(), f[9].strip(), f"{f[3].strip()} {f[4].strip()}", num(f[5]), num(f[6]),
-                               num(f[7]), float(mw), tensor, p1, p2, t_ax, p_ax))
+        try:
+            out.append(_isc_row(ln.split(","), num))
+        except ValueError as exc:
+            if skipped is None:
+                raise ValueError(f"line {k + 1}: {exc}") from exc
+            skipped.append((k + 1, str(exc)))
     if not out:
-        raise ValueError("no focal mechanism solutions in the ISC file")
+        msg = "no focal mechanism solutions in the ISC file"
+        if skipped:
+            msg += "; rows skipped: " + "; ".join(f"line {i}: {why}" for i, why in skipped[:10])
+        raise ValueError(msg)
     return out
+
+
+def _isc_row(f: list, num) -> IscSolution:
+    """One ISC CSV row (fields ``f``) -> solution; ValueError if unreadable."""
+    if len(f) < len(ISC_COLUMNS):
+        raise ValueError(f"{len(f)} fields, {len(ISC_COLUMNS)} expected")
+    p1 = (num(f[20]), num(f[21]), num(f[22]))
+    if not np.all(np.isfinite(p1)):
+        raise ValueError("no nodal plane")
+    p2 = (num(f[23]), num(f[24]), num(f[25]))
+    p2 = p2 if np.all(np.isfinite(p2)) else None
+    ex_mt = f[13].strip()
+    comps = [num(f[i]) for i in range(14, 20)]  # MRR MTT MPP MRT MTP MPR
+    tensor = None
+    if ex_mt and np.all(np.isfinite(comps)):
+        mrr, mtt, mpp, mrt, mtp, mpr = comps
+        tensor = mt_use_to_enu(mrr, mtt, mpp, mrt, mpr, mtp) * 10.0 ** int(ex_mt) * 1e7  # N m -> dyne-cm
+    mw = num(f[12])
+    if not np.isfinite(mw) and f[10].strip() and np.isfinite(num(f[11])):
+        m0_nm = num(f[11]) * 10.0 ** int(f[10])
+        mw = 2.0 / 3.0 * (np.log10(m0_nm) - 9.1)  # Hanks & Kanamori (1979), M0 in N m
+    t_ax = (num(f[28]), num(f[29])) if np.isfinite(num(f[28])) else None
+    p_ax = (num(f[31]), num(f[32])) if np.isfinite(num(f[31])) else None
+    return IscSolution(f[0].strip(), f[9].strip(), f"{f[3].strip()} {f[4].strip()}", num(f[5]), num(f[6]),
+                       num(f[7]), float(mw), tensor, p1, p2, t_ax, p_ax)
 
 
 DEFAULT_AUTHOR_PRIORITY = ("GCMT", "NEIC", "GFZ", "IPGP", "ISC-PPSM")

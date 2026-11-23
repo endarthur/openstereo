@@ -15,9 +15,10 @@ from openstereo.gui.dialogs import default_name
 def import_magic(window, path: str | None = None, settings: dict | None = None):
     """Import directions or anisotropy tensors from a MagIC table.
     ``settings``: {'content': 'directions'|'anisotropy', 'tilt_correction': 0|100|..,
-    'exclude_bad': bool, 'aniso_type': str|None} (skips the dialog)."""
-    from .pmag_io import (MAGIC_TILT_LABELS, ams_from_magic, directions_from_magic,
-                                magic_tilt_corrections, read_magic, _aniso_s)
+    'exclude_bad': bool, 'aniso_type': str|None, 'table': str (optional: table of
+    a combined file)} (skips the dialog)."""
+    from .pmag_io import (MAGIC_TILT_LABELS, ams_from_magic, directions_from_magic, magic_table_has_data,
+                          magic_tilt_corrections, read_magic_tables, _aniso_s)
     if path is None:
         start = window.settings.value("last_dir", str(Path.home()))
         path, _ = QFileDialog.getOpenFileName(window, "Import MagIC table", start,
@@ -25,10 +26,28 @@ def import_magic(window, path: str | None = None, settings: dict | None = None):
         if not path:
             return None
     try:
-        table = read_magic(path)
+        tables = read_magic_tables(path)
     except (OSError, ValueError) as exc:
         QMessageBox.warning(window, "MagIC", str(exc))
         return None
+    # S28: a combined file (a whole MagIC contribution) has several tables
+    candidates = [t for t in tables if magic_table_has_data(t)] or tables
+    wanted = (settings or {}).get("table")
+    if wanted is not None:
+        match = [t for t in tables if t.name == wanted]
+        if not match:
+            QMessageBox.warning(window, "MagIC", f"{Path(path).name}: no table {wanted!r}")
+            return None
+        table = match[0]
+    elif len(candidates) == 1:
+        table = candidates[0]
+    else:
+        from PySide6.QtWidgets import QInputDialog
+        labels = [f"{t.name} ({len(t.rows)} records)" for t in candidates]
+        choice, ok = QInputDialog.getItem(window, "MagIC", "This file has several tables. Import:", labels, 0, False)
+        if not ok:
+            return None
+        table = candidates[labels.index(choice)]
     has_dir = any(r.get("dir_dec") and r.get("dir_inc") for r in table.rows)
     has_aniso = any(_aniso_s(r) is not None for r in table.rows)
     if not (has_dir or has_aniso):

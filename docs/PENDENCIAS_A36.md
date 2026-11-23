@@ -14,7 +14,7 @@ planilha na janela de importação, desfazer/refazer, ponto e plano por
 autovetor, suavização automática (Diggle & Fisher, Robin & Jowett), plug-in
 `openstereo2_import` adotado. Detalhes: `docs/ARQUITETURA.md` 7.11–7.13.
 
-## Feito no 3.0.0a40 (ainda não entregue)
+## Feito no 3.0.0a40
 
 S7 (rótulos cardeais no hemisfério superior: projetados pela ponta de cima
 em `cardinal_points`), S9 (cone/laço em conjunto oculto não seleciona; aviso
@@ -24,6 +24,28 @@ arquivo vazio), S20 (`unregister_plugin` apaga `DEFAULT_LAYERS` dos tipos do
 plug-in), S21, S23 (cone < 0,5° é clique e mantém a seleção), S24 (remover o
 único ponto digitalizado remove o conjunto), S25 (Exportar na aba Estatística
 salva o relatório HTML), S30, S34 (clique na caixa torna a linha atual).
+
+No 3.0.0a41 (ainda não entregue): convenções documentadas em `docs/CONVENTIONS.md` (ligado do README e da
+ARQUITETURA §6), conferidas no código e no OS2 instalado, e fixadas em
+`test_documented_conventions`: caimentos negativos rejeitados; R = inversa,
+L = sinistral; Kamb = contagem/σ (uniforme = σ); MUD × OS2 (100·Σ/n: igual
+para o cone de 1 %, fator 100(1 − e^−k)/k no Fisher); roseta axial soma
+200 %; limites laterais por diferença de azimute (o OS2 só desenhava um
+círculo menor de raio 90° − L em torno da direção da face).
+
+No 3.0.0a41 também (ainda não entregue): S27 (ISC: linhas ruins puladas e
+listadas numa mensagem, `parse_isc_focal(text, skipped)`; estrito sem
+`skipped`; NDK ignora linhas em branco e dá a linha do arquivo nos erros),
+S28 (MagIC lido como `utf-8-sig`; `read_magic_tables` lê todas as tabelas de
+um arquivo combinado; a importação pergunta qual tabela quando há mais de
+uma com dados; `read_magic(path, table)`), S29 (detecção de polaridades usa
+`POLARITY_CODES`; coluna só de 1 exige também -1), S22 (seleção destacada nos
+círculos máximos quando os polos estão ocultos), S31 (`LayerType.legend`,
+`Layer.legend_label`: "(Angelier plot)", "(Hoeppner plot)"), S32 (rótulo do
+máximo de densidade abaixo à esquerda e com fundo; medição em três linhas no
+canto superior esquerdo, texto completo na barra de status), S33 (planar:
+`planar_criterion` "daylight" = envelope, como o Dips, padrão; "face_dip" =
+Wyllie & Mah; escolha na janela da análise e em Propriedades).
 
 ## Adiado por decisão do usuário
 
@@ -39,11 +61,7 @@ salva o relatório HTML), S30, S34 (clique na caixa torna a linha atual).
 
 ## A fazer
 
-P2: leitores de plug-ins: S27
-(ISC/NDK), S28 (MagIC com BOM e combinado), S29 (polaridades + - 1 -1).
-Figura: S22 (seleção em círculos máximos), S31 (legendas longas), S32
-(rótulos sobrepostos). Cinemática: S33 (planar testa só o mergulho, não o
-envelope desenhado).
+P2: nenhum.
 
 P3: traduzir texto das figuras e dos plug-ins (+ pt_PT → pt_BR); slip
 tendency; diedros contínuos; agrupamento automático em famílias; janelas de
@@ -55,15 +73,11 @@ estilo; Mostafa como padrão de paleotensão e nota de que Vavryčuk é para
 mecanismos focais; modo rascunho no arrasto (mapas de diedros/tendência hoje
 somem durante o arrasto).
 
-Só documentação: Kamb = contagem/σ (uniforme = σ); MUD × "% por 1 % de área"
-do OS2; caimentos negativos rejeitados; roseta axial soma 200 %; limites
-laterais da cinemática à moda do Dips.
-
 Suíte do Arthur: só foram adaptados os testes de contornos na esfera
 (`tests/test_spherecontour.py`) e do plug-in do OS2 (`tests/test_os2_import.py`).
 Os de núcleo/falhas/paleotensão/plug-ins cobrem a lista "Não quebrar" da
 especificação e valeria adaptá-los (os que comparam com mplstereonet,
 auttitude, PmagPy precisariam de valores de referência gravados).
 
-Próximo passo combinado: a documentação das convenções (acima); depois os
-P2 restantes (leitores de plug-ins, figura, cinemática).
+Próximo passo: a definir com o usuário (P3, adaptar a suíte do Arthur, ou
+os adiados quando houver retorno do pessoal do paleomag/sismologia).

@@ -78,7 +78,8 @@ class LayerType:
           in the 3-D view (renderer: plotting.view3d.Sphere3DRenderer)
     ``zbase``: drawing order on the stereonet (100 density maps, 200 curves,
     300 points, 400 statistics). ``display_label(layer) -> str`` overrides the
-    label in the layer tree.
+    label in the layer tree. ``legend``: short text after the dataset name in
+    plot legends, "<dataset> (<legend>)" (default: the label in lower case).
     """
     kind: str
     label: str
@@ -89,6 +90,7 @@ class LayerType:
     draw3d: Callable | None = None
     display_label: Callable | None = None
     plugin: str = BASE
+    legend: str | None = None
 
 
 @dataclass

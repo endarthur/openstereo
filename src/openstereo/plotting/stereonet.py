@@ -224,6 +224,12 @@ class StereonetRenderer:
                 idx = selection.get(item.uid)
                 if idx is None or len(idx) == 0 or not item.visible:
                     continue
+                if self._selection_on_circles(item):
+                    v = item.selection_vectors()[idx]
+                    (hl,) = ax.plot(*lower_great_circles(v, view), color="#ffcc00", lw=4.0, alpha=0.7,
+                                    zorder=700, solid_capstyle="round")
+                    self._move_great_circles(hl, v)
+                    continue
                 X, Y = item.plot_xy(view, idx)
                 (ring,) = ax.plot(X, Y, ls="none", marker="o", ms=9, mfc="none", mec="#ffcc00", mew=2.0,
                                   zorder=700, clip_on=False)
@@ -235,6 +241,14 @@ class StereonetRenderer:
         if self.errors:
             ax.text(-1.05, -1.07, "\n".join(self.errors), color="#b2182b", fontsize=fs,
                     va="bottom", ha="left", zorder=800)
+
+    @staticmethod
+    def _selection_on_circles(item) -> bool:
+        """Highlight selected planes on their great circles (S22): when the
+        great circles (or fault planes) are shown and the poles are not, rings
+        at the pole positions would mark empty places."""
+        shown = {lyr.kind for lyr in item.layers if lyr.visible and lyr.target == "stereonet"}
+        return bool(shown & {"great_circles", "fault_planes"}) and "poles" not in shown
 
     # ------------------------------------------------------------------ net
     def _draw_net(self, vs, view: View):
@@ -290,7 +304,7 @@ class StereonetRenderer:
             v = d.vectors if k != "slickenlines" else d.lines.vectors
             X, Y = view.project_axes(v)
             (h,) = ax.plot(X, Y, ls="none", marker=st.marker, ms=st.size, mfc=st.color,
-                           mec=edge_for(st.marker, st.color, st.edgecolor), mew=st.edgewidth, alpha=st.alpha, zorder=z, label=f"{name} ({layer.label.lower()})",
+                           mec=edge_for(st.marker, st.color, st.edgecolor), mew=st.edgewidth, alpha=st.alpha, zorder=z, label=f"{name} ({layer.legend_label})",
                            clip_on=False)
             self._move_axes(h, v)
             handles.append(h)
@@ -298,7 +312,7 @@ class StereonetRenderer:
             v = d.vectors if k == "great_circles" else d.planes.vectors
             X, Y = lower_great_circles(v, view)
             (h,) = ax.plot(X, Y, color=st.color, lw=st.width, ls=st.linestyle, alpha=st.alpha, zorder=z,
-                           label=f"{name} ({layer.label.lower()})")
+                           label=f"{name} ({layer.legend_label})")
             self._move_great_circles(h, v)
             handles.append(h)
         elif k == "contours":
@@ -672,9 +686,16 @@ class StereonetRenderer:
         that has the fields of project.ContourStyle; returns the contour set."""
         return self._contour(nodes, values, style, view, z)
 
-    def _label(self, X, Y, text, fs, z):
-        t = self.ax.text(float(X) + 0.03, float(Y) + 0.03, text, fontsize=fs, zorder=z + 1, clip_on=False)
-        t.set_path_effects([patheffects.withStroke(linewidth=2.5, foreground="white")])
+    def _label(self, X, Y, text, fs, z, below_left=False, box=False):
+        """Text next to a marker: above right (axes, σ, Vi), or below left
+        (``below_left``: the density maximum, so that it does not cover the
+        label of a σ1 or V1 at the same place; S32)."""
+        d = -0.03 if below_left else 0.03
+        t = self.ax.text(float(X) + d, float(Y) + d, text, fontsize=fs, zorder=z + 1, clip_on=False,
+                         ha="right" if below_left else "left", va="top" if below_left else "baseline",
+                         bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.75) if box else None)
+        if not box:
+            t.set_path_effects([patheffects.withStroke(linewidth=2.5, foreground="white")])
 
     # movers of common artists (rotation without redrawing)
     DRAFT_GREAT_CIRCLE_POINTS = 61  # per great circle while dragging (181 in a full draw)
@@ -747,7 +768,8 @@ class StereonetRenderer:
         t, p = vector_to_line(v)
         (h,) = self.ax.plot([X], [Y], marker="x", color="black", ms=8, mew=1.5, zorder=z + 1)
         self._move_axes(h, v)
-        self._label(X, Y, f"max {res.maximum:.3g} {res.units}\n{float(t):05.1f}/{float(p):04.1f}", fs - 1, z)
+        self._label(X, Y, f"max {res.maximum:.3g} {res.units}\n{float(t):05.1f}/{float(p):04.1f}", fs - 1, z,
+                    below_left=True, box=True)
 
     def _colorbar(self, cs, layer, item, fs):
         self.cax = self.ax.inset_axes([1.06, 0.02, 0.035, 0.38])
@@ -810,5 +832,5 @@ class StereonetRenderer:
             ax.plot(X[~good], Y[~good], ls="none", marker=st.unknown_marker, ms=4, mfc="white",
                     mec=st.color, zorder=z + 0.5)
         handles.append(Line2D([], [], color=st.color, marker=r"$\rightarrow$", ls="none", ms=10,
-                              label=f"{item.name} ({layer.label.lower()})"))
+                              label=f"{item.name} ({layer.legend_label})"))
         return handles

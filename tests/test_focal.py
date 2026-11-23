@@ -207,3 +207,41 @@ def test_polarity_fit_recovers_synthetic_mechanism():
     assert list(parse_polarities(["C", "u", "+", "D", "-"])) == [1, 1, 1, -1, -1]
     with pytest.raises(ValueError):
         parse_polarities(["X"])
+
+
+def test_isc_bad_rows_and_ndk_blank_lines():
+    # S27 (A. Endlein, a36)
+    from openstereo_plugins.seismology.focal import parse_isc_focal
+    lines = ISC.read_text().splitlines()
+    h = next(i for i, ln in enumerate(lines) if "EVENT_ID" in ln and "STRIKE" in ln)
+    f = lines[h + 1].split(",")
+    no_plane = ",".join(f[:20] + ["", "", ""] + f[23:])
+    bad_num = ",".join(f[:5] + ["abc"] + f[6:])
+    text = "\n".join(lines[:h + 2] + [no_plane, bad_num] + lines[h + 2:])
+    with pytest.raises(ValueError, match=f"line {h + 3}: no nodal plane"):
+        parse_isc_focal(text)
+    skipped = []
+    sols = parse_isc_focal(text, skipped)
+    assert len(sols) == 119
+    assert [i for i, _ in skipped] == [h + 3, h + 4] and "abc" in skipped[1][1]
+    # NDK: blank lines between (and inside) events are ignored; errors give file lines
+    ndk = NDK.read_text().splitlines()
+    spaced = "\n\n".join("\n".join(ndk[k:k + 5]) for k in range(0, len(ndk), 5)) + "\n\n\n"
+    assert len(parse_ndk(spaced)) == len(parse_ndk(NDK.read_text()))
+    broken = spaced.splitlines()
+    broken[6 + 3] = "xx " + broken[6 + 3][3:]  # 4th line of the 2nd event (line 10 of the file)
+    with pytest.raises(ValueError, match="starting at line 7"):
+        parse_ndk("\n".join(broken))
+
+
+def test_polarity_detection_matches_the_reader():
+    # S29 (A. Endlein, a36): the reader took + - 1 -1, the detection only C/D/U
+    from openstereo.core.io import parse_table
+    from openstereo_plugins.seismology.focal import parse_polarities
+    from openstereo_plugins.seismology.gui import looks_like_polarities
+    for codes in (["C", "D", "U"], ["+", "-", "+"], ["1", "-1", "1"], ["c", "-", "1"]):
+        t = parse_table("".join(f"{10 * i} {30 + i} {c}\n" for i, c in enumerate(codes)))
+        assert looks_like_polarities(t), codes
+        parse_polarities(t.str_column(2))
+    assert not looks_like_polarities(parse_table("10 30 1\n20 40 1\n"))  # weights, not polarities
+    assert not looks_like_polarities(parse_table("10 30 X\n20 40 C\n"))

@@ -293,3 +293,28 @@ def test_guess_spec_dec_inc_bedding():
     assert spec.kind == "pmag_di_bed"
     d = build_dataset(t, spec)
     assert d.kind == "directions" and d.has_bedding and len(d) == 80
+
+
+def test_magic_bom_and_combined_file(tmp_path):
+    # S28 (A. Endlein, a36): a UTF-8 BOM hid the 'tab' line, and only the
+    # first table of a combined file was read
+    from openstereo_plugins.paleomag.pmag_io import looks_like_magic, read_magic_tables
+    sites = (SAMPLES / "pmag_osler_sites_magic.txt").read_text(encoding="utf-8")
+    specs = (SAMPLES / "ams_dike_specimens_magic.txt").read_text(encoding="utf-8")
+    bom = tmp_path / "bom.txt"
+    bom.write_bytes(b"\xef\xbb\xbf" + sites.encode("utf-8"))
+    assert looks_like_magic(bom)
+    ds, _ = directions_from_magic(read_magic(bom), 0.0)
+    assert len(ds) == 30
+    comb = tmp_path / "combined.txt"
+    empty = "tab\tcontribution\nid\tversion\n"
+    comb.write_bytes(b"\xef\xbb\xbf" + (empty + ">>>>>>>>>>\n" + sites.rstrip("\n") + "\n>>>>>>>>>>\n"
+                                        + specs + ">>>>>>>>>>\n").encode("utf-8"))
+    assert [t.name for t in read_magic_tables(comb)] == ["sites", "specimens"]
+    with pytest.raises(ValueError, match="several MagIC tables.*sites, specimens"):
+        read_magic(comb)
+    ds2, _ = directions_from_magic(read_magic(comb, "sites"), 0.0)
+    assert np.allclose(ds2.vectors, ds.vectors)
+    ams, _ = ams_from_magic(read_magic(comb, "specimens"), 0.0)
+    ams0, _ = ams_from_magic(read_magic(SAMPLES / "ams_dike_specimens_magic.txt"), 0.0)
+    assert len(ams) == len(ams0)

@@ -29,6 +29,9 @@ class SlopeStyle:
     face_dip: float = opt(60.0, "Slope dip", "float", min=1.0, max=90.0, step=1.0)
     friction: float = opt(30.0, "Friction angle", "float", min=0.0, max=89.0, step=1.0)
     lateral_limit: float = opt(20.0, "Lateral limits (+/- deg)", "float", min=1.0, max=90.0, step=1.0)
+    planar_criterion: str = opt("daylight", "Planar sliding: daylight test", "choice", choices={
+        "daylight": "daylight envelope (apparent dip of the face; Dips)",
+        "face_dip": "dip of the face (Wyllie & Mah 2004)"})
     max_pairs: int = opt(200_000, "Max. plane pairs (wedges, direct toppling)", "int", min=100, max=5_000_000)
     seed: int = opt(0, "Random seed (pair sampling)", "int", min=0, max=2**31 - 1)
     show_planar: bool = opt(True, "Planar sliding", "bool")
@@ -51,7 +54,8 @@ class SlopeStyle:
 
     def params(self):
         from .analysis import SlopeParameters
-        return SlopeParameters(self.face_dipdir, self.face_dip, self.friction, self.lateral_limit)
+        return SlopeParameters(self.face_dipdir, self.face_dip, self.friction, self.lateral_limit,
+                               self.planar_criterion)
 
     def direct_analysis(self, data):
         from .analysis import direct_toppling
@@ -70,8 +74,11 @@ def report_rows(item) -> list:
             continue
         st = lyr.style
         p = st.params()
+        from .analysis import PLANAR_CRITERIA
         rows.append(("Kinematic analysis", f"slope {st.face_dipdir:05.1f}/{st.face_dip:04.1f}, "
-                                           f"φ = {st.friction:g}°, lateral limits ±{st.lateral_limit:g}°"))
+                                           f"φ = {st.friction:g}°, lateral limits ±{st.lateral_limit:g}°"
+                                           + (f"; planar sliding by the {PLANAR_CRITERIA[st.planar_criterion]}"
+                                              if st.show_planar else "")))
         if st.show_planar or st.show_wedge:
             res = kinematic_analysis(d.dipdir, d.dip, p, st.max_pairs, np.random.default_rng(st.seed))
             for k, (c, tot, pct) in res.summary().items():
@@ -100,7 +107,9 @@ def report_rows(item) -> list:
 # ---------------------------------------------------------------- interface (Qt imported only when used)
 def add_analysis(window, item, layer=None, values=None):
     """Add a kinematic-analysis layer to a dataset of planes; ``values`` =
-    (dip direction, dip, friction, lateral limit) skips the dialog."""
+    (dip direction, dip, friction, lateral limit[, planar criterion]) skips
+    the dialog (criterion: a key of analysis.PLANAR_CRITERIA, default
+    "daylight")."""
     from openstereo.project import Layer
     if item is None or item.kind != "planes":
         from PySide6.QtWidgets import QMessageBox
@@ -111,7 +120,8 @@ def add_analysis(window, item, layer=None, values=None):
         values = _dialog(window, item.name)
         if values is None:
             return None
-    st = SlopeStyle(face_dipdir=values[0], face_dip=values[1], friction=values[2], lateral_limit=values[3])
+    st = SlopeStyle(face_dipdir=values[0], face_dip=values[1], friction=values[2], lateral_limit=values[3],
+                    planar_criterion=values[4] if len(values) > 4 else "daylight")
     st.params()  # validates the values
     lyr = Layer("slope", st, True)
     window.ctl.add_layer(item, lyr)
@@ -120,7 +130,9 @@ def add_analysis(window, item, layer=None, values=None):
 
 
 def _dialog(window, name: str):
-    from PySide6.QtWidgets import QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QLabel
+    from PySide6.QtWidgets import QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QLabel
+
+    from .analysis import PLANAR_CRITERIA
 
     def spin(lo, hi, v):
         s = QDoubleSpinBox()
@@ -139,13 +151,21 @@ def _dialog(window, name: str):
     form.addRow("Slope face dip", dlg.dip)
     form.addRow("Friction angle φ", dlg.friction)
     form.addRow("Lateral limits (±)", dlg.lateral)
+    dlg.criterion = QComboBox()
+    for key, label in PLANAR_CRITERIA.items():  # the first (Dips) is the default
+        dlg.criterion.addItem(label, key)
+    dlg.criterion.setToolTip("Planar sliding: a plane daylights when it dips less than the apparent dip of the "
+                             "face in its own dip direction (pole inside the daylight envelope, as in Dips), "
+                             "or simply less than the face (Wyllie & Mah 2004)")
+    form.addRow("Planar sliding test", dlg.criterion)
     bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
     bb.accepted.connect(dlg.accept)
     bb.rejected.connect(dlg.reject)
     form.addRow(bb)
     if not dlg.exec():
         return None
-    return dlg.dipdir.value(), dlg.dip.value(), dlg.friction.value(), dlg.lateral.value()
+    return (dlg.dipdir.value(), dlg.dip.value(), dlg.friction.value(), dlg.lateral.value(),
+            dlg.criterion.currentData())
 
 
 def register(api):

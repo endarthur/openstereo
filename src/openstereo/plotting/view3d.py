@@ -340,7 +340,7 @@ class Sphere3DRenderer:
         if t.plugin != "OpenStereo":
             raise ValueError(f"{layer.label} has no 3-D representation")
         if k in ("poles", "points"):
-            return self._points(d.vectors, st, f"{name} ({layer.label.lower()})")
+            return self._points(d.vectors, st, f"{name} ({layer.legend_label})")
         if k == "slickenlines":
             return self._points(d.lines.vectors, st, f"{name} (slickenlines)")
         if k == "great_circles":
