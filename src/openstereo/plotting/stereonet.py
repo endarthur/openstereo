@@ -292,6 +292,10 @@ class StereonetRenderer:
             tw = item.terzaghi_weights()
             res = d.density(st.method, GRID_DETAIL[st.grid], weights=tw, **st.density_kwargs())
             cs = self._contour(res.nodes, res.values, st, view, z)
+            if res.method == "fisher" and len(res.params) == 2:  # automatic k
+                from ..core.density import K_RULES
+                handles.append(Line2D([], [], ls="none", label=f"{name} contours: k = {res.params[0]:.1f}\n"
+                                                               f"({K_RULES[res.params[1]]})"))
             if tw is not None:
                 tv = item.traverse
                 handles.append(Line2D([], [], ls="none", label=f"{name} contours Terzaghi-weighted "
@@ -305,7 +309,8 @@ class StereonetRenderer:
             e = d.eigen
             if e is None:
                 raise ValueError("eigenvectors need at least 3 measurements")
-            for i, c in enumerate((st.color1, st.color2, st.color3)):
+            for i in st.shown("pole"):
+                c = st.colors[i]
                 X, Y = view.project_axes(e.eigenvectors[i])
                 t, p = e.attitudes[i]
                 (h,) = ax.plot([X], [Y], ls="none", marker=st.marker, ms=st.size, mfc=c, mec=edge_for(st.marker, c, "black"),
@@ -315,11 +320,14 @@ class StereonetRenderer:
                 handles.append(h)
                 if st.labels:
                     self._label(X, Y, f"V{i + 1}", fs, z)
-            if st.girdle:
-                X, Y = lower_great_circles(e.eigenvectors[2][None], view)
-                (h,) = ax.plot(X, Y, color=st.girdle_color, lw=1.2, ls="--", zorder=z,
-                               label=f"{name} best-fit girdle")
-                self._move_great_circles(h, e.eigenvectors[2][None])
+            for i in st.shown("plane"):
+                v = e.eigenvectors[i][None]
+                t, p = e.attitudes[i]
+                what = " (best-fit girdle)" if i == 2 else ""
+                X, Y = lower_great_circles(v, view)
+                (h,) = ax.plot(X, Y, color=st.colors[i], lw=st.plane_width, ls=st.plane_linestyle, zorder=z,
+                               label=f"{name} plane ⊥ V{i + 1} {(t + 180) % 360:05.1f}/{90 - p:04.1f}{what}")
+                self._move_great_circles(h, v)
                 handles.append(h)
         elif k == "fisher":
             f = d.fisher(st.confidence)

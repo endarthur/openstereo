@@ -459,6 +459,35 @@ seguinte:
 * Modos: rápido (esfera + blit), esfera com redesenho completo, clássico
   (redesenho completo com `tricontourf`, o comportamento anterior).
 
+### 7.12 Pedidos do relatório do a36
+
+* **Autovetores**: ponto e plano (círculo máximo normal) para cada um de V1,
+  V2 e V3 (`EigenStyle.pole_v*`, `plane_v*`); o antigo "girdle" de projetos
+  até a38 vira `plane_v3`. O relatório lista os três planos.
+* **Suavização automática do núcleo de Fisher** (`core/density.py`,
+  `ContourStyle.k_rule`): Diggle & Fisher (1985), k que maximiza a
+  verossimilhança por validação cruzada (deixando um de fora), o mesmo
+  objetivo do `optimize_k` do auttitude/OS2 (tocher: k = 81,0), exato até
+  3000 medidas (matriz n×n); Robin & Jowett (1986), k = 2(1 + n/σ²). O k
+  usado aparece na legenda e no relatório.
+* **Desfazer/refazer** (`gui/undo.py`): em vez de um comando por ação,
+  instantâneos. `Controller.notify` agenda, ao fim da passada do laço de
+  eventos, a comparação do projeto com o último instantâneo; se mudou, um
+  passo com os dois estados vai para a `QUndoStack`. Os datasets são
+  imutáveis, então o instantâneo compartilha os objetos (com seus caches) e
+  copia só nomes, visibilidade, camadas, estilos e vista (~0,5 ms). Mudanças
+  seguidas da mesma camada ou da vista a menos de 1 s viram um passo só
+  (rolar um spin box). A rotação por arrasto é um passo. Abrir ou criar
+  projeto limpa o histórico; a seleção não faz parte dele.
+* **Projetos do OS2** (`plugins/openstereo2_import/`, de Arthur Endlein):
+  lê `.openstereo` empacotados ou com arquivos vinculados como o OS2 lia
+  (mesmo dialeto CSV, linhas de cabeçalho, notação, `.xlsx` pelo
+  `core/xlsx.py`), mapeia estilos e camadas e lista num relatório o que
+  mudou ou ficou de fora. O k automático do OS2 vira `k_rule =
+  "diggle_fisher"`. Testes em `tests/test_os2_import.py` com projetos
+  gravados pelo próprio OS2 (`tests/data/os2_import/`); as comparações
+  diretas com o OS2 e o auttitude ficaram na suíte do autor.
+
 ## 8. Plug-ins
 
 O programa-base tem as redes estereográficas, roseta, diagramas de fábrica,

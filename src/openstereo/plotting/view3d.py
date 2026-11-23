@@ -362,11 +362,12 @@ class Sphere3DRenderer:
             e = d.eigen
             if e is None:
                 raise ValueError("eigenvectors need at least 3 measurements")
-            labs = [f"V{i + 1} {t:05.1f}/{p:04.1f}" for i, (t, p) in enumerate(e.attitudes)]
-            out = self._arrows(e.eigenvectors, [st.color1, st.color2, st.color3], labs, name=name)
-            if st.girdle:
-                out += self._planes(e.eigenvectors[2][None], _Tmp(st.girdle_color, 1.5, "--", 1.0),
-                                    f"{name} best-fit girdle")
+            idx = st.shown("pole")
+            labs = [f"V{i + 1} {e.attitudes[i][0]:05.1f}/{e.attitudes[i][1]:04.1f}" for i in idx]
+            out = self._arrows(e.eigenvectors[idx], [st.colors[i] for i in idx], labs, name=name) if idx else []
+            for i in st.shown("plane"):
+                out += self._planes(e.eigenvectors[i][None], _Tmp(st.colors[i], st.plane_width, st.plane_linestyle, 1.0),
+                                    f"{name} plane ⊥ V{i + 1}" + (" (best-fit girdle)" if i == 2 else ""))
             return out
         if k == "fisher":
             f = d.fisher(st.confidence)

@@ -32,7 +32,7 @@ PARAMS = {
     "michael": {}, "fry": {}, "shan": {},
     "spang": dict(alpha_deg=30.0, pt_weighting="sg2ps"),
     "turner": dict(alpha_deg=30.0, pt_weighting="sg2ps"),
-    "vavrycuk": dict(friction=0.6, optimize_friction=False, seed=1, max_iter=100),  # no SG2PS reference
+    "vavrycuk": dict(friction=0.6, optimize_friction=False, plane_seed=1, max_iter=100),  # no SG2PS reference
 }
 
 
@@ -228,7 +228,7 @@ def test_vavrycuk_identifies_fault_planes():
     from openstereo.core.paleostress import fault_instability
     n1, s1, swap, S, Q = _focal_synthetic(3)
     r = invert(n1, s1, np.ones(len(n1), bool), "vavrycuk", friction=0.6, optimize_friction=False,
-               seed=1, max_iter=100)
+               plane_seed=1, max_iter=100)
     sec = np.zeros(len(n1), bool)
     sec[r.info["second_plane"]] = True
     assert r.info["converged"] and r.info["iterations"] <= 5
@@ -304,3 +304,31 @@ def test_tendency_contours_drawn(faults):
     lyr.style.tendency_custom_levels = "0, 2"
     r.draw(p)
     assert any("between 0 and 1" in e for e in r.errors)
+
+
+def test_vavrycuk_bootstrap_seeds_do_not_collide():
+    """S3 (a36 report, A. Endlein): the plane-choice seed of Vavryčuk's
+    inversion used to be passed as ``seed``, which overwrote the bootstrap
+    seed and left invert() without one - every replicate failed."""
+    from openstereo.core.faults import slip_vectors
+    from openstereo.core.orientation import line_to_vector
+    from openstereo.project import PaleostressStyle
+    n1, s1, swap, S, Q = _focal_synthetic(3, n=40)
+    dd, dip = vector_to_line(-n1)  # downward normal -> pole trend/plunge
+    dd, dip = (dd + 180.0) % 360.0, 90.0 - dip
+    tr, pl = vector_to_line(np.where(s1[:, 2:3] > 0, -s1, s1))
+    sense = ["N" if z < 0 else "I" for z in s1[:, 2]]
+    fs = FaultSet(dd, dip, tr, pl, sense)
+    assert np.allclose(slip_vectors(dd, dip, tr, pl, sense)[1], s1, atol=1e-6)
+    st = PaleostressStyle(method="vavrycuk", n_boot=30, boot_seed=5, plane_seed=2)
+    kw = st.bootstrap_kwargs()
+    assert kw["seed"] == 5 and kw["plane_seed"] == 2
+    b1 = fs.paleostress_bootstrap("vavrycuk", **kw)
+    assert b1.failed == 0 and b1.axes.shape == (30, 3, 3) and b1.seed == 5
+    fs2 = FaultSet(dd, dip, tr, pl, sense)  # fresh cache: same seeds give the same clouds
+    b2 = fs2.paleostress_bootstrap("vavrycuk", **kw)
+    assert np.array_equal(b1.axes, b2.axes)
+    st.boot_seed = 6
+    b3 = fs2.paleostress_bootstrap("vavrycuk", **st.bootstrap_kwargs())
+    assert not np.array_equal(b1.axes, b3.axes)
+    assert fs.paleostress("vavrycuk", **st.inversion_kwargs()).info["plane_seed"] == 2

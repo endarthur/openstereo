@@ -317,12 +317,14 @@ def invert(n_all: np.ndarray, s_all: np.ndarray, known: np.ndarray, method: str,
            alpha_deg: float | None = None, lam: float | None = None,
            max_iter: int | None = None, tol: float | None = None,
            pt_weighting: str | None = None, friction: float | None = None,
-           optimize_friction: bool | None = None, seed: int | None = None) -> StressResult:
+           optimize_friction: bool | None = None, plane_seed: int | None = None) -> StressResult:
     """Run ``method`` on faults with normals ``n_all`` and slip ``s_all``.
 
     ``known`` marks faults with known sense. Parameters: ``alpha_deg`` for
     spang/turner (angle between sigma1 and the fault plane), ``lam`` for
-    angelier/mostafa (Angelier: sqrt(3)/2), ``max_iter``/``tol`` for mostafa.
+    angelier/mostafa (Angelier: sqrt(3)/2), ``max_iter``/``tol`` for mostafa,
+    ``friction``/``optimize_friction``/``plane_seed`` (seed of the random first
+    choice of nodal planes)/``max_iter`` for vavrycuk.
     """
     n_all = normalize(np.asarray(n_all, float))
     s_all = normalize(np.asarray(s_all, float))
@@ -342,12 +344,12 @@ def invert(n_all: np.ndarray, s_all: np.ndarray, known: np.ndarray, method: str,
     if method == "vavrycuk":
         if len(idx_known) < 5:
             raise ValueError("Vavryčuk (2014) needs at least 5 mechanisms")
-        if friction is None or optimize_friction is None or seed is None or max_iter is None:
-            raise ValueError("Vavryčuk (2014) needs friction, optimize_friction, seed and max_iter")
+        if friction is None or optimize_friction is None or plane_seed is None or max_iter is None:
+            raise ValueError("Vavryčuk (2014) needs friction, optimize_friction, plane_seed and max_iter")
         frictions = np.round(np.arange(0.2, 1.2001, 0.05), 2) if optimize_friction else [float(friction)]
         best = None
         for mu in frictions:
-            out = _vavrycuk(nk, sk, float(mu), max_iter, np.random.default_rng(seed))
+            out = _vavrycuk(nk, sk, float(mu), max_iter, np.random.default_rng(plane_seed))
             # rank converged runs first: a run whose plane choice keeps oscillating
             # can show a spuriously high mean instability (found in synthetic tests)
             score = (bool(out[4]), float(out[2].mean()))
@@ -359,7 +361,7 @@ def invert(n_all: np.ndarray, s_all: np.ndarray, known: np.ndarray, method: str,
         n_use[idx_known] = n_sel
         s_use[idx_known] = s_sel
         info.update(friction=mu, friction_optimized=bool(optimize_friction), mean_instability=score,
-                    iterations=it, converged=conv, seed=seed,
+                    iterations=it, converged=conv, plane_seed=plane_seed,
                     second_plane=idx_known[second], instability=inst, normals=n_sel, slips=s_sel)
         return _result(method, T, None, n_use, s_use, idx_known, info)
     if method == "michael":

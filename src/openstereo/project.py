@@ -78,11 +78,14 @@ class ContourStyle:
         "fisher": "Fisher kernel", "cosine": "Cosine sums", "cone_area": "Counting cone (% area)",
         "cone_angle": "Counting cone (angle)", "kamb": "Kamb (sigma)",
         "dips_fisher": "Fisher, DIPS (Diederichs 1990; uses cone area)"})
-    k: float = opt(100.0, "Fisher k", "float", min=1.0, max=1000.0, step=5.0)
+    k_rule: str = opt("fixed", "Fisher k", "choice", choices={
+        "fixed": "fixed value (below)", "diggle_fisher": "automatic: Diggle & Fisher (1985)",
+        "robin_jowett": "automatic: Robin & Jowett (1986), 2(1 + n/σ²)"})
+    k: float = opt(100.0, "Fisher k (fixed)", "float", min=1.0, max=1000.0, step=5.0)
     exponent: float = opt(20.0, "Cosine exponent", "float", min=1.0, max=500.0, step=1.0)
     area_percent: float = opt(1.0, "Cone area (%) (counting cone, DIPS)", "float", min=0.1, max=20.0, step=0.1)
     angle_deg: float = opt(10.0, "Cone angle (deg)", "float", min=1.0, max=45.0, step=0.5)
-    sigma: float = opt(3.0, "Kamb sigma", "float", min=1.0, max=10.0, step=0.5)
+    sigma: float = opt(3.0, "Kamb sigma (Kamb, Robin & Jowett)", "float", min=1.0, max=10.0, step=0.5)
     grid: str = opt("medium", "Grid detail", "choice", choices=GRID_LABELS)
     levels: str = opt("zero-max", "Levels", "choice", choices={
         "zero-max": "zero to maximum", "min-max": "minimum to maximum", "custom": "custom list"})
@@ -98,7 +101,9 @@ class ContourStyle:
 
     def density_kwargs(self) -> dict:
         return {
-            "fisher": {"k": self.k},
+            "fisher": ({"k": self.k} if self.k_rule == "fixed" else
+                       {"k": self.k_rule, "sigma": self.sigma} if self.k_rule == "robin_jowett" else
+                       {"k": self.k_rule}),
             "cosine": {"exponent": self.exponent},
             "cone_area": {"area_percent": self.area_percent},
             "dips_fisher": {"area_percent": self.area_percent},
@@ -152,9 +157,23 @@ class EigenStyle:
     color1: str = opt("#d62728", "Colour V1", "color")
     color2: str = opt("#2ca02c", "Colour V2", "color")
     color3: str = opt("#1f77b4", "Colour V3", "color")
-    girdle: bool = opt(False, "Best-fit girdle (plane normal to V3)", "bool")
-    girdle_color: str = opt("#1f77b4", "Girdle colour", "color")
+    pole_v1: bool = opt(True, "V1 as a point", "bool")
+    pole_v2: bool = opt(True, "V2 as a point", "bool")
+    pole_v3: bool = opt(True, "V3 as a point", "bool")
+    plane_v1: bool = opt(False, "Plane normal to V1", "bool")
+    plane_v2: bool = opt(False, "Plane normal to V2", "bool")
+    plane_v3: bool = opt(False, "Plane normal to V3 (best-fit girdle)", "bool")
+    plane_width: float = opt(1.2, "Plane line width", "float", min=0.2, max=6.0, step=0.1)
+    plane_linestyle: str = opt("--", "Plane line style", "choice", choices=LINESTYLES)
     labels: bool = opt(True, "Labels", "bool")
+
+    def shown(self, what: str) -> list[int]:
+        """Indices (0-2) of the eigenvectors drawn as points ("pole") or planes ("plane")."""
+        return [i for i in range(3) if getattr(self, f"{what}_v{i + 1}")]
+
+    @property
+    def colors(self) -> tuple[str, str, str]:
+        return self.color1, self.color2, self.color3
 
 
 @dataclass
@@ -290,7 +309,7 @@ class PaleostressStyle:
             return {"lam": self.lam, "max_iter": self.max_iter, "tol": self.tol}
         if m == "vavrycuk":
             return {"friction": self.friction, "optimize_friction": self.optimize_friction,
-                    "seed": self.plane_seed, "max_iter": self.max_iter}
+                    "plane_seed": self.plane_seed, "max_iter": self.max_iter}
         return {}
 
 
@@ -440,7 +459,10 @@ class Layer:
         except KeyError:
             raise KeyError(f"unknown layer style {d['style_type']!r}") from None
         known = {f.name for f in fields(style_cls)}
-        style = style_cls(**{k: v for k, v in d["style"].items() if k in known})
+        values = dict(d["style"])
+        if style_cls is EigenStyle and "girdle" in values:  # up to 3.0.0a38: girdle = plane normal to V3
+            values.setdefault("plane_v3", bool(values["girdle"]))
+        style = style_cls(**{k: v for k, v in values.items() if k in known})
         return cls(d["kind"], style, d["visible"])
 
 

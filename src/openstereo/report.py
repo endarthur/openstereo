@@ -51,8 +51,9 @@ def item_report(item) -> str:
             rows.append(_row(f"V{i + 1} ({what})", f"{_att(e.eigenvectors[i])}{extra} &nbsp; S{i + 1} = {e.eigenvalues[i]:.4f}"))
         rows.append(_row("Woodcock K, C", f"{e.K:.3f}, {e.C:.3f}"))
         rows.append(_row("Vollmer P, G, R, B", f"{e.P:.3f}, {e.G:.3f}, {e.R:.3f}, {e.B:.3f}"))
-        if d.kind != "lines":
-            rows.append(_row("Best-fit girdle (plane ⊥ V3)", _att_plane(e.eigenvectors[2])))
+        for i in range(3):
+            rows.append(_row(f"Plane ⊥ V{i + 1}" + (" (best-fit girdle)" if i == 2 else ""),
+                             _att_plane(e.eigenvectors[i])))
         fl = item.layer("fisher")
         conf = fl.style.confidence if fl is not None else 0.95
         f = vec_data.fisher(conf)
@@ -70,6 +71,10 @@ def item_report(item) -> str:
             rows.append(_row("Density maximum",
                              f"{res.maximum:.3g} {res.units} at {_att(v)} ({st.method}, {st.grid} grid"
                              + (f", plateau of {ntop} nodes" if ntop > 1 else "") + ")"))
+            if res.method == "fisher":
+                from .core.density import K_RULES
+                rows.append(_row("Fisher kernel k", f"{res.params[0]:.1f}"
+                                 + (f" ({K_RULES[res.params[1]]})" if len(res.params) == 2 else " (fixed)")))
     if d.kind == "faults":
         n, s, known, misfit = d.kinematics
         rows.append(_row("Faults with known sense", f"{known.sum()} of {len(d)}"))

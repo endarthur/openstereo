@@ -153,6 +153,15 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         self._act(m, _("&Quit"), self.close, QKeySequence.StandardKey.Quit)
 
+        m = mb.addMenu(_("&Edit"))
+        undo = self.ctl.history.stack.createUndoAction(self, _("&Undo"))
+        undo.setShortcut(QKeySequence.StandardKey.Undo)
+        redo = self.ctl.history.stack.createRedoAction(self, _("&Redo"))
+        redo.setShortcut(QKeySequence.StandardKey.Redo)
+        m.addAction(undo)
+        m.addAction(redo)
+        self.undo_action, self.redo_action = undo, redo
+
         m = mb.addMenu(_("&Data"))
         self._act(m, _("Subset from selection"), lambda: self.ctl.subset_from_selection(True), "Ctrl+D")
         self._act(m, _("Subset from unselected"), lambda: self.ctl.subset_from_selection(False))

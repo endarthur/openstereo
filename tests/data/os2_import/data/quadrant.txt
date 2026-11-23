@@ -1,0 +1,8 @@
+# strike and dip with quadrants; the fourth row is invalid (80W) and OS2 skips it
+N30E;45SE
+N60W;30NE
+30;45SE
+S10W;80W
+120;30
+S45E;60SW
+N90E;20S

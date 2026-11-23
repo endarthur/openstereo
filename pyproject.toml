@@ -27,7 +27,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 openstereo = ["resources/*.svg", "resources/sample_data/*.txt",
-              "plugins/*.py", "plugins/*/*.py", "plugins/*/sample_data/*",
+              "plugins/*.py", "plugins/*/*.py", "plugins/*/*.json", "plugins/*/sample_data/*",
               "locale/*.po", "locale/*.pot", "plugins/*/locale/*.po", "plugins/*/locale/*.pot"]
 
 [tool.pytest.ini_options]

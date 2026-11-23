@@ -15,7 +15,7 @@ import re
 import xml.etree.ElementTree as ET
 import zipfile
 
-__all__ = ["is_xlsx", "is_old_xls", "sheet_names", "read_sheet"]
+__all__ = ["is_xlsx", "is_old_xls", "sheet_names", "read_sheet", "read_grid"]
 
 _M = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 _R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -112,13 +112,8 @@ def sheet_names(raw: bytes) -> list[str]:
         return [name for name, _ in _sheets(z)]
 
 
-def read_sheet(raw: bytes, sheet: str | None = None) -> tuple[list[list[str]], list[int], str]:
-    """Rows of one worksheet (the first when ``sheet`` is None) as strings.
-
-    Returns ``(rows, row_numbers, sheet_name)``: empty rows are dropped,
-    ``row_numbers`` are the 1-based spreadsheet row numbers, and trailing
-    empty cells are removed from each row.
-    """
+def _cells(raw: bytes, sheet: str | None) -> tuple[dict[int, dict[int, str]], str]:
+    """Non-empty cells of a worksheet: {1-based row: {0-based column: text}}."""
     with _open(raw) as z:
         sheets = _sheets(z)
         if sheet is None:
@@ -143,14 +138,35 @@ def read_sheet(raw: bytes, sheet: str | None = None) -> tuple[list[list[str]], l
         for c in r.findall("m:c", _NS):
             ci = _col_index(c.get("r")) if c.get("r") else cj
             cj = ci + 1
-            text = _cell_text(c, shared).strip()
-            if text:
+            text = _cell_text(c, shared)
+            if text.strip():
                 cells[ci] = text
         if cells:
             by_row[ri] = cells
+    return by_row, sheet
+
+
+def read_sheet(raw: bytes, sheet: str | None = None) -> tuple[list[list[str]], list[int], str]:
+    """Rows of one worksheet (the first when ``sheet`` is None) as strings.
+
+    Returns ``(rows, row_numbers, sheet_name)``: empty rows are dropped,
+    ``row_numbers`` are the 1-based spreadsheet row numbers, cells are
+    stripped and trailing empty cells are removed from each row.
+    """
+    by_row, sheet = _cells(raw, sheet)
     rows, numbers = [], []
     for ri in sorted(by_row):
         cells = by_row[ri]
-        rows.append([cells.get(j, "") for j in range(max(cells) + 1)])
+        rows.append([cells.get(j, "").strip() for j in range(max(cells) + 1)])
         numbers.append(ri)
     return rows, numbers, sheet
+
+
+def read_grid(raw: bytes, sheet: str | None = None) -> tuple[list[list[str]], str]:
+    """The whole worksheet as a rectangular grid from row 1 and column A
+    (empty rows and cells as ""), cell texts as stored - like xlrd's
+    ``row_values``. Returns ``(grid, sheet_name)``."""
+    by_row, sheet = _cells(raw, sheet)
+    nrows = max(by_row, default=0)
+    width = max((max(c) + 1 for c in by_row.values()), default=0)
+    return [[by_row.get(i, {}).get(j, "") for j in range(width)] for i in range(1, nrows + 1)], sheet

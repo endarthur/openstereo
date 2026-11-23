@@ -22,6 +22,18 @@ distribution (MUD): the value expected for an isotropic sample is 1.
 For the counting cone with 1 % area, MUD equals the traditional
 "% per 1 % area" value.
 
+Automatic smoothing of the Fisher kernel (``k`` given as a rule name, see
+``K_RULES``):
+
+``diggle_fisher``  k maximising the leave-one-out likelihood of the kernel
+                   estimate (Diggle & Fisher 1985), as OpenStereo 2 did
+                   (auttitude ``SphericalGrid.optimize_k``); exact, O(n^2),
+                   up to ``DIGGLE_FISHER_MAX_N`` measurements; computed
+                   on the unweighted data (also when Terzaghi weights are
+                   used for the density itself).
+``robin_jowett``   k = 2 (1 + n / sigma^2) (Robin & Jowett 1986; Vollmer's
+                   1995 "exponential Kamb"), sigma as for the Kamb method.
+
 Expected kernel values under a uniform distribution (|c| ~ U(0, 1)):
     fisher: (1 - e^-k) / k     cosine: 1 / (m + 1)     cone(theta): 1 - cos(theta)
 """
@@ -37,6 +49,9 @@ from .orientation import normalize
 
 __all__ = [
     "METHODS",
+    "K_RULES",
+    "diggle_fisher_k",
+    "robin_jowett_k",
     "fibonacci_hemisphere",
     "DensityResult",
     "density",
@@ -52,6 +67,71 @@ METHODS = {
 }
 
 _CHUNK_ELEMENTS = 4_000_000  # max nodes*data entries held in memory at once
+
+K_RULES = {
+    "diggle_fisher": "Diggle & Fisher (1985) cross-validation",
+    "robin_jowett": "Robin & Jowett (1986), k = 2(1 + n/σ²)",
+}
+DIGGLE_FISHER_MAX_N = 3000  # the n x n matrix of |cos| is kept in memory (72 MB)
+_DF_CACHE: dict = {}
+
+
+def robin_jowett_k(n: float, sigma: float) -> float:
+    """k = 2 (1 + n / sigma^2): the exponential kernel equivalent of a Kamb
+    counting cone for ``sigma`` standard deviations (Robin & Jowett 1986)."""
+    if n <= 0 or sigma <= 0:
+        raise ValueError("Robin & Jowett's k needs n > 0 and sigma > 0")
+    return 2.0 * (1.0 + n / sigma ** 2)
+
+
+def diggle_fisher_k(vectors: np.ndarray, k_min: float = 0.05, k_max: float = 5000.0) -> float:
+    """Fisher-kernel k by likelihood cross-validation (Diggle & Fisher 1985).
+
+    Maximises sum_i log( 1/(n-1) sum_{j != i} C(k) exp(k |v_i . v_j|) ),
+    C(k) = k / (4 pi sinh k), over log k: a coarse scan, then golden-section
+    search around the best point. Same objective as auttitude's
+    ``SphericalGrid.optimize_k`` (OpenStereo 2's automatic k); no scipy.
+    """
+    v = normalize(np.asarray(vectors, float))
+    n = len(v)
+    if n < 3:
+        raise ValueError("automatic k (Diggle & Fisher) needs at least 3 measurements")
+    if n > DIGGLE_FISHER_MAX_N:
+        raise ValueError(f"automatic k (Diggle & Fisher) is limited to {DIGGLE_FISHER_MAX_N} measurements "
+                         f"(this dataset has {n}); use Robin & Jowett's rule or a fixed k")
+    key = (v.shape, hash(v.tobytes()))
+    if key in _DF_CACHE:
+        return _DF_CACHE[key]
+    c = np.abs(np.clip(v @ v.T, -1.0, 1.0)) - 1.0
+    np.fill_diagonal(c, -np.inf)  # leave one out: exp(-inf) = 0
+
+    def neg_loglik(logk: float) -> float:
+        k = float(np.exp(logk))
+        log_c = np.log(k) - np.log(4.0 * np.pi) - (k + np.log1p(-np.exp(-2.0 * k)) - np.log(2.0))
+        s = np.exp(k * c).sum(axis=1)  # kernel scaled by e^-k to avoid overflow
+        if np.any(s <= 0.0):
+            return np.inf
+        return -float(np.sum(np.log(s) + k + log_c - np.log(n - 1.0)))
+
+    xs = np.linspace(np.log(k_min), np.log(k_max), 25)
+    ys = [neg_loglik(x) for x in xs]
+    j = int(np.argmin(ys))
+    lo, hi = xs[max(j - 1, 0)], xs[min(j + 1, len(xs) - 1)]
+    g = (np.sqrt(5.0) - 1.0) / 2.0
+    a, b = hi - g * (hi - lo), lo + g * (hi - lo)
+    fa, fb = neg_loglik(a), neg_loglik(b)
+    while hi - lo > 1e-3:  # k to 0.1 %
+        if fa < fb:
+            hi, b, fb = b, a, fa
+            a = hi - g * (hi - lo)
+            fa = neg_loglik(a)
+        else:
+            lo, a, fa = a, b, fb
+            b = lo + g * (hi - lo)
+            fb = neg_loglik(b)
+    k = float(np.exp((lo + hi) / 2.0))
+    _DF_CACHE[key] = k
+    return k
 
 
 def fibonacci_hemisphere(n_nodes: int) -> np.ndarray:
@@ -155,7 +235,7 @@ def density(
     method: str,
     n_nodes: int,
     *,
-    k: float | None = None,
+    k: float | str | None = None,
     exponent: float | None = None,
     area_percent: float | None = None,
     angle_deg: float | None = None,
@@ -164,7 +244,9 @@ def density(
 ) -> DensityResult:
     """Evaluate the density of axial unit vectors ``data`` (N, 3).
 
-    The parameter required by ``method`` must be given explicitly.
+    The parameter required by ``method`` must be given explicitly. For
+    ``fisher``, ``k`` may be a rule of ``K_RULES`` (``robin_jowett`` also
+    needs ``sigma``); the k used is the first entry of ``params``.
     ``weights`` (e.g. Terzaghi): each vector counts ``w`` times and the
     normalisation uses sum(w) instead of N, so 1 MUD still means a uniform
     distribution. Not defined for the Kamb method (its sigma assumes counts).
@@ -183,12 +265,23 @@ def density(
     nodes = fibonacci_hemisphere(n_nodes)
 
     if method == "fisher":
+        rule = None
+        if isinstance(k, str):
+            rule = k
+            if rule == "diggle_fisher":
+                k = diggle_fisher_k(data)
+            elif rule == "robin_jowett":
+                if sigma is None:
+                    raise ValueError("Robin & Jowett's k needs sigma")
+                k = robin_jowett_k(n, sigma)
+            else:
+                raise ValueError(f"unknown rule for k {rule!r}; choose from {list(K_RULES)}")
         if k is None or k <= 0:
             raise ValueError("fisher method needs k > 0")
         counts = _kernel_sum(nodes, data, lambda c: np.exp(k * (c - 1.0)), weights)
         expected = (1.0 - np.exp(-k)) / k
         values = counts / (n * expected)
-        units, params = "MUD", (k,)
+        units, params = "MUD", ((k,) if rule is None else (k, rule))
     elif method == "cosine":
         if exponent is None or exponent <= 0:
             raise ValueError("cosine method needs exponent > 0")

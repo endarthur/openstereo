@@ -869,7 +869,7 @@ def test_translated_menus(window):
     try:
         w2 = MainWindow()
         titles = [a.text() for a in w2.menuBar().actions()]
-        assert titles[:2] == ["&Arquivo", "&Dados"] and "Aj&uda" in titles
+        assert titles[:3] == ["&Arquivo", "&Editar", "&Dados"] and "Aj&uda" in titles
         from PySide6.QtWidgets import QMenu
         menus = {m.title(): m for m in w2.findChildren(QMenu)}
         assert "Intersecções…" in [a.text() for a in menus["&Dados"].actions()]
@@ -973,3 +973,95 @@ def test_rotation_modes(window, mode):
     st.reset_rotation()
     st.set_rotation_mode("blit")
     _process(app)
+
+
+def test_open_openstereo2_project(window, monkeypatch):
+    """File > Open data on an OpenStereo 2 project (plugin openstereo2_import)."""
+    w, app = window
+    from openstereo_plugins.openstereo2_import import dialogs as d2
+    reports = []
+    monkeypatch.setattr(d2.ReportDialog, "exec", lambda self: reports.append(self) or 1)
+    monkeypatch.setattr(d2, "ask_replace_or_add", lambda window: "replace")
+    monkeypatch.setattr(w, "_confirm_discard", lambda *a: True)
+    w.open_data(Path(__file__).parent / "data" / "os2_import" / "projs" / "every_type_linked.openstereo")
+    _process(app)
+    names = [it.name for it in w.ctl.project.items]
+    assert len(names) == 14 and names[0] == "Tocher (planes)" and reports
+    assert w.ctl.project.view.projection == "equal-angle" and w.stereo.renderer.errors == []
+    w.ctl.project.view.projection, w.ctl.project.view.hemisphere = "equal-area", "lower"
+    w.stereo.reset_rotation()
+    w.ctl.modified = False
+
+
+def test_undo_redo(window, monkeypatch):
+    """Edit > Undo / Redo: adding and removing datasets, style changes (fast
+    successive changes of one layer are one step), rotation and digitizing."""
+    import time
+    from openstereo.gui import undo as U
+    w, app = window
+    ctl = w.ctl
+    ctl.new_project()
+    _process(app)
+    stack = ctl.history.stack
+    assert stack.count() == 0 and not w.undo_action.isEnabled()
+    a = ctl.add_item("tocher", build_dataset(read_table(DATA / "tocher.txt"), ImportSpec("planes_dd", [0, 1])))
+    _process(app)
+    assert stack.count() == 1 and stack.text(0) == "add dataset" and w.undo_action.isEnabled()
+    poles = a.layer("poles")
+    for size in (5.0, 6.0, 7.0):  # spin box steps: merged
+        poles.style.size = size
+        ctl.notify()
+        _process(app)
+    assert stack.count() == 2
+    monkeypatch.setattr(U, "MERGE_SECONDS", 0.0)
+    poles.style.color = "#00ff00"
+    ctl.notify()
+    _process(app)
+    assert stack.count() == 3
+    ctl.project.view.rotation = rotation_about_x(30.0)
+    ctl.notify()
+    _process(app)
+    assert stack.text(3) == "rotation"
+    ctl.remove_item(a)
+    _process(app)
+    assert ctl.project.items == [] and stack.count() == 5
+    # undo everything, step by step
+    stack.undo()
+    _process(app)
+    b = ctl.project.items[0]
+    assert b.uid == a.uid and b is not a and b.data is a.data  # dataset shared, not copied
+    stack.undo()
+    _process(app)
+    assert np.allclose(ctl.project.view.rotation, np.eye(3))
+    stack.undo()
+    assert ctl.project.items[0].layer("poles").style.color != "#00ff00"
+    stack.undo()
+    assert ctl.project.items[0].layer("poles").style.size not in (5.0, 6.0, 7.0)
+    stack.undo()
+    _process(app)
+    assert ctl.project.items == [] and not stack.canUndo()
+    assert stack.count() == 5  # undoing does not add steps
+    for _ in range(5):
+        stack.redo()
+    _process(app)
+    assert ctl.project.items == [] and not np.allclose(ctl.project.view.rotation, np.eye(3))
+    stack.undo()
+    _process(app)
+    b = ctl.project.items[0]
+    assert b.layer("poles").style.color == "#00ff00" and b.layer("poles").style.size == 7.0
+    assert ctl.current_item is None or ctl.current_item in ctl.project.items
+    # a new edit after undo drops the redo steps
+    ctl.rename(b, "renamed")
+    _process(app)
+    assert not stack.canRedo() and stack.text(stack.count() - 1) == "change of renamed"
+    # a new project forgets the history
+    ctl.new_project()
+    _process(app)
+    assert stack.count() == 0
+    ctl.project.view.rotation = np.eye(3).tolist()
+    w.ctl.modified = False
+
+
+def rotation_about_x(deg):
+    from openstereo.core.projection import rotation_matrix
+    return rotation_matrix(np.array([1.0, 0.0, 0.0]), np.radians(deg)).tolist()

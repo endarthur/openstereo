@@ -95,11 +95,15 @@ ziglang. Não dá para rodar o resultado aqui: o teste é o usuário no Windows.
   ficam aqui**, nunca nas funções numéricas.
 * `plotting/` — renderizadores matplotlib (sem Qt); `gui/` — PySide6.
 * `report.py` — relatório HTML (aba Statistics).
+* Desfazer/refazer (`gui/undo.py`): instantâneos do projeto gravados em
+  `Controller.notify`; toda edição precisa terminar em `notify()` (ou
+  `notify_structure()`) e não pode alterar um dataset no lugar.
 * **Plug-ins** (guia: `docs/PLUGINS.md`): `registry.py` (registros, sem Qt) e
   `plugin_loader.py`. O programa-base é redes, roseta, fábrica, 3D,
-  estatística, falhas e paleotensão; **sismologia, paleomag e análise
-  cinemática de taludes são plug-ins** em `src/openstereo/plugins/seismology/`,
-  `paleomag/` e `kinematics/` (ciência, desenho, GUI e dados de exemplo dentro
+  estatística, falhas e paleotensão; **sismologia, paleomag, análise
+  cinemática de taludes e importação de projetos do OS2 são plug-ins** em
+  `src/openstereo/plugins/seismology/`, `paleomag/`, `kinematics/` e
+  `openstereo2_import/` (ciência, desenho, GUI e dados de exemplo dentro
   de cada um; a análise cinemática faz planar, cunha, tombamento flexural e
   direto numa camada `slope`, tudo ligado por padrão). O núcleo não importa
   nada dos plug-ins nem testa `kind` deles: o que for específico entra por um

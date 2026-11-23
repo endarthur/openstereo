@@ -599,6 +599,18 @@ msgid "&Quit"
 msgstr ""
 
 #: gui/main_window.py
+msgid "&Edit"
+msgstr ""
+
+#: gui/main_window.py
+msgid "&Undo"
+msgstr ""
+
+#: gui/main_window.py
+msgid "&Redo"
+msgstr ""
+
+#: gui/main_window.py
 msgid "&Data"
 msgstr ""
 
@@ -1427,6 +1439,35 @@ msgstr ""
 msgid "Dark"
 msgstr ""
 
+#: gui/undo.py
+msgid "add dataset"
+msgstr ""
+
+#: gui/undo.py
+msgid "remove dataset"
+msgstr ""
+
+#: gui/undo.py
+msgid "change datasets"
+msgstr ""
+
+#: gui/undo.py
+msgid "rotation"
+msgstr ""
+
+#: gui/undo.py
+msgid "view settings"
+msgstr ""
+
+#: gui/undo.py
+#, python-brace-format
+msgid "change of {name}"
+msgstr ""
+
+#: gui/undo.py
+msgid "changes"
+msgstr ""
+
 #: importers.py
 msgid "Planes - dip direction / dip"
 msgstr ""
@@ -1640,6 +1681,22 @@ msgid "Fisher k"
 msgstr ""
 
 #: project.py
+msgid "fixed value (below)"
+msgstr ""
+
+#: project.py
+msgid "automatic: Diggle & Fisher (1985)"
+msgstr ""
+
+#: project.py
+msgid "automatic: Robin & Jowett (1986), 2(1 + n/σ²)"
+msgstr ""
+
+#: project.py
+msgid "Fisher k (fixed)"
+msgstr ""
+
+#: project.py
 msgid "Cosine exponent"
 msgstr ""
 
@@ -1652,7 +1709,7 @@ msgid "Cone angle (deg)"
 msgstr ""
 
 #: project.py
-msgid "Kamb sigma"
+msgid "Kamb sigma (Kamb, Robin & Jowett)"
 msgstr ""
 
 #: project.py
@@ -1784,11 +1841,35 @@ msgid "Colour V3"
 msgstr ""
 
 #: project.py
-msgid "Best-fit girdle (plane normal to V3)"
+msgid "V1 as a point"
 msgstr ""
 
 #: project.py
-msgid "Girdle colour"
+msgid "V2 as a point"
+msgstr ""
+
+#: project.py
+msgid "V3 as a point"
+msgstr ""
+
+#: project.py
+msgid "Plane normal to V1"
+msgstr ""
+
+#: project.py
+msgid "Plane normal to V2"
+msgstr ""
+
+#: project.py
+msgid "Plane normal to V3 (best-fit girdle)"
+msgstr ""
+
+#: project.py
+msgid "Plane line width"
+msgstr ""
+
+#: project.py
+msgid "Plane line style"
 msgstr ""
 
 #: project.py

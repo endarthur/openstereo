@@ -40,7 +40,9 @@ class ProjectController(QObject):
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.setInterval(0)
-        self._timer.timeout.connect(self.changed.emit)
+        self._timer.timeout.connect(self._flush)
+        from .undo import UndoHistory
+        self.history = UndoHistory(self)
         # bootstrap jobs run one at a time in a separate low-priority process
         # (one CPU thread, no GIL shared with the interface)
         self._queue: list = []
@@ -136,6 +138,19 @@ class ProjectController(QObject):
             proc.kill()
 
     # ------------------------------------------------------------ notifications
+    def _flush(self):
+        """End of an event-loop pass with edits: one undo step, then one redraw."""
+        self.history.record()
+        self.changed.emit()
+
+    def restored(self):
+        """The project was put back to an earlier state (undo/redo)."""
+        self.modified = True
+        self.structure_changed.emit()
+        self.current_changed.emit()
+        self.selection_changed.emit()
+        self.notify()
+
     def notify(self, modified: bool = True):
         if modified:
             self.modified = True
@@ -356,6 +371,7 @@ class ProjectController(QObject):
         self.selection = {}
         self.current_item = self.current_layer = None
         self.modified = False
+        self.history.reset()
         self.structure_changed.emit()
         self.current_changed.emit()
         self.notify(modified=False)
@@ -366,6 +382,7 @@ class ProjectController(QObject):
         self.selection = {}
         self.current_item = self.current_layer = None
         self.modified = False
+        self.history.reset()
         self.structure_changed.emit()
         self.current_changed.emit()
         self.notify(modified=False)

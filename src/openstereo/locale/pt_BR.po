@@ -606,6 +606,18 @@ msgid "&Quit"
 msgstr "Sa&ir"
 
 #: gui/main_window.py
+msgid "&Edit"
+msgstr "&Editar"
+
+#: gui/main_window.py
+msgid "&Undo"
+msgstr "&Desfazer"
+
+#: gui/main_window.py
+msgid "&Redo"
+msgstr "&Refazer"
+
+#: gui/main_window.py
 msgid "&Data"
 msgstr "&Dados"
 
@@ -1446,6 +1458,35 @@ msgstr "Claro"
 msgid "Dark"
 msgstr "Escuro"
 
+#: gui/undo.py
+msgid "add dataset"
+msgstr "adição de conjunto de dados"
+
+#: gui/undo.py
+msgid "remove dataset"
+msgstr "remoção de conjunto de dados"
+
+#: gui/undo.py
+msgid "change datasets"
+msgstr "mudança nos conjuntos de dados"
+
+#: gui/undo.py
+msgid "rotation"
+msgstr "rotação"
+
+#: gui/undo.py
+msgid "view settings"
+msgstr "configuração da vista"
+
+#: gui/undo.py
+#, python-brace-format
+msgid "change of {name}"
+msgstr "mudança em {name}"
+
+#: gui/undo.py
+msgid "changes"
+msgstr "mudanças"
+
 #: importers.py
 msgid "Planes - dip direction / dip"
 msgstr "Planos - direção de mergulho / mergulho"
@@ -1659,6 +1700,22 @@ msgid "Fisher k"
 msgstr "k de Fisher"
 
 #: project.py
+msgid "fixed value (below)"
+msgstr "valor fixo (abaixo)"
+
+#: project.py
+msgid "automatic: Diggle & Fisher (1985)"
+msgstr "automático: Diggle & Fisher (1985)"
+
+#: project.py
+msgid "automatic: Robin & Jowett (1986), 2(1 + n/σ²)"
+msgstr "automático: Robin & Jowett (1986), 2(1 + n/σ²)"
+
+#: project.py
+msgid "Fisher k (fixed)"
+msgstr "k de Fisher (fixo)"
+
+#: project.py
 msgid "Cosine exponent"
 msgstr "Expoente do cosseno"
 
@@ -1671,8 +1728,8 @@ msgid "Cone angle (deg)"
 msgstr "Ângulo do cone (graus)"
 
 #: project.py
-msgid "Kamb sigma"
-msgstr "Sigma de Kamb"
+msgid "Kamb sigma (Kamb, Robin & Jowett)"
+msgstr "Sigma de Kamb (Kamb, Robin & Jowett)"
 
 #: project.py
 msgid "Grid detail"
@@ -1803,12 +1860,36 @@ msgid "Colour V3"
 msgstr "Cor de V3"
 
 #: project.py
-msgid "Best-fit girdle (plane normal to V3)"
-msgstr "Guirlanda de melhor ajuste (plano normal a V3)"
+msgid "V1 as a point"
+msgstr "V1 como ponto"
 
 #: project.py
-msgid "Girdle colour"
-msgstr "Cor da guirlanda"
+msgid "V2 as a point"
+msgstr "V2 como ponto"
+
+#: project.py
+msgid "V3 as a point"
+msgstr "V3 como ponto"
+
+#: project.py
+msgid "Plane normal to V1"
+msgstr "Plano normal a V1"
+
+#: project.py
+msgid "Plane normal to V2"
+msgstr "Plano normal a V2"
+
+#: project.py
+msgid "Plane normal to V3 (best-fit girdle)"
+msgstr "Plano normal a V3 (guirlanda de melhor ajuste)"
+
+#: project.py
+msgid "Plane line width"
+msgstr "Espessura da linha dos planos"
+
+#: project.py
+msgid "Plane line style"
+msgstr "Estilo da linha dos planos"
 
 #: project.py
 msgid "Labels"
@@ -2497,3 +2578,12 @@ msgstr "todos os conjuntos de dados"
 
 #~ msgid "{rows} rows, {columns} columns, delimiter: {delimiter}"
 #~ msgstr "{rows} linhas, {columns} colunas, delimitador: {delimiter}"
+
+#~ msgid "Kamb sigma"
+#~ msgstr "Sigma de Kamb"
+
+#~ msgid "Best-fit girdle (plane normal to V3)"
+#~ msgstr "Guirlanda de melhor ajuste (plano normal a V3)"
+
+#~ msgid "Girdle colour"
+#~ msgstr "Cor da guirlanda"
