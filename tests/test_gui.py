@@ -539,6 +539,21 @@ def test_set_window_drag_round_the_net(window):
     assert not st.long_arc and np.allclose(st.window_def().trend_range, (30.0, 60.0))
     st = drag([(90, 30), (180, 35), (270, 35), (0, 35), (60, 35), (90, 40)])  # all the way round: ring
     assert st.long_arc and np.allclose(st.window_def().trend_range, (90.0, 360.0))
+    # released far past the primitive: beyond the end of the equal-area net
+    # (radius sqrt 2) and out of the axes (no data coordinates), the corner
+    # keeps its trend and stops at plunge -89
+    assert view.proj.name == "equal-area"
+    for far in ((1.6, 0.0), (3.0, 0.0)):
+        w.stereo._on_press(at(90, 30))
+        w.stereo._on_motion(at(90, 10))
+        ax = w.stereo.renderer.ax
+        Ev.x, Ev.y = (float(c) for c in ax.transData.transform(far))
+        Ev.inaxes, Ev.xdata, Ev.ydata = (ax, *far) if far[0] < 2 else (None, None, None)
+        w.stereo._on_motion(Ev)
+        w.stereo._on_release(Ev)
+        del Ev.x, Ev.y
+        st = ctl.current_layer.style
+        assert abs(st.trend2 - 90.0) < 1e-6 and st.plunge2 == -89.0 and not st.long_arc
     _process(app)
     assert w.stereo.renderer.errors == []
     ctl.remove_item(item)

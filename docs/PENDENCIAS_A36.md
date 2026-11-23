@@ -62,11 +62,16 @@ de tendência da paleotensão (`tendency_kind`, σ3/σ1 efetivo com padrão 0,32
 contínuos como o OS2 (método `continuous`, eixos exatos pelos autovetores do
 tensor somado).
 
-No 3.0.0a44 (ainda não entregue): janelas de família com mais de 180° de
+No 3.0.0a44: janelas de família com mais de 180° de
 direção (`SetWindow.long_arc`; no arrasto, decide o trend varrido; uma volta
 inteira = anel) e interseção por clique em dois círculos máximos (modo
 "Intersect great circles"; a linha vai para um conjunto de linhas
 digitalizadas). Detalhes: `docs/ARQUITETURA.md` 7.4 e 7.12.
+
+No 3.0.0a45 (ainda não entregue): janela arrastada para longe da rede (teste
+do usuário no a44) — soltar além do raio √2 da igual área dava direção 0° e
+fora dos eixos descartava a janela; agora as coordenadas vêm do pixel do
+evento e o canto para no caimento -89° mantendo a direção.
 
 ## Adiado por decisão do usuário
 

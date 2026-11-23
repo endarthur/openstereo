@@ -281,6 +281,9 @@ diedro extensional, isto é, 100 − P %).
   ou o maior com `long_arc` (> 180°; trends iguais = anel inteiro). No arrasto,
   quem decide é o trend varrido (acumulado com sinal): mais de meia volta dá o
   arco maior, uma volta inteira dá o anel. Projetos antigos ficam no arco menor.
+  O arrasto continua fora dos eixos (coordenadas pelo pixel do evento), e um
+  ponto além da imagem do plunge -89 (na igual área a rede acaba no raio √2)
+  volta para ela mantendo o trend.
 * Janelas com o mesmo nome formam um conjunto (união, cada ponto conta uma vez).
   Sobreposição entre conjuntos diferentes, opção do dataset: a mais recente
   leva (regra do Dips), a primeira mantém, ou o ponto fica em todos.

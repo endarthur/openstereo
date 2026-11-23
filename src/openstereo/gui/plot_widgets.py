@@ -286,6 +286,9 @@ class StereonetPanel(_PlotPanel):
 
     # ------------------------------------------------------------ mouse
     def _on_motion(self, event):
+        if self.mode == "set" and self._press is not None:  # may go past the net, even out of the axes
+            self._preview_set(event)
+            return
         if event.inaxes is not self.renderer.ax or event.xdata is None:
             return
         x, y = event.xdata, event.ydata
@@ -294,9 +297,6 @@ class StereonetPanel(_PlotPanel):
             return
         if self.mode in ("cone", "measure", "digitize_gc") and self._press is not None:
             self._preview(event)
-            return
-        if self.mode == "set" and self._press is not None:
-            self._preview_set(event)
             return
         if x * x + y * y > 1.0:
             return
@@ -373,12 +373,14 @@ class StereonetPanel(_PlotPanel):
             self._blit = None
             self.ctl.notify()  # full redraw of the final view
             return
-        if event.xdata is None:
-            self._clear_overlay()
-            return
         if self.mode == "set":
             self._clear_overlay()
-            self._finish_set(press, *self._swept_corner(event.xdata, event.ydata))
+            xy = self._event_xy(event)
+            if xy is not None:
+                self._finish_set(press, *self._swept_corner(*xy))
+            return
+        if event.xdata is None:
+            self._clear_overlay()
             return
         p1 = self._display_vec(event.xdata, event.ydata)
         a = self.view.from_display(press)
@@ -545,10 +547,27 @@ class StereonetPanel(_PlotPanel):
         self.ctl.status.emit(_("{name}: {n} measurements, last {last} (right-click: remove the last)").format(
             name=it.name, n=len(d), last=last))
 
+    def _event_xy(self, event):
+        """Plot coordinates of a mouse event, also outside the axes (from the
+        pixel position), or None."""
+        if event.inaxes is self.renderer.ax and event.xdata is not None:
+            return float(event.xdata), float(event.ydata)
+        if getattr(event, "x", None) is None or self.renderer.ax is None:
+            return None
+        x, y = self.renderer.ax.transData.inverted().transform((event.x, event.y))
+        return float(x), float(y)
+
     def _corner(self, x, y):
         """Plot coordinates -> (trend, plunge) without folding to the lower
-        hemisphere: outside the primitive the plunge is negative (wrapped window)."""
+        hemisphere: outside the primitive the plunge is negative (wrapped
+        window). Points past the image of plunge -89 (the equal-area net ends
+        at radius sqrt 2) are pulled back onto it, keeping their trend."""
         from ..core.sets import vector_to_trend_plunge
+        a = np.radians(179.0)  # 89 deg past the primitive
+        r_max = float(self.view.proj.forward(np.array([np.sin(a), 0.0, -np.cos(a)]))[0])
+        r = float(np.hypot(x, y))
+        if r > r_max:
+            x, y = x * r_max / r, y * r_max / r
         X, Y = (-x, -y) if self.view.hemisphere == "upper" else (x, y)
         d = self.view.proj.inverse(X, Y)
         t, p = vector_to_trend_plunge(self.view.from_display(d))
@@ -577,11 +596,12 @@ class StereonetPanel(_PlotPanel):
 
     def _preview_set(self, event):
         from ..core.sets import SetWindow, window_outline
-        if event.xdata is None:
+        xy = self._event_xy(event)
+        if xy is None:
             return
         self._clear_overlay()
         t1, p1 = self._press
-        (t2, p2), long_arc = self._swept_corner(event.xdata, event.ydata)
+        (t2, p2), long_arc = self._swept_corner(*xy)
         w = SetWindow("preview", t1, p1, t2, p2, long_arc)
         X, Y = project_polylines(window_outline(w)[None], self.view, axial=True)
         self._overlay += self.renderer.ax.plot(X, Y, color="#e6550d", lw=1.5, zorder=900)
