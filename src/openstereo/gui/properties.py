@@ -108,6 +108,11 @@ def build_form(obj, on_change, parent=None) -> QWidget:
                 ed.addItem(_(str(choices[k])), k)
             if value in keys:
                 ed.setCurrentIndex(keys.index(value))
+            # a narrow panel cuts long choices: the list opens at full width
+            # and the tooltip shows the whole current choice (a36 report)
+            ed.view().setMinimumWidth(ed.view().sizeHintForColumn(0) + 24)
+            ed.setToolTip(ed.currentText())
+            ed.currentIndexChanged.connect(lambda _i, e=ed: e.setToolTip(e.currentText()))
             conv = float if kind == "choice_float" else (lambda x: x)
             ed.currentIndexChanged.connect(lambda i, e=ed, s=setter, c=conv: s(c(e.itemData(i))))
         elif kind == "text":

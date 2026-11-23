@@ -75,3 +75,30 @@ def test_deferred_density_in_the_renderer():
     d2.store_density(key, ValueError("bad parameter"))
     r.draw(proj)
     assert any("bad parameter" in e for e in r.errors)
+
+
+def test_grid_coarser_than_kernel_warning():
+    # a36 report (A. Endlein): with 2000 nodes a k = 1000 peak keeps about half its height
+    from openstereo.core.orientation import line_to_vector
+    from openstereo.project import GRID_DETAIL, grid_warning
+    rng = np.random.default_rng(1)
+    worst = {}
+    for grid in ("medium", "very high"):
+        ratios = []
+        for _ in range(30):
+            v = line_to_vector(rng.uniform(0, 360), rng.uniform(5, 85))[None]
+            r = D.density(v, "fisher", GRID_DETAIL[grid], k=1000.0)
+            ratios.append(r.maximum / (1000.0 / (1.0 - np.exp(-1000.0))))
+        worst[grid] = min(ratios)
+    assert worst["medium"] < 0.6 and worst["very high"] > 0.8
+    v = line_to_vector([10.0, 20.0], [30.0, 40.0])
+    r = D.density(v, "fisher", 2000, k=1000.0)
+    w = grid_warning(r, 2, "medium")
+    assert "coarser than the kernel (1.8°)" in w and 'use grid detail "very high"' in w
+    assert grid_warning(D.density(v, "fisher", 2000, k=100.0), 2, "medium") is None
+    assert grid_warning(D.density(v, "fisher", 500, k=100.0), 2, "crude") is not None  # 6.4° > 5.7°
+    assert "finest grid" in grid_warning(D.density(v, "fisher", 2000, k=5000.0), 2, "medium")
+    assert grid_warning(D.density(v, "cone_area", 2000, area_percent=1.0), 2, "medium") is None
+    # Kamb: the cone shrinks as n grows
+    assert D.kernel_scale_deg("kamb", (3.0,), 20000) < D.grid_spacing_deg(2000)
+    assert D.kernel_scale_deg("kamb", (3.0,), 50) > D.grid_spacing_deg(500)

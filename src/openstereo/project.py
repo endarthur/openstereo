@@ -42,6 +42,23 @@ CMAPS = ["viridis", "magma", "inferno", "plasma", "cividis", "Greys", "Blues", "
          "YlOrRd", "turbo", "RdBu_r", "coolwarm", "jet"]
 
 GRID_DETAIL = {"crude": 500, "low": 1000, "medium": 2000, "high": 4000, "very high": 8000}
+def grid_warning(res, n: float, grid: str) -> str | None:
+    """Text warning that the density grid is coarser than the kernel (narrow
+    peaks underestimated), naming the grid detail that would do; None if the
+    grid is fine enough. ``res``: core.density.DensityResult, ``n``: number of
+    data, ``grid``: key of GRID_DETAIL."""
+    from .core.density import grid_spacing_deg, kernel_scale_deg, nodes_for_scale
+    scale = kernel_scale_deg(res.method, res.params, n)
+    spacing = grid_spacing_deg(GRID_DETAIL[grid])
+    if spacing <= scale:
+        return None
+    need = nodes_for_scale(scale)
+    better = next((g for g, nn in GRID_DETAIL.items() if nn >= need), None)
+    advice = (f'use grid detail "{better}"' if better else "even the finest grid is coarser: use a wider kernel")
+    return (f"grid ({spacing:.1f}°) coarser than the kernel ({scale:.1f}°): narrow peaks underestimated; "
+            + advice)
+
+
 GRID_LABELS = {"crude": N_("crude"), "low": N_("low"), "medium": N_("medium"), "high": N_("high"),
                "very high": N_("very high")}
 
@@ -252,7 +269,9 @@ class PTStyle:
 
 @dataclass
 class PaleostressStyle:
-    method: str = opt("angelier", "Inversion method", "choice", choices={  # chronological
+    # default Mostafa (a36 report): exact on noise-free synthetic data, where
+    # Angelier (1990) is off by up to 8 deg because of its fixed lambda
+    method: str = opt("mostafa", "Inversion method", "choice", choices={  # chronological
         "turner": "Turner (1953) PTN", "spang": "Spang (1972) NDA", "michael": "Michael (1984)",
         "angelier": "Angelier (1990) direct inversion", "fry": "Fry (1999)", "shan": "Shan et al. (2004)",
         "mostafa": "Mostafa (2005) iterative", "vavrycuk": "Vavryčuk (2014) joint inversion, focal mechanisms"})

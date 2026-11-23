@@ -60,6 +60,9 @@ class FocalPanel(PlotPanel):
                   self.cluster_deg, self.sort_combo, self.cols, self.page):
             self.toolbar.addWidget(w)
         self.toolbar.addSeparator()
+        self.nodal_action = self.toolbar.add_tool(
+            "nodal_planes", "Nodal planes", "Draw the nodal planes on the beach balls", self._draw, checkable=True)
+        self.nodal_action.setChecked(True)
         self.toolbar.add_tool("lasso", "Lasso", "Lasso selection in the Kaverina / Hudson diagrams "
                                                 "(Shift: add, Ctrl: remove)", self._lasso)
         self.toolbar.add_tool("subset", "Subset", "Subset: new dataset from the selected events",
@@ -141,7 +144,8 @@ class FocalPanel(PlotPanel):
                                    tensor=self.tensor_combo.currentData(), columns=self.cols.value(),
                                    page=self.page.value() - 1, per_page=per_page,
                                    sort=self.sort_combo.currentData(), cluster_deg=self.cluster_deg.value(),
-                                   selected=self.ctl.selection.get(item.uid, []) if item is not None else [])
+                                   selected=self.ctl.selection.get(item.uid, []) if item is not None else [],
+                                   nodal_planes=self.nodal_action.isChecked())
         self.page.blockSignals(True)
         self.page.setRange(1, max(1, pages))
         self.page.blockSignals(False)

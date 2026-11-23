@@ -29,7 +29,7 @@ from ..core.geometry import (
 from ..core.orientation import to_lower_hemisphere, vector_to_line
 from ..core.density import fibonacci_hemisphere
 from ..core.projection import View
-from ..project import GRID_DETAIL, Project
+from ..project import GRID_DETAIL, Project, grid_warning
 
 __all__ = ["StereonetRenderer", "view_from_settings", "contour_levels", "tendency_levels"]
 
@@ -330,6 +330,9 @@ class StereonetRenderer:
                 from ..core.density import K_RULES
                 handles.append(Line2D([], [], ls="none", label=f"{name} contours: k = {res.params[0]:.1f}\n"
                                                                f"({K_RULES[res.params[1]]})"))
+            warn = grid_warning(res, len(d), st.grid)
+            if warn:  # a36 report: narrow kernels on a coarse grid lose their peaks
+                handles.append(Line2D([], [], ls="none", label=f"{name} contours: " + warn.replace(": ", ":\n", 1).replace("; ", ";\n")))
             if tw is not None:
                 tv = item.traverse
                 handles.append(Line2D([], [], ls="none", label=f"{name} contours Terzaghi-weighted "

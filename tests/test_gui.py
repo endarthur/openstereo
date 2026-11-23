@@ -94,7 +94,7 @@ def test_full_workflow(window, tmp_path):
     for i in range(w.tabs.count()):
         w.tabs.setCurrentIndex(i)
         _process(app)
-    assert "Angelier (1990)" in w.report.browser.toPlainText()
+    assert "Mostafa (2005)" in w.report.browser.toPlainText()  # default method (a36 report)
 
     path = tmp_path / "p.osproj"
     ctl.save_project(path)
@@ -1225,3 +1225,23 @@ def test_kinematic_dialog_planar_criterion(window, monkeypatch):
     assert lyr2.style.planar_criterion == "face_dip"
     _process(app)
     assert w.stereo.renderer.errors == []
+
+
+def test_properties_width_and_long_choices(window):
+    # a36 report: wider Properties panel; long choices readable
+    w, app = window
+    from PySide6.QtWidgets import QComboBox
+    from openstereo.gui.main_window import PROPERTIES_WIDTH
+    assert w._docks[1].width() >= PROPERTIES_WIDTH - 40
+    f = w.ctl.add_item("props_a36", build_dataset(read_table(DATA / "normal_faults.txt"),
+                                                  ImportSpec("faults", [0, 1, 2, 3, 4])))
+    lyr = f.layer("paleostress")
+    w.ctl.set_current(f, lyr)
+    _process(app)
+    combos = [c for c in w._docks[1].widget().findChildren(QComboBox) if c.findData("vavrycuk") >= 0]
+    assert combos
+    c = combos[0]
+    assert c.toolTip() == c.currentText() == "Mostafa (2005) iterative"
+    assert c.view().minimumWidth() >= c.view().sizeHintForColumn(0)
+    c.setCurrentIndex(c.findData("vavrycuk"))
+    assert "Vavryčuk" in c.toolTip()

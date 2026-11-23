@@ -63,6 +63,9 @@ def QProcessEnvironment_without_cursor():
     return env
 
 
+PROPERTIES_WIDTH = 400  # px, initial width of the Layers / Properties docks
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -114,7 +117,8 @@ class MainWindow(QMainWindow):
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, d3)
         self.tabifyDockWidget(d2, d3)
         d2.raise_()
-        self.resizeDocks([d1, d2], [330, 330], Qt.Orientation.Horizontal)
+        # wide enough for the long method names in Properties (a36 report)
+        self.resizeDocks([d1, d2], [PROPERTIES_WIDTH, PROPERTIES_WIDTH], Qt.Orientation.Horizontal)
         self.resizeDocks([d1, d2], [300, 420], Qt.Orientation.Vertical)
         self._docks = (d1, d2, d3)
 
@@ -405,7 +409,7 @@ class MainWindow(QMainWindow):
                 return
             used = {lyr.style.method for lyr in item.layers if lyr.kind == "paleostress"}
             from ..core.paleostress import METHODS
-            method = next((m for m in METHODS if m not in used), "angelier")
+            method = next((m for m in METHODS if m not in used), PaleostressStyle().method)
             self.ctl.add_layer(item, Layer("paleostress", PaleostressStyle(method=method), True))
             self.show_panel("stereonet")
         elif action == "intersections":

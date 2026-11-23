@@ -332,3 +332,22 @@ def test_vavrycuk_bootstrap_seeds_do_not_collide():
     b3 = fs2.paleostress_bootstrap("vavrycuk", **st.bootstrap_kwargs())
     assert not np.array_equal(b1.axes, b3.axes)
     assert fs.paleostress("vavrycuk", **st.inversion_kwargs()).info["plane_seed"] == 2
+
+
+def test_default_method_and_vavrycuk_note():
+    # a36 report: Mostafa by default (exact on noise-free synthetic data);
+    # the report says that Vavrycuk's method is for focal mechanisms
+    from openstereo.importers import ImportSpec, build_dataset
+    from openstereo.project import Project
+    from openstereo.report import item_report
+    from openstereo.project import PaleostressStyle
+    assert PaleostressStyle().method == "mostafa"
+    from test_core import DATA
+    it = Project().add("f", build_dataset(read_table(DATA / "normal_faults.txt"),
+                                          ImportSpec("faults", [0, 1, 2, 3, 4])))
+    lyr = it.layer("paleostress")
+    assert lyr.style.method == "mostafa"
+    lyr.visible = True
+    assert "Mostafa (2005)" in item_report(it) and "meant for focal mechanisms" not in item_report(it)
+    lyr.style.method = "vavrycuk"
+    assert "meant for focal mechanisms" in item_report(it)

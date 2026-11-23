@@ -75,6 +75,10 @@ def item_report(item) -> str:
                 from .core.density import K_RULES
                 rows.append(_row("Fisher kernel k", f"{res.params[0]:.1f}"
                                  + (f" ({K_RULES[res.params[1]]})" if len(res.params) == 2 else " (fixed)")))
+            from .project import grid_warning
+            warn = grid_warning(res, len(d), st.grid)
+            if warn:
+                rows.append(_row("Density grid", f"<span style='color:#b2182b'>{html.escape(warn)}</span>"))
     if d.kind == "faults":
         n, s, known, misfit = d.kinematics
         rows.append(_row("Faults with known sense", f"{known.sum()} of {len(d)}"))
@@ -118,6 +122,9 @@ def item_report(item) -> str:
                                  + f"; mean fault instability {inf['mean_instability']:.2f} (Vavryčuk 2014)"))
                 rows.append(_row("  Other nodal plane chosen", f"{len(inf['second_plane'])} of {res.n_faults}: rows "
                                  + ", ".join(str(i + 1) for i in inf["second_plane"])))
+                rows.append(_row("  Note", "Vavryčuk's method is meant for focal mechanisms, whose fault plane is "
+                                 "unknown: it may replace a plane by the auxiliary one. For field faults, whose "
+                                 "plane is known, use another method."))
                 if not inf["converged"]:
                     rows.append(_row("  Warning", "<b>plane choice did not converge</b> - try a fixed friction"))
             if "iterations" in res.info:

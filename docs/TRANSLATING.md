@@ -25,6 +25,9 @@ restart OpenStereo.
 
 A file for a country variant (`pt_PT.po`) only needs the texts that differ:
 the rest comes from the language file (`pt.po`), then from English.
+With the language set to "system", a system language without its own file
+uses another country's file of the same language (a Portuguese system in
+Portugal gets `pt_BR` while there is no `pt_PT.po` or `pt.po`).
 
 ## Editing
 

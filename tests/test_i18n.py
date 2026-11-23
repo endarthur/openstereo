@@ -81,7 +81,8 @@ def test_plugin_catalog_merged(tmp_path, monkeypatch, english):
 
 def test_choose_language():
     assert i18n.choose("system", "pt_BR") == "pt_BR"
-    assert i18n.choose("system", "pt_PT") == "en"  # no pt.po shipped (yet)
+    assert i18n.choose("system", "pt_PT") == "pt_BR"  # same language, other country (a36 report)
+    assert i18n.choose("system", "pt") == "pt_BR"
     assert i18n.choose("system", "ja_JP") == "en"
     assert i18n.choose("en", "pt_BR") == "en" and i18n.choose("pt_BR", "en_US") == "pt_BR"
     assert i18n.available_languages()["pt_BR"] == "Português (Brasil)"

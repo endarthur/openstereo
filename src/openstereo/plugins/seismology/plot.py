@@ -11,10 +11,12 @@ from matplotlib.patches import Circle
 
 from .focal import (FMC_CLASSES, dc_tensor, decomposition, fclvd, fmc_class, hudson_tk, hudson_uv,
                           kagan_clusters, kagan_matrix, kaverina_xy)
-from openstereo.core.projection import EqualArea
+from openstereo.core.geometry import lower_great_circles
+from openstereo.core.orientation import plane_to_pole
+from openstereo.core.projection import EqualArea, View
 from openstereo.project import Project
 
-__all__ = ["CLASS_COLORS", "FocalRenderer", "draw_beachball", "focal_targets"]
+__all__ = ["CLASS_COLORS", "FocalRenderer", "draw_beachball", "draw_nodal_planes", "focal_targets"]
 
 WSM_COLORS = {"NF": "#d62728", "NS": "#ff9896", "SS": "#2ca02c", "TS": "#9edae5", "TF": "#1f77b4", "U": "#7f7f7f"}
 CLASS_COLORS = {"N": "#1f77b4", "N-SS": "#6baed6", "SS-N": "#74c476", "SS": "#2ca02c",
@@ -41,6 +43,16 @@ def draw_beachball(ax, M: np.ndarray, x0: float, y0: float, radius: float, color
         val = val / scale
     ax.contourf(x0 + radius * _X, y0 + radius * _Y, val, levels=[0.0, 2.0], colors=[color], zorder=zorder)
     ax.add_patch(Circle((x0, y0), radius, fill=False, ec=edge, lw=lw, zorder=zorder + 0.1))
+
+
+def draw_nodal_planes(ax, planes, x0: float, y0: float, radius: float, edge: str = "black", lw: float = 0.6,
+                      zorder: float = 2.05):
+    """Great circles of the nodal planes [(strike, dip), ...] (Aki & Richards
+    strike: dip to the right) on a beach ball centred at (x0, y0)."""
+    planes = np.asarray(planes, float).reshape(-1, 2)
+    poles = plane_to_pole((planes[:, 0] + 90.0) % 360.0, planes[:, 1])
+    X, Y = lower_great_circles(poles, View("equal-area"))
+    ax.plot(x0 + radius * X, y0 + radius * Y, color=edge, lw=lw, zorder=zorder)
 
 
 class FocalRenderer:
@@ -80,7 +92,8 @@ class FocalRenderer:
         return [color] * len(d)
 
     def draw(self, project: Project, item, *, view: str, color_by: str, color: str, tensor: str,
-             columns: int, page: int, per_page: int, sort: str, cluster_deg: float = 30.0, selected=()):
+             columns: int, page: int, per_page: int, sort: str, cluster_deg: float = 30.0, selected=(),
+             nodal_planes: bool = True):
         fig = self.fig
         fig.clear()
         self.errors = []
@@ -131,6 +144,8 @@ class FocalRenderer:
                 n_dc += use_mt
             col = cols_all[i]
             draw_beachball(ax, M, cx, cy, 0.33, col)
+            if nodal_planes:  # a36 report: the lines of the nodal planes
+                draw_nodal_planes(ax, d.nodal[i, :, :2], cx, cy, 0.33)
             lab = []
             if "time" in meta:
                 lab.append(str(meta["time"][i]).split()[0])

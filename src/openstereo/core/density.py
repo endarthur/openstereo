@@ -56,6 +56,9 @@ __all__ = [
     "DensityResult",
     "density",
     "counting_cone_from_area",
+    "kernel_scale_deg",
+    "grid_spacing_deg",
+    "nodes_for_scale",
 ]
 
 METHODS = {
@@ -168,6 +171,39 @@ def fibonacci_hemisphere(n_nodes: int) -> np.ndarray:
     golden = np.pi * (3.0 - np.sqrt(5.0))
     phi = golden * i
     return np.stack((r * np.cos(phi), r * np.sin(phi), z), axis=1)
+
+
+def grid_spacing_deg(n_nodes: int) -> float:
+    """Typical distance between nodes of an ``n_nodes`` hemisphere grid (deg):
+    the side of the area per node, sqrt(2 pi / n)."""
+    return float(np.degrees(np.sqrt(2.0 * np.pi / n_nodes)))
+
+
+def nodes_for_scale(scale_deg: float) -> int:
+    """Fewest grid nodes whose spacing is at most ``scale_deg``."""
+    return int(np.ceil(2.0 * np.pi / np.radians(scale_deg) ** 2))
+
+
+def kernel_scale_deg(method: str, params: tuple, n: float) -> float:
+    """Angular scale of a density kernel (deg), to compare with the grid
+    spacing: 1/sqrt(k) for the Fisher kernel (its standard deviation; exp(k(c - 1))
+    ~ exp(-k theta^2 / 2)), 1/sqrt(m) for cosine sums, and the cone radius for
+    the counting cones, Kamb and the DIPS kernel. ``params`` as in
+    :class:`DensityResult`; ``n`` = number of data (for Kamb).
+
+    When the grid spacing exceeds this scale, a narrow peak falling between
+    nodes is underestimated by 20 % or more (k = 1000 on 2000 nodes: down to
+    about half) - a36 test report, A. Endlein."""
+    if method in ("fisher", "cosine"):
+        return float(np.degrees(1.0 / np.sqrt(params[0])))
+    if method in ("cone_area", "dips_fisher"):
+        return counting_cone_from_area(params[0] / 100.0)
+    if method == "cone_angle":
+        return float(params[0])
+    if method == "kamb":
+        s2 = params[0] ** 2
+        return float(np.degrees(np.arccos(1.0 - s2 / (n + s2))))
+    raise ValueError(f"unknown density method {method!r}")
 
 
 def counting_cone_from_area(area_fraction: float) -> float:

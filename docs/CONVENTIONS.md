@@ -76,6 +76,27 @@ faults differ (the OpenStereo 2 project import says so).
   in the north half, lengths in the south half) reads as a complete
   distribution. Vector (non-axial) roses add up to 100 %.
 
+* **Grid detail and kernel width.** Densities are computed on a grid of
+  nodes. When the grid spacing, sqrt(2π / n) rad for n nodes on the
+  hemisphere, exceeds the width of the kernel — 1/√k for the Fisher kernel,
+  1/√m for cosine sums, the cone radius for the counting cones and Kamb — a
+  narrow peak falling between nodes is underestimated by 20 % or more (k =
+  1000 on the medium grid of 2000 nodes: down to about half). The legend
+  and the Statistics report then say so and name the grid detail that is
+  fine enough (`project.grid_warning`).
+
+## Paleostress inversion
+
+* The default method is **Mostafa (2005)** (Angelier's inversion iterated
+  with the λ of each fault): on noise-free synthetic data it recovers the
+  tensor exactly, as Fry and Shan do, while Angelier (1990), with a fixed λ,
+  is off by up to 8°. Projects keep the method they were saved with.
+* **Vavryčuk (2014)** is meant for focal mechanisms, whose fault plane is not
+  known: it chooses, for each event, the more unstable of the two nodal
+  planes. On field faults, whose plane is known, it may replace planes by
+  their auxiliary planes (2 of the 38 faults of `angelier_1979`); the report
+  lists the rows where it did.
+
 ## Kinematic analysis of slopes (plugin)
 
 `plugins/kinematics/analysis.py`.

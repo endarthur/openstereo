@@ -80,16 +80,19 @@ def install(code: str) -> None:
 
 def choose(setting: str, system: str) -> str:
     """Language to install for the user setting ("system" or a code) and the
-    locale of the operating system (e.g. "pt_BR"). "system" falls back to
-    English when there is no translation for the system language; an
-    explicit code without a translation raises (see :func:`install`)."""
+    locale of the operating system (e.g. "pt_BR"). "system" takes the exact
+    translation, else one of the same language in another country (pt_PT ->
+    pt_BR), else English; an explicit code without a translation raises (see
+    :func:`install`)."""
     if setting != "system":
         return setting
     langs = available_languages()
-    for code in (system, system.split("_")[0]):
+    base = system.split("_")[0]
+    for code in (system, base):
         if code in langs:
             return code
-    return "en"
+    same = sorted(c for c in langs if c.split("_")[0] == base)
+    return same[0] if same else "en"
 
 
 def add_catalog_dir(folder: str | Path) -> None:

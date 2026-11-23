@@ -78,6 +78,9 @@ SVG = {
                  f'<text x="12" y="21.5" font-family="sans-serif" font-size="8" font-weight="bold" '
                  f'text-anchor="middle" {_F}>E</text>',
     # copy text: two sheets
+    # nodal planes of a beach ball: circle crossed by two great-circle arcs
+    "nodal_planes": f'<circle cx="12" cy="12" r="9" {_S}/><path d="M7 4.5 Q14 12 7 19.5" {_S}/>'
+                    f'<path d="M4.5 9 Q12 15 19.5 9" {_S}/>',
     "copy": f'<rect x="8" y="8" width="11" height="13" rx="1.5" {_S}/><path d="M5 16 L5 4.5 Q5 3 6.5 3 L15 3" {_S}/>',
     # save: floppy disk
     "save": f'<path d="M4 4 L17 4 L20 7 L20 20 L4 20 Z" {_S}/><rect x="8" y="4" width="7" height="5" {_S}/>'

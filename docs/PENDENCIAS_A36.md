@@ -25,7 +25,7 @@ plug-in), S21, S23 (cone < 0,5° é clique e mantém a seleção), S24 (remover 
 único ponto digitalizado remove o conjunto), S25 (Exportar na aba Estatística
 salva o relatório HTML), S30, S34 (clique na caixa torna a linha atual).
 
-No 3.0.0a41 (ainda não entregue): convenções documentadas em `docs/CONVENTIONS.md` (ligado do README e da
+No 3.0.0a41: convenções documentadas em `docs/CONVENTIONS.md` (ligado do README e da
 ARQUITETURA §6), conferidas no código e no OS2 instalado, e fixadas em
 `test_documented_conventions`: caimentos negativos rejeitados; R = inversa,
 L = sinistral; Kamb = contagem/σ (uniforme = σ); MUD × OS2 (100·Σ/n: igual
@@ -33,7 +33,7 @@ para o cone de 1 %, fator 100(1 − e^−k)/k no Fisher); roseta axial soma
 200 %; limites laterais por diferença de azimute (o OS2 só desenhava um
 círculo menor de raio 90° − L em torno da direção da face).
 
-No 3.0.0a41 também (ainda não entregue): S27 (ISC: linhas ruins puladas e
+No 3.0.0a41 também: S27 (ISC: linhas ruins puladas e
 listadas numa mensagem, `parse_isc_focal(text, skipped)`; estrito sem
 `skipped`; NDK ignora linhas em branco e dá a linha do arquivo nos erros),
 S28 (MagIC lido como `utf-8-sig`; `read_magic_tables` lê todas as tabelas de
@@ -46,6 +46,15 @@ máximo de densidade abaixo à esquerda e com fundo; medição em três linhas n
 canto superior esquerdo, texto completo na barra de status), S33 (planar:
 `planar_criterion` "daylight" = envelope, como o Dips, padrão; "face_dip" =
 Wyllie & Mah; escolha na janela da análise e em Propriedades).
+
+No 3.0.0a42 (ainda não entregue), lote de P3 pequenos: Mostafa como padrão de
+paleotensão (projetos salvos mantêm o método) e nota no relatório de que o
+Vavryčuk é para mecanismos focais; aviso grade × largura do kernel
+(`project.grid_warning`, na legenda e no relatório); linhas dos planos
+nodais nas bolas de praia (botão na aba de mecanismos focais, ligado por
+padrão); painéis Camadas/Propriedades com 400 px e combos com lista na
+largura total e dica com o texto inteiro; pt_PT (e outra variante sem
+arquivo) cai no pt_BR.
 
 ## Adiado por decisão do usuário
 
@@ -63,15 +72,13 @@ Wyllie & Mah; escolha na janela da análise e em Propriedades).
 
 P2: nenhum.
 
-P3: traduzir texto das figuras e dos plug-ins (+ pt_PT → pt_BR); slip
-tendency; diedros contínuos; agrupamento automático em famílias; janelas de
-família > 180°; aviso grade × largura do núcleo; figura escura no tema
-escuro e painel de Propriedades mais largo; interseção por clique em dois
-círculos; taludes com mergulho > 90°; linhas dos planos nodais nas bolas de
-praia; T-TECTO, TectonicsFP, PLY → planos, vetores diferença, modelos de
-estilo; Mostafa como padrão de paleotensão e nota de que Vavryčuk é para
-mecanismos focais; modo rascunho no arrasto (mapas de diedros/tendência hoje
-somem durante o arrasto).
+P3: traduzir texto das figuras e dos plug-ins; slip tendency; diedros
+contínuos; agrupamento automático em famílias; janelas de família > 180°;
+figura escura no tema escuro; interseção por clique em dois círculos;
+taludes com mergulho > 90°; T-TECTO, TectonicsFP, vetores diferença, modelos
+de estilo; modo rascunho no arrasto (mapas de diedros/tendência hoje somem
+durante o arrasto). Fora, por decisão do usuário: PLY → planos (ply2atti),
+talvez no futuro, mas não no OpenStereo.
 
 Suíte do Arthur: só foram adaptados os testes de contornos na esfera
 (`tests/test_spherecontour.py`) e do plug-in do OS2 (`tests/test_os2_import.py`).
@@ -79,5 +86,5 @@ Os de núcleo/falhas/paleotensão/plug-ins cobrem a lista "Não quebrar" da
 especificação e valeria adaptá-los (os que comparam com mplstereonet,
 auttitude, PmagPy precisariam de valores de referência gravados).
 
-Próximo passo: a definir com o usuário (P3, adaptar a suíte do Arthur, ou
-os adiados quando houver retorno do pessoal do paleomag/sismologia).
+Próximo passo sugerido: slip tendency e diedros contínuos (mesma estrutura
+de mapas na esfera).

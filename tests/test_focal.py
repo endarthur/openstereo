@@ -245,3 +245,24 @@ def test_polarity_detection_matches_the_reader():
         parse_polarities(t.str_column(2))
     assert not looks_like_polarities(parse_table("10 30 1\n20 40 1\n"))  # weights, not polarities
     assert not looks_like_polarities(parse_table("10 30 X\n20 40 C\n"))
+
+
+def test_beachball_nodal_plane_lines(events):
+    # a36 report: draw the nodal planes; they are the zero lines of the
+    # double-couple radiation pattern
+    from matplotlib.figure import Figure
+    from openstereo.core.projection import EqualArea
+    from openstereo_plugins.seismology.plot import draw_nodal_planes
+    fs = focal_from_ndk(events, 1)
+    for i in range(5):
+        s1 = fs.nodal[i, 0]
+        s2 = np.asarray(auxiliary_plane(*s1), float).ravel()  # exact (the NDK rounds to whole degrees)
+        ax = Figure().add_subplot()
+        draw_nodal_planes(ax, [s1[:2], s2[:2]], 2.0, -1.0, 0.5)
+        (ln,) = ax.get_lines()
+        X, Y = (ln.get_xdata() - 2.0) / 0.5, (ln.get_ydata() + 1.0) / 0.5
+        ok = np.isfinite(X)
+        assert ok.sum() > 100 and np.all(X[ok] ** 2 + Y[ok] ** 2 <= 1.0 + 1e-9)
+        u = EqualArea.inverse(X[ok], Y[ok])
+        M = dc_tensor(*fs.nodal[i, 0])
+        assert np.abs(np.einsum("ni,ij,nj->n", u, M, u)).max() < 1e-6 * np.abs(M).max()

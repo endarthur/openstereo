@@ -67,3 +67,17 @@ def test_density_maximum_label_below_left_with_background():
     (v1,) = [t for t in r.ax.texts if t.get_text() == "V1"]
     assert mx.get_ha() == "right" and mx.get_va() == "top" and mx.get_bbox_patch() is not None
     assert v1.get_ha() == "left"
+
+
+def test_coarse_grid_note_in_legend():
+    proj, it = _planes(poles=True, circles=False)
+    c = it.layer("contours")
+    c.visible = True
+    c.style.k_rule, c.style.k, c.style.grid = "fixed", 1000.0, "medium"
+    r = StereonetRenderer(Figure())
+    r.draw(proj)
+    texts = [t.get_text() for t in r.ax.get_legend().get_texts()]
+    assert any("coarser than the kernel" in t and '"very high"' in t for t in texts)
+    c.style.k = 100.0
+    r.draw(proj)
+    assert not any("coarser" in t.get_text() for t in r.ax.get_legend().get_texts())
