@@ -125,9 +125,18 @@ def _gpkg_blob_lines(blob: bytes) -> list[np.ndarray]:
     return lines
 
 
+def _ro_uri(path: str | Path) -> str:
+    """Read-only SQLite URI of a file; percent-encoded, so that '#', '?' or
+    '%' in the path are not read as URI syntax (S19), and never creating it."""
+    p = Path(path)
+    if not p.is_file():
+        raise FileNotFoundError(f"no such file: {p}")
+    return p.resolve().as_uri() + "?mode=ro"
+
+
 def geopackage_layers(path: str | Path) -> list[tuple[str, str, int]]:
     """(table, geometry column, srs id) of the feature tables of a GeoPackage."""
-    with sqlite3.connect(f"file:{Path(path)}?mode=ro", uri=True) as con:
+    with sqlite3.connect(_ro_uri(path), uri=True) as con:
         return [tuple(r) for r in con.execute(
             "SELECT table_name, column_name, srs_id FROM gpkg_geometry_columns ORDER BY table_name")]
 
@@ -146,7 +155,7 @@ def read_geopackage_lines(path: str | Path, table: str | None = None,
     if not match:
         raise ValueError(f"no layer {table!r} in the GeoPackage")
     _, col, srs = match[0]
-    with sqlite3.connect(f"file:{Path(path)}?mode=ro", uri=True) as con:
+    with sqlite3.connect(_ro_uri(path), uri=True) as con:
         row = con.execute("SELECT definition FROM gpkg_spatial_ref_sys WHERE srs_id = ?", (srs,)).fetchone()
         wkt = row[0] if row else ""
         feats = [_gpkg_blob_lines(bytes(b)) for (b,) in con.execute(f'SELECT "{col}" FROM "{table}"') if b is not None]

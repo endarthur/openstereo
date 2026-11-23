@@ -119,12 +119,14 @@ def test_broken_plugins_are_isolated(tmp_path):
         "def register(api):\n    from openstereo.project import PointStyle\n"
         "    api.layer_type('poles', 'Poles again', PointStyle)\n")
     (tmp_path / "bad-name.py").write_text("def register(api):\n    pass\n")
+    (tmp_path / "exits.py").write_text("import sys\nsys.exit(3)\n")  # S18
     found = {i.name: i for i in candidates([(tmp_path, "test")])}
     assert found["bad-name"].status == "error"
     results = {n: load(i) for n, i in found.items() if i.status == "found"}
     for name, info in results.items():
         assert info.status == "error", name
     assert "boom after registering" in results["half_done"].error
+    assert "SystemExit" in results["exits"].error
     assert "SyntaxError" in results["syntax_error"].error
     assert "needs plugin API 999" in results["too_new"].error
     assert "no register(api)" in results["no_register"].error
@@ -152,3 +154,17 @@ def test_folder_plugin_and_shadowing(tmp_path):
         R.unregister_plugin("dup")
         for k in [k for k in sys.modules if k.startswith(f"{NAMESPACE}.dup")]:
             del sys.modules[k]
+
+
+def test_reregistering_dataset_type_with_default_layers():
+    # S20 (A. Endlein, a36): reloading a plugin whose dataset type has
+    # default_layers failed with "already defined".
+    class Thing:
+        kind = "s20_thing"
+
+    for _ in range(2):
+        R.register_dataset_type(R.DatasetType("s20", Thing, "Things", plugin="s20_plugin",
+                                              default_layers=[("poles", True)]))
+        assert R.DEFAULT_LAYERS["s20_thing"] == [("poles", True)]
+        R.unregister_plugin("s20_plugin")
+        assert "s20_thing" not in R.DEFAULT_LAYERS and "s20" not in R.DATASET_TYPES

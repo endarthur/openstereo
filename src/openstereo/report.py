@@ -225,15 +225,15 @@ def item_report(item) -> str:
         for name, idx, f, wm in item.set_statistics(conf):
             assigned[idx] = True
             if f is None:
-                rows.append(_row(f"  {html.escape(name)}", f"n = {len(idx)} (need 2 for statistics)"))
+                rows.append(_row(f"  {name}", f"n = {len(idx)} (need 2 for statistics)"))
                 continue
             mean = _att(f.mean) + (f" (plane {_att_plane(f.mean)})" if planes else "")
             th = 81.0 / np.sqrt(f.kappa) if np.isfinite(f.kappa) and f.kappa > 0 else 0.0
-            rows.append(_row(f"  {html.escape(name)}", f"n = {len(idx)}, mean {'pole ' if planes else ''}{mean}, "
+            rows.append(_row(f"  {name}", f"n = {len(idx)}, mean {'pole ' if planes else ''}{mean}, "
                              f"K = {f.kappa:.1f}, α{100 * conf:g} = {f.alpha:.1f}°, θ63 = {th:.1f}°"))
             if wm is not None:
                 thw = 81.0 / np.sqrt(wm.kappa) if np.isfinite(wm.kappa) and wm.kappa > 0 else 0.0
-                rows.append(_row(f"  {html.escape(name)} Terzaghi-weighted",
+                rows.append(_row(f"  {name} Terzaghi-weighted",
                                  f"mean {'pole ' if planes else ''}{_att(wm.mean)}"
                                  + (f" (plane {_att_plane(wm.mean)})" if planes else "")
                                  + f", K = {wm.kappa:.1f}, α{100 * conf:g} = {wm.alpha:.1f}°, θ63 = {thw:.1f}° "

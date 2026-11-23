@@ -330,10 +330,15 @@ class ProjectController(QObject):
         return self.add_item(label.format(n=n), data, {"digitized": True})
 
     def undo_digitize(self, item: DatasetItem) -> bool:
-        """Remove the last measurement of a digitized dataset (the dataset is kept)."""
+        """Remove the last measurement of a digitized dataset; removing its only
+        measurement removes the dataset (datasets are never empty; S24)."""
         from ..core.datasets import LineSet, PlaneSet
-        if not (item is not None and item.source.get("digitized") and len(item.data) > 1):
+        if not (item is not None and item.source.get("digitized") and len(item.data) >= 1):
             return False
+        if len(item.data) == 1:
+            self.remove_item(item)
+            self.modified = True
+            return True
         d = item.data
         item.data = PlaneSet(d.dipdir[:-1], d.dip[:-1]) if d.kind == "planes" else LineSet(d.trend[:-1], d.plunge[:-1])
         self.selection.pop(item.uid, None)

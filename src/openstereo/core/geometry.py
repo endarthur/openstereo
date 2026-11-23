@@ -207,11 +207,18 @@ def plane_intersection(n1: np.ndarray, n2: np.ndarray) -> np.ndarray:
 
 def cardinal_points(view: View) -> dict[str, tuple[float, float] | None]:
     """Plot position of N, E, S, W for the current view (None if hidden)."""
+    # A cardinal point is a horizontal *direction*: it is shown only while the
+    # rotation keeps it in the displayed hemisphere. In the upper hemisphere
+    # the net is seen from above, so the direction itself (not its antipode)
+    # plots at its azimuth: project the downward antipode and reflect it.
+    upper = view.hemisphere == "upper"
     out: dict[str, tuple[float, float] | None] = {}
     for name, az in (("N", 0.0), ("E", 90.0), ("S", 180.0), ("W", 270.0)):
         v = line_to_vector(az, 0.0)
         d = view.to_display(v)
-        if d[2] > 1e-6:  # rotated into the upper hemisphere - not visible
+        if upper:
+            d = -d
+        if d[2] > 1e-6:  # rotated into the hidden hemisphere - not visible
             out[name] = None
             continue
         X, Y = view.project_display_lower(d)

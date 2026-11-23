@@ -217,7 +217,7 @@ def load(info: PluginInfo) -> PluginInfo:
         if info.path.name == "__init__.py" and (folder / "locale").is_dir():
             from . import i18n  # translations of a package plugin (see docs/TRANSLATING.md)
             i18n.add_catalog_dir(folder / "locale")
-    except Exception:  # noqa: BLE001 - a broken plugin is reported, never fatal
+    except (Exception, SystemExit):  # noqa: BLE001 - a broken plugin (even one calling sys.exit) is reported, never fatal
         R.unregister_plugin(info.name)
         _forget(info.name)
         info.module = None

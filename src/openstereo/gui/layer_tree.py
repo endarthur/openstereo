@@ -34,7 +34,7 @@ class LayerTree(QTreeWidget):
         self.currentItemChanged.connect(self._on_current)
         self.itemDoubleClicked.connect(lambda *_args: self.request_action.emit("properties"))
         # a click on the layer that is already current must still open its properties
-        self.itemClicked.connect(lambda *_args: self.request_action.emit("show_properties"))
+        self.itemClicked.connect(self._on_clicked)
         self.ctl.structure_changed.connect(self.rebuild)
         self.ctl.current_changed.connect(self._sync_current)
         self._building = False
@@ -142,6 +142,15 @@ class LayerTree(QTreeWidget):
         else:
             layer.visible = vis
         self.ctl.notify()
+
+    def _on_clicked(self, item, _column):
+        # A click on the check box does not make the row current (S34): make
+        # it so - _on_current then shows its properties - instead of asking
+        # for properties with nothing selected.
+        if item is not self.currentItem():
+            self.setCurrentItem(item)
+            return
+        self.request_action.emit("show_properties")
 
     def _on_current(self, cur, _prev):
         if self._building:

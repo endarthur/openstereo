@@ -848,6 +848,10 @@ class MainWindow(QMainWindow):
         if hasattr(w, "canvas"):
             from .plot_widgets import export_figure
             export_figure(self, w.canvas.figure)
+        elif hasattr(w, "save_html"):  # the Statistics tab: export its report (S25)
+            w.save_html()
+        else:
+            self.statusBar().showMessage(_("This tab has nothing to export."), 8000)
 
     def _update_title(self):
         p = self.ctl.project.path

@@ -1,0 +1,69 @@
+# Pendências dos testes do a36 (Arthur Endlein, nov. 2026)
+
+Material original: `../historico-zips/OpenStereo3_a36_testes.zip`
+(`report/spec_para_claude_pt.md` = itens S1–S34 com arquivo:linha, reprodução
+e teste de aceitação; `report/relatorio_os3_a36_pt.md` = relatório; `tests/` =
+suíte dele, ~570 testes). Os números de linha da especificação são do a36.
+
+## Feito (até 3.0.0a39)
+
+S1, S2, S3, S4, S5, S12 (rotação rápida: contornos na esfera + blit), S13
+(densidade rápida e em segundo plano), S14–S17, S26. Da lista P3: Excel
+(`core/xlsx.py`, sem openpyxl), notação de quadrante, delimitador/cabeçalho/
+planilha na janela de importação, desfazer/refazer, ponto e plano por
+autovetor, suavização automática (Diggle & Fisher, Robin & Jowett), plug-in
+`openstereo2_import` adotado. Detalhes: `docs/ARQUITETURA.md` 7.11–7.13.
+
+## Feito no 3.0.0a40 (ainda não entregue)
+
+S7 (rótulos cardeais no hemisfério superior: projetados pela ponta de cima
+em `cardinal_points`), S9 (cone/laço em conjunto oculto não seleciona; aviso
+na barra de status), S18 (`SystemExit` de plug-in vira erro do plug-in), S19
+(GeoPackage aberto por URI codificada; arquivo inexistente dá erro, sem criar
+arquivo vazio), S20 (`unregister_plugin` apaga `DEFAULT_LAYERS` dos tipos do
+plug-in), S21, S23 (cone < 0,5° é clique e mantém a seleção), S24 (remover o
+único ponto digitalizado remove o conjunto), S25 (Exportar na aba Estatística
+salva o relatório HTML), S30, S34 (clique na caixa torna a linha atual).
+
+## Adiado por decisão do usuário
+
+* **S6** (sentido indefinido quando a estria não tem componente na direção do
+  código): tentado e revertido — quebra `test_fault_rotation_preserves_slip_vectors`,
+  pois o sentido passaria a depender da orientação depois de girar o dataset.
+  Se for feito, decidir na importação (orientação de campo), não em
+  `slip_vectors`.
+* **S8** (hemisfério superior: direções paleomag espelhadas em relação aos
+  eixos) — o usuário vai conversar com o pessoal do paleomag.
+* **S10, S11** (sismologia: plano auxiliar horizontal; constante do Mw no NDK)
+  — o usuário vai conversar com o pessoal da sismologia.
+
+## A fazer
+
+P2: leitores de plug-ins: S27
+(ISC/NDK), S28 (MagIC com BOM e combinado), S29 (polaridades + - 1 -1).
+Figura: S22 (seleção em círculos máximos), S31 (legendas longas), S32
+(rótulos sobrepostos). Cinemática: S33 (planar testa só o mergulho, não o
+envelope desenhado).
+
+P3: traduzir texto das figuras e dos plug-ins (+ pt_PT → pt_BR); slip
+tendency; diedros contínuos; agrupamento automático em famílias; janelas de
+família > 180°; aviso grade × largura do núcleo; figura escura no tema
+escuro e painel de Propriedades mais largo; interseção por clique em dois
+círculos; taludes com mergulho > 90°; linhas dos planos nodais nas bolas de
+praia; T-TECTO, TectonicsFP, PLY → planos, vetores diferença, modelos de
+estilo; Mostafa como padrão de paleotensão e nota de que Vavryčuk é para
+mecanismos focais; modo rascunho no arrasto (mapas de diedros/tendência hoje
+somem durante o arrasto).
+
+Só documentação: Kamb = contagem/σ (uniforme = σ); MUD × "% por 1 % de área"
+do OS2; caimentos negativos rejeitados; roseta axial soma 200 %; limites
+laterais da cinemática à moda do Dips.
+
+Suíte do Arthur: só foram adaptados os testes de contornos na esfera
+(`tests/test_spherecontour.py`) e do plug-in do OS2 (`tests/test_os2_import.py`).
+Os de núcleo/falhas/paleotensão/plug-ins cobrem a lista "Não quebrar" da
+especificação e valeria adaptá-los (os que comparam com mplstereonet,
+auttitude, PmagPy precisariam de valores de referência gravados).
+
+Próximo passo combinado: a documentação das convenções (acima); depois os
+P2 restantes (leitores de plug-ins, figura, cinemática).

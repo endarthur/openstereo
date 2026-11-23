@@ -770,6 +770,11 @@ def test_typed_dataset_and_digitize(window, monkeypatch):
     new = ctl.current_item
     assert new is not lines and new is not d_item and new.kind == "planes" and len(new.data) == 1
     assert len(lines.data) == 1
+    # S24: right-click on a dataset with a single measurement removes the dataset
+    ctl.set_current(lines, None)
+    Ev.button = 3
+    w.stereo._on_press(Ev)
+    assert lines not in ctl.project.items and ctl.current_item is None
 
 
 def test_paleomag_workflow(window, tmp_path, monkeypatch):
@@ -1090,3 +1095,66 @@ def test_large_density_in_background(window):
     assert not any("computing" in t.get_text() for t in st.renderer.ax.get_legend().get_texts())
     ctl.new_project()
     _process(app)
+
+
+def test_cone_click_and_hidden_dataset_keep_selection(window):
+    # S9 and S23 (A. Endlein, a36)
+    w, app = window
+    ctl, st = w.ctl, w.stereo
+    st.reset_rotation()
+    a = ctl.add_item("cone_s9", build_dataset(read_table(DATA / "tocher.txt"), ImportSpec("planes_dd", [0, 1])))
+    ctl.set_current(a, None)
+    st.set_mode("cone")
+
+    def cone(x0, x1):
+        _event(st, "button_press_event", x0, 0.0)
+        _event(st, "motion_notify_event", x1, 0.0)
+        _event(st, "button_release_event", x1, 0.0)
+        _process(app)
+
+    cone(0.0, 0.4)
+    sel = list(ctl.selection[a.uid])
+    assert 0 < len(sel) < len(a.data)
+    cone(0.2, 0.2)  # a click without a drag keeps the selection
+    assert list(ctl.selection[a.uid]) == sel
+    status = []
+    ctl.status.connect(status.append)
+    a.visible = False
+    ctl.notify()
+    _process(app)
+    cone(0.0, 0.8)  # nothing is selected from a hidden dataset
+    assert list(ctl.selection[a.uid]) == sel
+    assert any("hidden" in m for m in status)
+    ctl.status.disconnect(status.append)
+    a.visible = True
+
+
+def test_export_on_statistics_tab_saves_report(window, tmp_path, monkeypatch):
+    # S25 (A. Endlein, a36): File > Export did nothing on the Statistics tab
+    w, app = window
+    out = tmp_path / "report.html"
+    monkeypatch.setattr("openstereo.gui.plot_widgets.QFileDialog.getSaveFileName",
+                        staticmethod(lambda *a, **k: (str(out), "")))
+    w.tabs.setCurrentWidget(w.report)
+    _process(app)
+    w.export_current()
+    assert out.exists() and "<html>" in out.read_text(encoding="utf-8")
+
+
+def test_checkbox_click_with_nothing_current(window, tmp_path):
+    # S34 (A. Endlein, a36): after opening a project, a click on a dataset's
+    # check box popped "Select a dataset in the Layers panel first."
+    w, app = window
+    ctl, tree = w.ctl, w.tree
+    path = tmp_path / "s34.osproj"
+    ctl.save_project(path)
+    ctl.load_project(path)
+    ctl.set_current(None, None)
+    _process(app)
+    assert ctl.current_item is None and tree.currentItem() is None
+    top = tree.topLevelItem(0)
+    n = len(w.messages)
+    tree.itemClicked.emit(top, 0)
+    _process(app)
+    assert w.messages[n:] == []
+    assert ctl.current_item is ctl.project.items[0]

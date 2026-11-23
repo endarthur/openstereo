@@ -73,6 +73,27 @@ def test_projection_inverse(proj):
     assert np.allclose(angle_between_axes(v, back), 0.0, atol=1e-6)
 
 
+@pytest.mark.parametrize("hemisphere", ["lower", "upper"])
+def test_cardinal_labels_stay_put_under_small_rotation(hemisphere):
+    # S7 (A. Endlein, a36): in the upper hemisphere the labels flipped
+    # through the centre after any rotation.
+    from openstereo.core.geometry import cardinal_points
+    from openstereo.core.projection import rotation_matrix
+    expected = {"N": (0.0, 1.0), "E": (1.0, 0.0), "S": (0.0, -1.0), "W": (-1.0, 0.0)}
+    for axis in ([0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0]):
+        R = rotation_matrix(np.array(axis), np.radians(0.1))
+        pts = cardinal_points(View(hemisphere=hemisphere, rotation=R))
+        for name, xy in expected.items():
+            if pts[name] is None:  # tilted just below the primitive
+                continue
+            assert np.allclose(pts[name], xy, atol=5e-3), (axis, name, pts[name])
+        assert sum(p is not None for p in pts.values()) >= 2
+    # unrotated: all four at their azimuths
+    pts = cardinal_points(View(hemisphere=hemisphere))
+    for name, xy in expected.items():
+        assert np.allclose(pts[name], xy, atol=1e-9)
+
+
 def test_upper_hemisphere_is_antipode():
     lower, upper = View(), View(hemisphere="upper")
     v = line_to_vector(30.0, 40.0)
@@ -480,3 +501,12 @@ def test_line_markers_take_the_layer_colour():
     r.draw(p)
     marks = [ln for ln in r.ax.get_lines() if ln.get_marker() == "+"]
     assert marks and all(to_hex(ln.get_markeredgecolor()) == "#ff0000" for ln in marks)
+
+
+def test_density_methods_list_every_method():
+    # S30 (A. Endlein, a36): dips_fisher was missing from METHODS
+    from openstereo.project import ContourStyle
+    assert set(dens.METHODS) == set(ContourStyle.__dataclass_fields__["method"].metadata["choices"])
+    v = line_to_vector([10.0, 20.0, 30.0], [40.0, 50.0, 60.0])
+    for m in dens.METHODS:
+        dens.density(v, m, 200, **ContourStyle(method=m).density_kwargs())

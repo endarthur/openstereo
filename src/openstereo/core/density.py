@@ -64,6 +64,7 @@ METHODS = {
     "cone_area": "Counting cone - % area",
     "cone_angle": "Counting cone - angle",
     "kamb": "Kamb (sigma)",
+    "dips_fisher": "Fisher, DIPS (Diederichs 1990; uses cone area)",
 }
 
 _CHUNK_ELEMENTS = 4_000_000  # max nodes*data entries held in memory at once

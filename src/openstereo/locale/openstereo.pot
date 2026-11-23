@@ -986,6 +986,10 @@ msgid "Project saved: {path}"
 msgstr ""
 
 #: gui/main_window.py
+msgid "This tab has nothing to export."
+msgstr ""
+
+#: gui/main_window.py
 msgid "The new language is used when OpenStereo starts. Restart now?"
 msgstr ""
 
@@ -1163,6 +1167,11 @@ msgstr ""
 
 #: gui/plot_widgets.py
 msgid "Choose a dataset (planes, lines, faults or small circles) in the Layers panel first."
+msgstr ""
+
+#: gui/plot_widgets.py
+#, python-brace-format
+msgid "{name} is hidden: show it to select from it."
 msgstr ""
 
 #: gui/plot_widgets.py

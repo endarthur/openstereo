@@ -86,6 +86,12 @@ ziglang. Não dá para rodar o resultado aqui: o teste é o usuário no Windows.
 * A suíte inteira roda no `release.sh`, na máquina do usuário; se quebrar,
   o usuário avisa e o Claude corrige. Ela não pode quebrar.
 
+## Trabalho em andamento
+
+Pendências dos testes externos do a36 (Arthur Endlein): `docs/PENDENCIAS_A36.md`
+— o que foi feito, o que o usuário adiou (S6, S8, S10, S11) e o que falta.
+Atualizar esse arquivo ao terminar cada item.
+
 ## Arquitetura (detalhes em docs/ARQUITETURA.md)
 
 * `core/` — numérico, sem Qt. Datasets imutáveis (`core/datasets.py`); dado

@@ -245,6 +245,10 @@ class StereonetPanel(_PlotPanel):
                                     _("Choose a dataset (planes, lines, faults or small circles) in the Layers "
                                       "panel first."))
             return None
+        if not item.visible:
+            # S9: selecting what cannot be seen would silently make a subset of it
+            self.ctl.status.emit(_("{name} is hidden: show it to select from it.").format(name=item.name))
+            return None
         return item
 
     def _apply_mask(self, item, mask):
@@ -364,9 +368,11 @@ class StereonetPanel(_PlotPanel):
         a = self.view.from_display(press)
         b = self.view.from_display(p1)
         if self.mode == "cone":
+            alpha = float(angle_between_axes(a, b))
+            if alpha < 0.5:
+                return  # S23: a click, not a drag - keep the current selection
             item = self._target()
             if item is not None:
-                alpha = float(angle_between_axes(a, b))
                 mask = angle_between_axes(item.selection_vectors(), a[None, :]) <= alpha
                 self._apply_mask(item, mask)
         elif self.mode == "measure":
@@ -769,7 +775,7 @@ class ReportPanel(QWidget):
         bar = IconToolbar()
         bar.add_tool("copy", _("Copy"), _("Copy the report as text"),
                      lambda: QApplication.clipboard().setText(self.browser.toPlainText()))
-        bar.add_tool("save", _("Save HTML…"), _("Save the report as an HTML file"), self._save)
+        bar.add_tool("save", _("Save HTML…"), _("Save the report as an HTML file"), self.save_html)
         bar.addSeparator()
         self.only_current = QCheckBox(_("Only the dataset selected in Layers"))
         self.only_current.toggled.connect(lambda _v: self.refresh())
@@ -810,7 +816,7 @@ class ReportPanel(QWidget):
             return
         self.browser.setHtml(project_report(self.ctl.project, items))
 
-    def _save(self):
+    def save_html(self):
         path, _filter = QFileDialog.getSaveFileName(self, _("Save report"), "", "HTML (*.html)")
         if path:
             with open(path, "w", encoding="utf-8") as f:

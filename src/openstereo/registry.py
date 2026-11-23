@@ -346,6 +346,9 @@ def owned_by(plugin: str) -> dict[str, list[str]]:
 def unregister_plugin(plugin: str) -> None:
     """Remove everything a plugin registered (used when its register() fails
     half-way, so that a broken plugin leaves nothing behind)."""
+    own_kinds = {t.kind for t in DATASET_TYPES.values() if t.plugin == plugin and t.default_layers is not None}
+    for k in own_kinds:  # S20: defined by register_dataset_type, so it must go with the type
+        DEFAULT_LAYERS.pop(k, None)
     for reg in (DATASET_TYPES, LAYER_TYPES, IMPORT_TYPES, PANELS, CONTEXT_ACTIONS):
         for k in [k for k, v in reg.items() if v.plugin == plugin]:
             del reg[k]

@@ -122,3 +122,17 @@ def test_shapefile_and_geopackage(tmp_path):
         read_shapefile_lines(tmp_path / "noprj.shp")
     f2, c2 = read_shapefile_lines(tmp_path / "noprj.shp", assume_projected=True)
     assert not c2.geographic and c2.tm is None
+
+
+def test_geopackage_path_with_uri_characters(tmp_path):
+    # S19 (A. Endlein, a36): '#' in the path broke the URI and created an empty file
+    d = tmp_path / "dir #1 ?x %20"
+    d.mkdir()
+    gp = d / "lin #2.gpkg"
+    write_gpkg(gp, UTM23S, LINES)
+    feats, _ = read_geopackage_lines(gp)
+    assert len(feats) == 3
+    missing = d / "missing #3.gpkg"
+    with pytest.raises(FileNotFoundError):
+        read_geopackage_lines(missing)
+    assert not missing.exists() and sorted(p.name for p in d.iterdir()) == ["lin #2.gpkg"]
