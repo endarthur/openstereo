@@ -66,6 +66,15 @@ GRID_LABELS = {"crude": N_("crude"), "low": N_("low"), "medium": N_("medium"), "
 # more pairs than the limit are refused (memory: ~100 bytes per pair).
 INTERSECTION_MIN_ANGLE = 5.0
 INTERSECTION_MAX_PAIRS = 5_000_000
+# Data > Automatic sets: largest number of sets the suggestion tries; Terzaghi
+# weights only for datasets whose selection vectors are poles of planes, capped
+# (10: planes up to 84.3 deg from the sampling line); fuzzy k-means exponent and
+# the largest membership below which a measurement is left "ambiguous"
+AUTO_SETS_MAX_K = 8
+TERZAGHI_KINDS = ("planes", "faults")
+TERZAGHI_MAX_WEIGHT = 10.0
+FUZZY_EXPONENT = 2.0
+FUZZY_MIN_MEMBERSHIP = 0.5
 # stereonet tool 'Intersect great circles': a click picks the great circle
 # closest to it within this angle (deg)
 INTERSECT_PICK_TOLERANCE = 3.0

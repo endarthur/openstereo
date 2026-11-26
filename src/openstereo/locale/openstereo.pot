@@ -142,8 +142,22 @@ msgid "automatic sets: Watson mixture with a uniform background, k = {k}, seed {
 msgstr ""
 
 #: gui/controller.py
+msgid "Ambiguous"
+msgstr ""
+
+#: gui/controller.py
 #, python-brace-format
-msgid "{name}: {k} sets of {sizes} measurements (mean angle to the set axis {angles} deg); {b} in the background"
+msgid "automatic sets: fuzzy k-means (m = {m:g}, minimum membership {u:g}), k = {k}, seed {seed}"
+msgstr ""
+
+#: gui/controller.py
+#, python-brace-format
+msgid "; Terzaghi weights, sampling line {trend:03.0f}/{plunge:02.0f}, maximum {w:g}"
+msgstr ""
+
+#: gui/controller.py
+#, python-brace-format
+msgid "{name}: {k} sets of {sizes} measurements (mean angle to the set axis {angles} deg); {b} left apart"
 msgstr ""
 
 #: gui/controller.py
@@ -379,6 +393,114 @@ msgstr ""
 #: gui/dialogs.py
 #, python-brace-format
 msgid "{a} × {b} [intersections]"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Suggested number of sets: BIC of mixtures of Watson distributions with a uniform background (seed 0)."
+msgstr ""
+
+#: gui/dialogs.py
+msgid "BIC suggests no sets: the measurements are not distinguishable from a uniform distribution (no preferred orientation)."
+msgstr ""
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "BIC suggests {k}."
+msgstr ""
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "About {pct:.0f}% of the measurements belong to a uniform background in that model."
+msgstr ""
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "Terzaghi weights: sampling line {trend:03.0f}/{plunge:02.0f}, maximum weight {w:g}."
+msgstr ""
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "Warning: the measurements spread along a great circle (girdle; β axis {trend:03.0f}/{plunge:02.0f}); they may record folding rather than separate sets, and any number of sets cuts the girdle arbitrarily."
+msgstr ""
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "(Suggestion from a random sample of {n} of the {total} measurements.)"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Fuzzy k-means (Hammah & Curran 1998)"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Watson mixture with a uniform background (Peel et al. 2001)"
+msgstr ""
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "Automatic sets — {name}"
+msgstr ""
+
+#: gui/dialogs.py
+msgid ""
+"Watson mixture: sets of Watson distribution plus a uniform background for scattered measurements, which go to a separate dataset.\n"
+"Fuzzy k-means: every measurement belongs to every set in some degree; those without a clear set go to a separate dataset."
+msgstr ""
+
+#: gui/dialogs.py project.py
+msgid "Method"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Number of sets"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Fuzziness exponent: 2 is the usual choice; close to 1 the memberships become all-or-nothing, as in k-means"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Measurements whose largest membership is below this are left as ambiguous"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Fuzziness (m)"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Minimum membership"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Terzaghi weights (planes sampled along a line)"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Weight 1/|cos δ|, δ = angle between the pole and the scanline or borehole: corrects the under-sampling of planes oblique to the line (Terzaghi 1965)"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Only for planes and fault planes"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Cap on the weights: planes nearly parallel to the line would otherwise get unbounded weights"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Sampling line trend"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Sampling line plunge"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Maximum weight"
+msgstr ""
+
+#: gui/dialogs.py
+msgid "Suggest again with these weights"
 msgstr ""
 
 #: gui/layer_tree.py gui/main_window.py
@@ -798,38 +920,6 @@ msgstr ""
 #: gui/main_window.py
 #, python-brace-format
 msgid "{n} datasets created from {name}"
-msgstr ""
-
-#: gui/main_window.py
-msgid "Number of sets (mixture of Watson distributions with a uniform background; seed 0)."
-msgstr ""
-
-#: gui/main_window.py
-msgid "BIC suggests no sets: the measurements are not distinguishable from a uniform distribution (no preferred orientation)."
-msgstr ""
-
-#: gui/main_window.py
-#, python-brace-format
-msgid "BIC suggests {k}."
-msgstr ""
-
-#: gui/main_window.py
-#, python-brace-format
-msgid "About {pct:.0f}% of the measurements belong to a uniform background in that model."
-msgstr ""
-
-#: gui/main_window.py
-msgid "Measurements closer to the background than to any set go to a separate dataset."
-msgstr ""
-
-#: gui/main_window.py
-#, python-brace-format
-msgid "Warning: the measurements spread along a great circle (girdle; β axis {trend:03.0f}/{plunge:02.0f}); they may record folding rather than separate sets, and any number of sets cuts the girdle arbitrarily."
-msgstr ""
-
-#: gui/main_window.py
-#, python-brace-format
-msgid "(Suggestion from a random sample of {n} of the {total} measurements.)"
 msgstr ""
 
 #: gui/main_window.py
@@ -1897,10 +1987,6 @@ msgstr ""
 
 #: project.py
 msgid "Mark maximum"
-msgstr ""
-
-#: project.py
-msgid "Method"
 msgstr ""
 
 #: project.py

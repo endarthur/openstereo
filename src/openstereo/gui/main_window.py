@@ -30,7 +30,8 @@ from ..core.transforms import intersections, merge_datasets, rotate_dataset
 from ..project import (GRID_DETAIL, INTERSECTION_MAX_PAIRS, INTERSECTION_MIN_ANGLE, Layer, PaleostressStyle,
                        RoseStyle)
 from .controller import ProjectController
-from .dialogs import ImportDialog, IntersectionDialog, MergeDialog, PasteDialog, RotateDialog, default_name
+from .dialogs import (AutoSetsDialog, ImportDialog, IntersectionDialog, MergeDialog, PasteDialog, RotateDialog,
+                      auto_sets_message, default_name)
 from .layer_tree import LayerTree
 from .. import registry as R
 from .plot_widgets import (DEFAULT_ROTATION_MODE, ROTATION_MODES, FabricPanel, PaleostressPanel, ReportPanel,
@@ -440,29 +441,35 @@ class MainWindow(QMainWindow):
             self.export_data(item)
 
     def auto_sets(self, item):
-        """Automatic sets: ask the number of sets (suggested by the BIC of Watson
+        """Automatic sets: method, number of sets (suggested by the BIC of Watson
         mixtures, with warnings for data without preferred orientation and for
-        girdles) and create one dataset per set."""
+        girdles) and optional Terzaghi weights; one dataset per set."""
         from PySide6.QtGui import QGuiApplication
-        from PySide6.QtWidgets import QInputDialog
 
         from ..core.clustering import suggest_k
+        from ..project import (AUTO_SETS_MAX_K, FUZZY_EXPONENT, FUZZY_MIN_MEMBERSHIP, TERZAGHI_KINDS,
+                               TERZAGHI_MAX_WEIGHT)
         v = item.selection_vectors()
         if v is None or len(v) < 3:
             QMessageBox.information(self, _("Automatic sets"), _("At least 3 measurements are needed."))
             return
-        QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)  # about 2 s from 2000 measurements up
-        try:
-            sug = suggest_k(v, min(8, len(v) - 1), 0)
-        finally:
-            QGuiApplication.restoreOverrideCursor()
-        k, ok = QInputDialog.getInt(self, _("Automatic sets"), self.auto_sets_message(sug, len(v)),
-                                    max(sug.k, 1), 1, len(v), 1)
-        if not ok:
+
+        def suggest(line, max_weight):
+            QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)  # about 2 s from 2000 measurements up
+            try:
+                return suggest_k(v, min(AUTO_SETS_MAX_K, len(v) - 1), 0,
+                                 weights=self.ctl.set_weights(item, line, max_weight))
+            finally:
+                QGuiApplication.restoreOverrideCursor()
+
+        dlg = AutoSetsDialog(item.name, len(v), item.kind in TERZAGHI_KINDS, suggest,
+                             {"m": FUZZY_EXPONENT, "min_membership": FUZZY_MIN_MEMBERSHIP,
+                              "max_weight": TERZAGHI_MAX_WEIGHT}, self)
+        if not dlg.exec():
             return
         QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            made = self.ctl.cluster_to_datasets(item, k, 0)
+            made = self.ctl.cluster_to_datasets(item, seed=0, **dlg.values())
         except ValueError as exc:
             QGuiApplication.restoreOverrideCursor()
             QMessageBox.warning(self, _("Automatic sets"), str(exc))
@@ -470,30 +477,7 @@ class MainWindow(QMainWindow):
         QGuiApplication.restoreOverrideCursor()
         self.statusBar().showMessage(_("{n} datasets created from {name}").format(n=len(made), name=item.name), 8000)
 
-    @staticmethod
-    def auto_sets_message(sug, n_total: int) -> str:
-        """Text of the automatic-sets dialog for a clustering.KSuggestion."""
-        from ..core.orientation import vector_to_line
-        lines = [_("Number of sets (mixture of Watson distributions with a uniform background; seed 0).")]
-        if sug.k == 0:
-            lines.append(_("BIC suggests no sets: the measurements are not distinguishable from a uniform "
-                           "distribution (no preferred orientation)."))
-        else:
-            lines.append(_("BIC suggests {k}.").format(k=sug.k))
-            if sug.background >= 0.05:
-                lines.append(_("About {pct:.0f}% of the measurements belong to a uniform background in that "
-                               "model.").format(pct=100.0 * sug.background))
-        lines.append(_("Measurements closer to the background than to any set go to a separate dataset."))
-        if sug.girdle:
-            t, p = vector_to_line(sug.girdle_axis)
-            lines.append(_("Warning: the measurements spread along a great circle (girdle; β axis "
-                           "{trend:03.0f}/{plunge:02.0f}); they may record folding rather than separate "
-                           "sets, and any number of sets cuts the girdle arbitrarily.").format(
-                trend=float(t), plunge=float(p)))
-        if sug.n_used < n_total:
-            lines.append(_("(Suggestion from a random sample of {n} of the {total} measurements.)").format(
-                n=sug.n_used, total=n_total))
-        return "\n".join(lines)
+    auto_sets_message = staticmethod(auto_sets_message)
 
     def add_half_rose(self, item):
         """Second rose layer for the same data, drawn as the lower half.

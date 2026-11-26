@@ -539,6 +539,38 @@ def test_automatic_sets(window):
     assert "suggests 3" in msg and "20%" in msg and "Warning" not in msg and "sample" not in msg
     msg = w.auto_sets_message(KSuggestion(2, False, np.array([0.0, 0.0, -1.0]), {}, 0.01, 50), 50)
     assert "suggests 2" in msg and "%" not in msg
+    # the sets sit just above the parent in the tree, Set 1 first
+    order = ctl.project.items
+    at = order.index(item)
+    assert order[at - len(again):at] == again
+    # fuzzy k-means: an "Ambiguous" dataset for low memberships, and Terzaghi weights
+    fz = ctl.cluster_to_datasets(item, 3, 0, method="fuzzy", min_membership=0.9, sampling_line=(90.0, 0.0))
+    assert sum(len(m.data) for m in fz) == n and fz[-1].name == "auto [Ambiguous]"
+    assert "fuzzy k-means" in fz[0].source["operation"] and "Terzaghi" in fz[0].source["operation"]
+    lines = ctl.add_item("auto lines", build_dataset(t, ImportSpec("lines", [0, 1])))
+    with pytest.raises(ValueError):  # Terzaghi weights are for planes
+        ctl.cluster_to_datasets(lines, 2, 0, sampling_line=(0.0, 0.0))
+    with pytest.raises(ValueError):
+        ctl.cluster_to_datasets(item, 2, 0, method="nope")
+    # dialog: suggestion on opening, options enabled with their method / checkbox
+    from openstereo.gui.dialogs import AutoSetsDialog
+    calls = []
+
+    def suggest(line, max_w):
+        calls.append(line)
+        return KSuggestion(2 if line is None else 3, False, np.array([0.0, 0.0, -1.0]), {}, 0.0, n)
+    dlg = AutoSetsDialog("auto", n, True, suggest, {"m": 2.0, "min_membership": 0.5, "max_weight": 10.0})
+    assert dlg.k.value() == 2 and not dlg.m.isEnabled() and not dlg.trend.isEnabled()
+    dlg.terzaghi.setChecked(True)
+    dlg.trend.setValue(45.0)
+    dlg.update_suggestion()
+    assert calls == [None, (45.0, 0.0)] and dlg.k.value() == 3 and "045/00" in dlg.message.text()
+    dlg.method.setCurrentIndex(0)
+    vals = dlg.values()
+    assert vals["method"] == "fuzzy" and dlg.m.isEnabled() and vals["sampling_line"] == (45.0, 0.0) and vals["k"] == 3
+    dlg.deleteLater()
+    assert not AutoSetsDialog("l", 9, False, suggest, {"m": 2.0, "min_membership": 0.5,
+                                                       "max_weight": 10.0}).terzaghi.isEnabled()
     _process(app)
 
 

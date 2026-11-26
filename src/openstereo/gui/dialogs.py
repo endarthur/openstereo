@@ -1,9 +1,10 @@
-"""Dialogs: data import (file or pasted text), rotation, merge, intersections."""
+"""Dialogs: data import (file or pasted text), rotation, merge, intersections, automatic sets."""
 from __future__ import annotations
 
 from pathlib import Path
 
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
@@ -14,6 +15,8 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QPlainTextEdit,
+    QPushButton,
+    QSpinBox,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -376,3 +379,117 @@ class IntersectionDialog(QDialog):
 
 def default_name(path: str | Path) -> str:
     return Path(path).stem
+
+
+def auto_sets_message(sug, n_total: int, sampling_line=None, max_weight: float | None = None) -> str:
+    """Text of the automatic-sets dialog for a clustering.KSuggestion."""
+    from ..core.orientation import vector_to_line
+    lines = [_("Suggested number of sets: BIC of mixtures of Watson distributions with a uniform "
+               "background (seed 0).")]
+    if sug.k == 0:
+        lines.append(_("BIC suggests no sets: the measurements are not distinguishable from a uniform "
+                       "distribution (no preferred orientation)."))
+    else:
+        lines.append(_("BIC suggests {k}.").format(k=sug.k))
+        if sug.background >= 0.05:
+            lines.append(_("About {pct:.0f}% of the measurements belong to a uniform background in that "
+                           "model.").format(pct=100.0 * sug.background))
+    if sampling_line is not None:
+        lines.append(_("Terzaghi weights: sampling line {trend:03.0f}/{plunge:02.0f}, maximum weight {w:g}.").format(
+            trend=sampling_line[0], plunge=sampling_line[1], w=max_weight))
+    if sug.girdle:
+        t, p = vector_to_line(sug.girdle_axis)
+        lines.append(_("Warning: the measurements spread along a great circle (girdle; β axis "
+                       "{trend:03.0f}/{plunge:02.0f}); they may record folding rather than separate "
+                       "sets, and any number of sets cuts the girdle arbitrarily.").format(
+            trend=float(t), plunge=float(p)))
+    if sug.n_used < n_total:
+        lines.append(_("(Suggestion from a random sample of {n} of the {total} measurements.)").format(
+            n=sug.n_used, total=n_total))
+    return "\n".join(lines)
+
+
+class AutoSetsDialog(QDialog):
+    """Automatic sets: method, number of sets (with the suggestion), Terzaghi
+    weights. ``suggest(sampling_line, max_weight)`` returns a
+    clustering.KSuggestion; it runs once on opening and again on request."""
+
+    METHODS = [("fuzzy", N_("Fuzzy k-means (Hammah & Curran 1998)")),  # chronological order
+               ("watson", N_("Watson mixture with a uniform background (Peel et al. 2001)"))]
+
+    def __init__(self, item_name: str, n: int, allow_terzaghi: bool, suggest, defaults: dict, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(_("Automatic sets — {name}").format(name=item_name))
+        self.n, self.suggest = n, suggest
+        form = QFormLayout(self)
+        self.message = QLabel()
+        self.message.setWordWrap(True)
+        self.message.setMinimumWidth(460)
+        form.addRow(self.message)
+        self.method = QComboBox()
+        for key, label in self.METHODS:
+            self.method.addItem(_(label), key)
+        self.method.setCurrentIndex([k for k, _l in self.METHODS].index("watson"))
+        self.method.setToolTip(_("Watson mixture: sets of Watson distribution plus a uniform background for "
+                                 "scattered measurements, which go to a separate dataset.\n"
+                                 "Fuzzy k-means: every measurement belongs to every set in some degree; those "
+                                 "without a clear set go to a separate dataset."))
+        form.addRow(_("Method"), self.method)
+        self.k = QSpinBox()
+        self.k.setRange(1, n)
+        form.addRow(_("Number of sets"), self.k)
+        self.m = _spin(1.1, 5.0, defaults["m"], step=0.1, dec=2)
+        self.m.setToolTip(_("Fuzziness exponent: 2 is the usual choice; close to 1 the memberships become "
+                            "all-or-nothing, as in k-means"))
+        self.min_membership = _spin(0.0, 1.0, defaults["min_membership"], step=0.05, dec=2)
+        self.min_membership.setToolTip(_("Measurements whose largest membership is below this are left as "
+                                         "ambiguous"))
+        form.addRow(_("Fuzziness (m)"), self.m)
+        form.addRow(_("Minimum membership"), self.min_membership)
+        self.terzaghi = QCheckBox(_("Terzaghi weights (planes sampled along a line)"))
+        self.terzaghi.setEnabled(allow_terzaghi)
+        self.terzaghi.setToolTip(_("Weight 1/|cos δ|, δ = angle between the pole and the scanline or borehole: "
+                                   "corrects the under-sampling of planes oblique to the line (Terzaghi 1965)")
+                                 if allow_terzaghi else _("Only for planes and fault planes"))
+        form.addRow(self.terzaghi)
+        self.trend = _spin(0, 360, 0)
+        self.plunge = _spin(0, 90, 0)
+        self.max_weight = _spin(1.0, 100.0, defaults["max_weight"], step=1.0)
+        self.max_weight.setToolTip(_("Cap on the weights: planes nearly parallel to the line would otherwise "
+                                     "get unbounded weights"))
+        form.addRow(_("Sampling line trend"), self.trend)
+        form.addRow(_("Sampling line plunge"), self.plunge)
+        form.addRow(_("Maximum weight"), self.max_weight)
+        self.again = QPushButton(_("Suggest again with these weights"))
+        self.again.clicked.connect(self.update_suggestion)
+        form.addRow(self.again)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        form.addRow(bb)
+        self.method.currentIndexChanged.connect(self._enable)
+        self.terzaghi.toggled.connect(self._enable)
+        self._enable()
+        self.update_suggestion()
+
+    def _enable(self):
+        fuzzy = self.method.currentData() == "fuzzy"
+        self.m.setEnabled(fuzzy)
+        self.min_membership.setEnabled(fuzzy)
+        on = self.terzaghi.isChecked()
+        for w in (self.trend, self.plunge, self.max_weight, self.again):
+            w.setEnabled(on)
+
+    def sampling_line(self):
+        return (self.trend.value(), self.plunge.value()) if self.terzaghi.isChecked() else None
+
+    def update_suggestion(self):
+        line = self.sampling_line()
+        sug = self.suggest(line, self.max_weight.value())
+        self.k.setValue(max(sug.k, 1))
+        self.message.setText(auto_sets_message(sug, self.n, line, self.max_weight.value()))
+
+    def values(self) -> dict:
+        return {"method": self.method.currentData(), "k": self.k.value(), "sampling_line": self.sampling_line(),
+                "max_weight": self.max_weight.value(), "m": self.m.value(),
+                "min_membership": self.min_membership.value()}

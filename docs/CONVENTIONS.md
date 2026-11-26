@@ -195,6 +195,24 @@ faults differ (the OpenStereo 2 project import says so).
   in 5, and the silhouette (Rousseeuw 1987; still available as a function),
   which is undefined for k = 1 and split single sets and uniform data into
   5–6.
+* Fuzzy k-means (the other method of the dialog; Bezdek 1981 with the
+  distance of Hammah & Curran 1998, d² = sin² of the angle between axes):
+  memberships u_ij = 1 / Σ_l (d²_ij / d²_il)^(1/(m−1)), m = 2 by default
+  (`project.FUZZY_EXPONENT`); centres = dominant eigenvector of the
+  orientation tensor weighted by u^m. Measurements whose largest membership
+  is below 0.5 (`FUZZY_MIN_MEMBERSHIP`) go to an "Ambiguous" dataset. Starts:
+  5 axial k-means runs, smallest objective kept.
+* Terzaghi weights (planes and fault planes only, `TERZAGHI_KINDS`): weight
+  1/|cos δ|, δ = angle between the pole and the sampling line (scanline,
+  borehole), capped at 10 (`TERZAGHI_MAX_WEIGHT`: δ ≤ 84.3°), normalised to
+  mean 1. They enter the centres and dispersions of k-means and fuzzy
+  k-means and the log-likelihood of the Watson mixture (weighted likelihood:
+  the BIC keeps n as the sample size, an approximation). A weight of 2
+  equals a repeated measurement (tested). On a simulated scanline that
+  sampled two equally common sets 74/26, the weighted mixture gives 50/50.
+* The new datasets go just above the parent in the tree (drawn on top of
+  it), Set 1 first; the leftovers (Background / Ambiguous) keep the
+  parent's colour.
 * Watson normaliser: log I(κ), I = ∫₀¹ exp(κt²) dt, by the power series up
   to κ = 200 and the asymptotic series above; maximum-likelihood κ from a
   table of A(κ) = E[cos²]; checked against numerical quadrature to 1e-9.

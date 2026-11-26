@@ -3,7 +3,8 @@ import numpy as np
 import pytest
 
 from openstereo.core.clustering import (_watson_kappa, _watson_log_i, _watson_mean_cos2, axial_kmeans,
-                                       girdle_check, silhouette, suggest_k, watson_mixture)
+                                       fuzzy_kmeans, girdle_check, silhouette, suggest_k, terzaghi_weights,
+                                       watson_mixture)
 from openstereo.core.orientation import line_to_vector, plane_to_pole
 
 
@@ -196,3 +197,67 @@ def test_suggestion_is_seeded_and_subsampled():
     match = np.abs(sampled.centers @ full.centers.T).argmax(axis=1)  # equal sizes: numbering may differ
     relabelled = np.where(sampled.labels >= 0, match[np.maximum(sampled.labels, 0)], -1)
     assert len(sampled.labels) == len(v) and (relabelled == full.labels).mean() > 0.99
+
+
+def test_terzaghi_weights():
+    line = line_to_vector(0.0, 0.0)  # horizontal scanline to the north
+    poles = np.array([line, line_to_vector(0.0, 30.0), line_to_vector(0.0, 60.0), line_to_vector(90.0, 0.0)])
+    # 1 / |cos delta| for delta = 0, 30, 60 deg; a plane parallel to the line takes the cap
+    assert np.allclose(terzaghi_weights(poles, line), [1.0, 1 / np.cos(np.radians(30)), 2.0, 10.0])
+    assert np.allclose(terzaghi_weights(-poles, -line, max_weight=5.0), [1.0, 1 / np.cos(np.radians(30)), 2.0, 5.0])
+    with pytest.raises(ValueError):
+        terzaghi_weights(poles, line, max_weight=0.5)
+    with pytest.raises(ValueError):
+        watson_mixture(poles, 1, seed=0, weights=[1.0, 2.0])  # one weight per measurement
+    with pytest.raises(ValueError):
+        watson_mixture(poles, 1, seed=0, weights=[1.0, 2.0, 0.0, 1.0])
+
+
+def test_terzaghi_weights_correct_the_sampling_bias():
+    # two sets equally common in the rock mass, sampled by a scanline that cuts set A
+    # nearly square (delta ~ 10 deg) and set B obliquely (delta ~ 70 deg): a plane is
+    # kept with probability |cos delta|, so B is under-represented about 2.9 times
+    rng = np.random.default_rng(11)
+    line = line_to_vector(90.0, 0.0)
+    a, b = _blob(line_to_vector(80.0, 0.0), 3000, 0.05, rng), _blob(line_to_vector(20.0, 0.0), 3000, 0.05, rng)
+    v = np.vstack([a, b])
+    kept = rng.uniform(size=len(v)) < np.abs(v @ line)
+    v, truth = v[kept], np.repeat([0, 1], 3000)[kept]
+    raw = watson_mixture(v, 2, seed=0)
+    fixed = watson_mixture(v, 2, seed=0, weights=terzaghi_weights(v, line))
+    share_b = lambda m: m.proportions[np.argmax(np.abs(m.centers @ line_to_vector(20.0, 0.0)))] / (1 - m.background)
+    assert share_b(raw) < 0.3 and abs(share_b(fixed) - 0.5) < 0.05
+    assert (fixed.labels >= 0).mean() > 0.99 and len(set(fixed.labels[truth == 1])) == 1
+
+
+def test_weight_two_is_a_repeated_measurement(three_sets):
+    v, _, _ = three_sets
+    w = np.ones(len(v)); w[:10] = 2.0
+    dup = np.vstack([v, v[:10]])
+    for f in (lambda x, wt: axial_kmeans(x, 3, seed=0, weights=wt).centers,
+              lambda x, wt: fuzzy_kmeans(x, 3, seed=0, weights=wt).centers):
+        c1, c2 = f(v, w), f(dup, None)
+        assert np.allclose(np.abs(np.sum(c1 * c2, axis=1)), 1.0, atol=1e-6)
+
+
+def test_fuzzy_kmeans(three_sets):
+    v, truth, centers = three_sets
+    f = fuzzy_kmeans(v, 3, seed=0)
+    assert f.sizes.tolist() == [60, 40, 30] and (f.labels == truth).all()
+    assert np.allclose(f.memberships.sum(axis=1), 1.0) and f.memberships.shape == (len(v), 3)
+    for c, t in zip(f.centers, centers):
+        assert np.degrees(np.arccos(min(1.0, abs(c @ t)))) < 3.0
+    assert (f.centers[:, 2] <= 0).all() and f.memberships.max(axis=1).min() > 0.8  # compact, distant sets
+    # a measurement half-way between two sets has about equal memberships and is ambiguous
+    mid = centers[0] + centers[1] * np.sign(centers[0] @ centers[1])
+    g = fuzzy_kmeans(np.vstack([v, mid / np.linalg.norm(mid)]), 3, seed=0, min_membership=0.6)
+    assert g.labels[-1] == -1 and np.sort(g.memberships[-1])[-2] > 0.4
+    assert g.sizes.sum() == (g.labels >= 0).sum()
+    # m close to 1 gives (nearly) hard memberships, as k-means
+    assert fuzzy_kmeans(v, 3, seed=0, m=1.05).memberships.max(axis=1).min() > 0.999
+    with pytest.raises(ValueError):
+        fuzzy_kmeans(v, 3, seed=0, m=1.0)
+    with pytest.raises(ValueError):
+        fuzzy_kmeans(v, 3, seed=0, min_membership=1.5)
+    with pytest.raises(ValueError):
+        fuzzy_kmeans(v, len(v) + 1, seed=0)

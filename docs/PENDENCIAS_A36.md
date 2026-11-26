@@ -96,9 +96,13 @@ menor BIC (0 = sem orientação preferencial); as medidas do fundo vão para um
 conjunto "Background", com a cor do pai. Taxas de acerto (50 amostras por
 caso) no docstring de `core/clustering.py`: 49–50 em 50 em todos os casos
 realistas, inclusive família única, família fraca sobre ruído e leituras
-arredondadas ao grau. Ainda falta, se o usuário quiser: guardar as famílias
-no próprio conjunto (hoje viram conjuntos novos), pesos de Terzaghi e
-k-médias difuso (Hammah & Curran).
+arredondadas ao grau.
+
+No 3.0.0a50: k-médias difuso (Hammah & Curran 1998) como segundo método, com conjunto "Ambiguous" para pertinência baixa;
+pesos de Terzaghi (linha de amostragem) nos três métodos e na sugestão;
+diálogo próprio (método, k, Terzaghi, "sugerir de novo"); os conjuntos novos
+entram na árvore logo acima do original. Guardar as famílias no próprio
+conjunto: descartado pelo usuário.
 
 ## Adiado por decisão do usuário
 

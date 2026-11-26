@@ -401,34 +401,78 @@ class ProjectController(QObject):
         self.notify_structure()
         return made
 
-    def cluster_to_datasets(self, item: DatasetItem, k: int, seed: int = 0) -> list:
-        """Automatic sets: mixture of k Watson distributions and a uniform
-        background (core/clustering.py); one new dataset per set, "Set 1" the
-        largest, and one for the measurements that fit the background best. The
-        windows of the parent are not copied: the groups are the sets."""
-        from ..core.clustering import watson_mixture
+    def set_weights(self, item: DatasetItem, sampling_line, max_weight: float):
+        """Terzaghi weights of the measurements of ``item`` for a sampling line
+        (trend, plunge), or None without a line."""
+        from ..core.clustering import terzaghi_weights
+        from ..core.orientation import line_to_vector
+        from ..project import TERZAGHI_KINDS
+        if sampling_line is None:
+            return None
+        if item.kind not in TERZAGHI_KINDS:
+            raise ValueError("Terzaghi weights apply to planes (and fault planes) only")
+        return terzaghi_weights(item.selection_vectors(), line_to_vector(*sampling_line), max_weight)
+
+    def cluster_to_datasets(self, item: DatasetItem, k: int, seed: int = 0, method: str = "watson",
+                            sampling_line=None, max_weight: float | None = None, m: float | None = None,
+                            min_membership: float | None = None) -> list:
+        """Automatic sets (core/clustering.py), one new dataset per set ("Set 1"
+        the largest), placed just above the parent in the tree:
+        * "watson": mixture of k Watson distributions and a uniform background;
+          the measurements that fit the background best form a "Background"
+          dataset;
+        * "fuzzy": fuzzy k-means; measurements whose largest membership is below
+          ``min_membership`` form an "Ambiguous" dataset.
+        ``sampling_line`` (trend, plunge): Terzaghi weights for planes sampled
+        along that line. The leftover datasets keep the parent's colour; the
+        parent's windows are not copied: the groups are the sets."""
+        from ..core.clustering import fuzzy_kmeans, watson_mixture
+        from ..project import FUZZY_EXPONENT, FUZZY_MIN_MEMBERSHIP, TERZAGHI_MAX_WEIGHT
+        max_weight = TERZAGHI_MAX_WEIGHT if max_weight is None else max_weight
+        m = FUZZY_EXPONENT if m is None else m
+        min_membership = FUZZY_MIN_MEMBERSHIP if min_membership is None else min_membership
         v = item.selection_vectors()
         if v is None:
             raise ValueError("this kind of dataset cannot be grouped into sets")
         if k < 1:
             raise ValueError("at least one set is needed")
-        res = watson_mixture(v, k, seed)
+        weights = self.set_weights(item, sampling_line, max_weight)
+        if method == "watson":
+            res = watson_mixture(v, k, seed, weights=weights)
+            rest = _("Background")
+            op = _("automatic sets: Watson mixture with a uniform background, k = {k}, seed {seed}").format(
+                k=k, seed=seed)
+        elif method == "fuzzy":
+            res = fuzzy_kmeans(v, k, seed, m=m, min_membership=min_membership, weights=weights)
+            rest = _("Ambiguous")
+            op = _("automatic sets: fuzzy k-means (m = {m:g}, minimum membership {u:g}), k = {k}, seed {seed}").format(
+                m=m, u=min_membership, k=k, seed=seed)
+        else:
+            raise ValueError(f"unknown clustering method {method!r}")
+        if sampling_line is not None:
+            op += _("; Terzaghi weights, sampling line {trend:03.0f}/{plunge:02.0f}, maximum {w:g}").format(
+                trend=sampling_line[0], plunge=sampling_line[1], w=max_weight)
         groups = [(_("Set {n}").format(n=j + 1), np.flatnonzero(res.labels == j)) for j in range(k)]
-        groups.append((_("Background"), np.flatnonzero(res.labels == -1)))
-        made = self.split_item(item, groups, _(
-            "automatic sets: Watson mixture with a uniform background, k = {k}, seed {seed}").format(k=k, seed=seed))
+        groups.append((rest, np.flatnonzero(res.labels == -1)))
+        made = self.split_item(item, groups, op)
+        # just above the parent, so that the new colours show on top of it
+        items = self.project.items
+        for new in made:
+            items.remove(new)
+        at = items.index(item)
+        items[at:at] = made
         # each set gets its own colour, none equal to the parent's (the palette repeats after 7 sets);
-        # the background keeps the parent's colour
+        # the leftover measurements keep the parent's colour
         from ..project import PALETTE, apply_color, dataset_color
         colors = [c for c in PALETTE if c.lower() != dataset_color(item).lower()]
-        n_sets = int((res.sizes > 0).sum())  # split_item skips empty groups; the background comes last
+        n_sets = int((res.sizes > 0).sum())  # split_item skips empty groups; the leftovers come last
         for j, new in enumerate(made):
             new.layers = [lyr for lyr in new.layers if lyr.kind != "set_window"]
             if j < n_sets:
                 apply_color(new, colors[j % len(colors)])
         self.notify_structure()
         self.status.emit(_("{name}: {k} sets of {sizes} measurements (mean angle to the set axis {angles} deg); "
-                           "{b} in the background").format(
+                           "{b} left apart").format(
             name=item.name, k=k, sizes=", ".join(str(int(s)) for s in res.sizes),
             angles=", ".join(f"{a:.1f}" for a in res.mean_angle), b=int((res.labels == -1).sum())))
         return made

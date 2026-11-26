@@ -144,9 +144,23 @@ msgid "automatic sets: Watson mixture with a uniform background, k = {k}, seed {
 msgstr "famílias automáticas: mistura de Watson com fundo uniforme, k = {k}, semente {seed}"
 
 #: gui/controller.py
+msgid "Ambiguous"
+msgstr "Ambíguas"
+
+#: gui/controller.py
 #, python-brace-format
-msgid "{name}: {k} sets of {sizes} measurements (mean angle to the set axis {angles} deg); {b} in the background"
-msgstr "{name}: {k} famílias de {sizes} medidas (ângulo médio ao eixo da família {angles} graus); {b} no fundo"
+msgid "automatic sets: fuzzy k-means (m = {m:g}, minimum membership {u:g}), k = {k}, seed {seed}"
+msgstr "famílias automáticas: k-médias difuso (m = {m:g}, pertinência mínima {u:g}), k = {k}, semente {seed}"
+
+#: gui/controller.py
+#, python-brace-format
+msgid "; Terzaghi weights, sampling line {trend:03.0f}/{plunge:02.0f}, maximum {w:g}"
+msgstr "; pesos de Terzaghi, linha de amostragem {trend:03.0f}/{plunge:02.0f}, máximo {w:g}"
+
+#: gui/controller.py
+#, python-brace-format
+msgid "{name}: {k} sets of {sizes} measurements (mean angle to the set axis {angles} deg); {b} left apart"
+msgstr "{name}: {k} famílias de {sizes} medidas (ângulo médio ao eixo da família {angles} graus); {b} à parte"
 
 #: gui/controller.py
 #, python-brace-format
@@ -387,6 +401,116 @@ msgstr "{name} [intersecções]"
 #, python-brace-format
 msgid "{a} × {b} [intersections]"
 msgstr "{a} × {b} [intersecções]"
+
+#: gui/dialogs.py
+msgid "Suggested number of sets: BIC of mixtures of Watson distributions with a uniform background (seed 0)."
+msgstr "Número de famílias sugerido: BIC de misturas de distribuições de Watson com fundo uniforme (semente 0)."
+
+#: gui/dialogs.py
+msgid "BIC suggests no sets: the measurements are not distinguishable from a uniform distribution (no preferred orientation)."
+msgstr "O BIC sugere nenhuma família: as medidas não se distinguem de uma distribuição uniforme (sem orientação preferencial)."
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "BIC suggests {k}."
+msgstr "O BIC sugere {k}."
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "About {pct:.0f}% of the measurements belong to a uniform background in that model."
+msgstr "Cerca de {pct:.0f}% das medidas pertencem a um fundo uniforme nesse modelo."
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "Terzaghi weights: sampling line {trend:03.0f}/{plunge:02.0f}, maximum weight {w:g}."
+msgstr "Pesos de Terzaghi: linha de amostragem {trend:03.0f}/{plunge:02.0f}, peso máximo {w:g}."
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "Warning: the measurements spread along a great circle (girdle; β axis {trend:03.0f}/{plunge:02.0f}); they may record folding rather than separate sets, and any number of sets cuts the girdle arbitrarily."
+msgstr "Atenção: as medidas se espalham ao longo de um círculo máximo (guirlanda; eixo β {trend:03.0f}/{plunge:02.0f}); podem registrar um dobramento, não famílias separadas, e qualquer número de famílias corta a guirlanda de forma arbitrária."
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "(Suggestion from a random sample of {n} of the {total} measurements.)"
+msgstr "(Sugestão calculada numa amostra aleatória de {n} das {total} medidas.)"
+
+#: gui/dialogs.py
+msgid "Fuzzy k-means (Hammah & Curran 1998)"
+msgstr "K-médias difuso (Hammah & Curran 1998)"
+
+#: gui/dialogs.py
+msgid "Watson mixture with a uniform background (Peel et al. 2001)"
+msgstr "Mistura de Watson com fundo uniforme (Peel et al. 2001)"
+
+#: gui/dialogs.py
+#, python-brace-format
+msgid "Automatic sets — {name}"
+msgstr "Famílias automáticas — {name}"
+
+#: gui/dialogs.py
+msgid ""
+"Watson mixture: sets of Watson distribution plus a uniform background for scattered measurements, which go to a separate dataset.\n"
+"Fuzzy k-means: every measurement belongs to every set in some degree; those without a clear set go to a separate dataset."
+msgstr ""
+"Mistura de Watson: famílias com distribuição de Watson mais um fundo uniforme para as medidas espalhadas, que vão para um conjunto separado.\n"
+"K-médias difuso: cada medida pertence a todas as famílias em algum grau; as que não têm família clara vão para um conjunto separado."
+
+#: gui/dialogs.py project.py
+msgid "Method"
+msgstr "Método"
+
+#: gui/dialogs.py
+msgid "Number of sets"
+msgstr "Número de famílias"
+
+#: gui/dialogs.py
+msgid "Fuzziness exponent: 2 is the usual choice; close to 1 the memberships become all-or-nothing, as in k-means"
+msgstr "Expoente de difusão: 2 é a escolha usual; perto de 1 as pertinências ficam tudo-ou-nada, como no k-médias"
+
+#: gui/dialogs.py
+msgid "Measurements whose largest membership is below this are left as ambiguous"
+msgstr "Medidas cuja maior pertinência fica abaixo deste valor são deixadas como ambíguas"
+
+#: gui/dialogs.py
+msgid "Fuzziness (m)"
+msgstr "Difusão (m)"
+
+#: gui/dialogs.py
+msgid "Minimum membership"
+msgstr "Pertinência mínima"
+
+#: gui/dialogs.py
+msgid "Terzaghi weights (planes sampled along a line)"
+msgstr "Pesos de Terzaghi (planos amostrados ao longo de uma linha)"
+
+#: gui/dialogs.py
+msgid "Weight 1/|cos δ|, δ = angle between the pole and the scanline or borehole: corrects the under-sampling of planes oblique to the line (Terzaghi 1965)"
+msgstr "Peso 1/|cos δ|, δ = ângulo entre o polo e a linha de varredura ou o furo: corrige a subamostragem dos planos oblíquos à linha (Terzaghi 1965)"
+
+#: gui/dialogs.py
+msgid "Only for planes and fault planes"
+msgstr "Só para planos e planos de falha"
+
+#: gui/dialogs.py
+msgid "Cap on the weights: planes nearly parallel to the line would otherwise get unbounded weights"
+msgstr "Limite dos pesos: planos quase paralelos à linha teriam pesos ilimitados"
+
+#: gui/dialogs.py
+msgid "Sampling line trend"
+msgstr "Direção da linha de amostragem"
+
+#: gui/dialogs.py
+msgid "Sampling line plunge"
+msgstr "Caimento da linha de amostragem"
+
+#: gui/dialogs.py
+msgid "Maximum weight"
+msgstr "Peso máximo"
+
+#: gui/dialogs.py
+msgid "Suggest again with these weights"
+msgstr "Sugerir de novo com estes pesos"
 
 #: gui/layer_tree.py gui/main_window.py
 msgid "Open data"
@@ -808,38 +932,6 @@ msgstr "São necessárias pelo menos 3 medidas."
 #, python-brace-format
 msgid "{n} datasets created from {name}"
 msgstr "{n} conjuntos criados a partir de {name}"
-
-#: gui/main_window.py
-msgid "Number of sets (mixture of Watson distributions with a uniform background; seed 0)."
-msgstr "Número de famílias (mistura de distribuições de Watson com fundo uniforme; semente 0)."
-
-#: gui/main_window.py
-msgid "BIC suggests no sets: the measurements are not distinguishable from a uniform distribution (no preferred orientation)."
-msgstr "O BIC sugere nenhuma família: as medidas não se distinguem de uma distribuição uniforme (sem orientação preferencial)."
-
-#: gui/main_window.py
-#, python-brace-format
-msgid "BIC suggests {k}."
-msgstr "O BIC sugere {k}."
-
-#: gui/main_window.py
-#, python-brace-format
-msgid "About {pct:.0f}% of the measurements belong to a uniform background in that model."
-msgstr "Cerca de {pct:.0f}% das medidas pertencem a um fundo uniforme nesse modelo."
-
-#: gui/main_window.py
-msgid "Measurements closer to the background than to any set go to a separate dataset."
-msgstr "Medidas mais próximas do fundo que de qualquer família vão para um conjunto separado."
-
-#: gui/main_window.py
-#, python-brace-format
-msgid "Warning: the measurements spread along a great circle (girdle; β axis {trend:03.0f}/{plunge:02.0f}); they may record folding rather than separate sets, and any number of sets cuts the girdle arbitrarily."
-msgstr "Atenção: as medidas se espalham ao longo de um círculo máximo (guirlanda; eixo β {trend:03.0f}/{plunge:02.0f}); podem registrar um dobramento, não famílias separadas, e qualquer número de famílias corta a guirlanda de forma arbitrária."
-
-#: gui/main_window.py
-#, python-brace-format
-msgid "(Suggestion from a random sample of {n} of the {total} measurements.)"
-msgstr "(Sugestão calculada numa amostra aleatória de {n} das {total} medidas.)"
 
 #: gui/main_window.py
 msgid "Export data"
@@ -1922,10 +2014,6 @@ msgid "Mark maximum"
 msgstr "Marcar o máximo"
 
 #: project.py
-msgid "Method"
-msgstr "Método"
-
-#: project.py
 msgid "Angelier & Mechler (1977) counting"
 msgstr "Angelier & Mechler (1977) contagem"
 
@@ -2791,3 +2879,12 @@ msgstr "todos os conjuntos de dados"
 
 #~ msgid "Automatic sets (k-means)…"
 #~ msgstr "Famílias automáticas (k-médias)…"
+
+#~ msgid "{name}: {k} sets of {sizes} measurements (mean angle to the set axis {angles} deg); {b} in the background"
+#~ msgstr "{name}: {k} famílias de {sizes} medidas (ângulo médio ao eixo da família {angles} graus); {b} no fundo"
+
+#~ msgid "Number of sets (mixture of Watson distributions with a uniform background; seed 0)."
+#~ msgstr "Número de famílias (mistura de distribuições de Watson com fundo uniforme; semente 0)."
+
+#~ msgid "Measurements closer to the background than to any set go to a separate dataset."
+#~ msgstr "Medidas mais próximas do fundo que de qualquer família vão para um conjunto separado."
