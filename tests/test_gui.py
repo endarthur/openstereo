@@ -504,6 +504,27 @@ def test_set_windows_workflow(window, tmp_path):
     assert l1.style.set_name == "Set 1"
 
 
+def test_automatic_sets(window):
+    w, app = window
+    ctl = w.ctl
+    t = read_table(DATA / "tocher.txt")
+    from openstereo.importers import guess_spec
+    item = ctl.add_item("auto", build_dataset(t, guess_spec(t)))
+    ctl.add_set_window(item)  # parent windows are not copied to the sets
+    n = len(item.data)
+    made = ctl.cluster_to_datasets(item, 3, 0)
+    assert len(made) == 3 and sum(len(m.data) for m in made) == n
+    assert [m.name for m in made] == [f"auto [Set {j}]" for j in (1, 2, 3)]
+    assert sorted((len(m.data) for m in made), reverse=True) == [len(m.data) for m in made]  # Set 1 is the largest
+    assert all(not any(lyr.kind == "set_window" for lyr in m.layers) for m in made)
+    assert "axial k-means" in made[0].source["operation"]
+    again = ctl.cluster_to_datasets(item, 3, 0)  # same seed, same sets
+    assert [m.data.parent_index.tolist() for m in again] == [m.data.parent_index.tolist() for m in made]
+    with pytest.raises(ValueError):
+        ctl.cluster_to_datasets(item, n + 1, 0)
+    _process(app)
+
+
 def test_set_window_drag_round_the_net(window):
     # A. Endlein (a36, P3 11): dragging more than half-way round makes a window > 180 deg
     from openstereo.core.orientation import line_to_vector

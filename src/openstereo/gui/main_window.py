@@ -424,6 +424,8 @@ class MainWindow(QMainWindow):
         elif action == "add_set":
             self.ctl.add_set_window(item)
             self.show_panel("stereonet")
+        elif action == "auto_sets":
+            self.auto_sets(item)
         elif action == "sets_to_datasets":
             try:
                 made = self.ctl.sets_to_datasets(item)
@@ -436,6 +438,32 @@ class MainWindow(QMainWindow):
             self.add_half_rose(item)
         elif action == "export_data":
             self.export_data(item)
+
+    def auto_sets(self, item):
+        """Automatic sets: ask the number of sets (suggesting the one with the best
+        silhouette) and create one dataset per set."""
+        from PySide6.QtWidgets import QInputDialog
+
+        from ..core.clustering import suggest_k
+        v = item.selection_vectors()
+        if v is None or len(v) < 3:
+            QMessageBox.information(self, _("Automatic sets"), _("At least 3 measurements are needed."))
+            return
+        k_max = min(8, len(v) - 1)
+        best, scores = suggest_k(v, k_max, 0)
+        k, ok = QInputDialog.getInt(
+            self, _("Automatic sets"),
+            _("Number of sets (axial k-means; seed 0).\nSilhouette suggests {best} sets ({scores}).").format(
+                best=best, scores=", ".join(f"{n}: {s:.2f}" for n, s in scores.items())),
+            best, 1, len(v), 1)
+        if not ok:
+            return
+        try:
+            made = self.ctl.cluster_to_datasets(item, k, 0)
+        except ValueError as exc:
+            QMessageBox.warning(self, _("Automatic sets"), str(exc))
+            return
+        self.statusBar().showMessage(_("{n} datasets created from {name}").format(n=len(made), name=item.name), 8000)
 
     def add_half_rose(self, item):
         """Second rose layer for the same data, drawn as the lower half.

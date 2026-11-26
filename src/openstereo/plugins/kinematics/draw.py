@@ -10,7 +10,7 @@ from matplotlib.lines import Line2D
 from openstereo.core.geometry import great_circle_points, lower_great_circles, project_polylines, small_circle_points
 from openstereo.core.orientation import line_to_vector, plane_to_pole, vector_to_line
 
-from .analysis import kinematic_analysis
+from .analysis import equivalent_face, kinematic_analysis
 
 SHORT = {1: "zone 1", 2: "zone 2", 3: "zone 3, oblique"}
 DOWN = np.array([0.0, 0.0, -1.0])
@@ -39,7 +39,8 @@ def draw(renderer, item, layer, view, z, fs):
     ax, st, d = renderer.ax, layer.style, item.data
     p = st.params()
     h = []
-    face = plane_to_pole(st.face_dipdir, st.face_dip)
+    eq_dd, eq_dip = equivalent_face(p)  # same plane with dip <= 90 (the face may overhang)
+    face = plane_to_pole(eq_dd, eq_dip)
     X, Y = lower_great_circles(face[None], view)
     (hh,) = ax.plot(X, Y, color=st.face_color, lw=1.8, zorder=z,
                     label=f"{item.name}: slope {st.face_dipdir:03.0f}/{st.face_dip:02.0f}, φ {st.friction:g}°, "
@@ -55,12 +56,14 @@ def draw(renderer, item, layer, view, z, fs):
             gc = gc[gc[:, 2] < -1e-9]
             trend, plunge = vector_to_line(gc)
             env = line_to_vector(trend + 180.0, 90.0 - plunge)
-            order = np.argsort((trend - st.face_dipdir + 180.0) % 360.0)
+            order = np.argsort((trend - eq_dd + 180.0) % 360.0)
             X, Y = project_polylines(env[order][None], view, axial=False)
         else:
             # Wyllie & Mah: poles of planes dipping as the face, within the lateral limits
+            # (an overhanging face is steeper than every plane: no limit to draw)
             X, Y = project_polylines(_arc(90.0 - st.face_dip, into - st.lateral_limit,
-                                          into + st.lateral_limit)[None], view, axial=False)
+                                          into + st.lateral_limit)[None], view, axial=False) \
+                if st.face_dip < 90.0 else ([], [])
         ax.plot(X, Y, color=st.planar_color, lw=1.0, ls="--", zorder=z)
         X, Y = project_polylines(small_circle_points(DOWN, st.friction), view, axial=True)
         ax.plot(X, Y, color=st.planar_color, lw=0.8, ls=":", zorder=z)
@@ -85,7 +88,7 @@ def draw(renderer, item, layer, view, z, fs):
     if st.show_toppling:
         from .analysis import flexural_toppling
         polys = [_radial(st.face_dipdir - st.lateral_limit), _radial(st.face_dipdir + st.lateral_limit)]
-        if st.face_dip > st.friction:
+        if 0.0 < st.face_dip - st.friction < 90.0:  # else no slip limit on the net
             polys.append(_arc(st.face_dip - st.friction, 0.0, 360.0))  # slip limit
         _lines(ax, polys, view, st.toppling_color, "-.", z)
         crit = flexural_toppling(d.dipdir, d.dip, p)
@@ -103,7 +106,9 @@ def _direct(ax, st, d, view, z) -> list:
     res = st.direct_analysis(d)
     into = st.face_dipdir + 180.0
     L = st.lateral_limit
-    polys = [_radial(into - L), _radial(into + L), _arc(90.0 - st.face_dip, into - L, into + L)]
+    polys = [_radial(into - L), _radial(into + L)]
+    if st.face_dip <= 90.0:  # an overhanging face has no curved limit: every plunge is inside the slope cone
+        polys.append(_arc(90.0 - st.face_dip, into - L, into + L))
     if st.friction > 0:
         polys.append(_arc(90.0 - st.friction, into - 90.0, into + 90.0))
     _lines(ax, polys, view, st.limits_color, "--", z)

@@ -542,7 +542,9 @@ direto como plug-in: critérios de Hudson & Harrison (1997) como no Dips
 separadas pelo cone de atrito; zona 3 oblíqua dentro do cone de atrito;
 planos de base pelos polos, deslizantes na zona 1). Validado com retas e
 planos construídos para cada zona e fronteira (`tests/test_kinematics.py`);
-não há resultado de referência externo. Guia para quem escreve
+não há resultado de referência externo. Taludes em balanço (mergulho da face
+até 179°): `daylights` (v·n > 0) substitui o mergulho aparente; tombamento
+só estendido (ver `CONVENTIONS.md`). Guia para quem escreve
 plug-ins: `docs/PLUGINS.md`.
 
 * **Registros** (`registry.py`, sem Qt): tipos de dado, tipos de camada (com o

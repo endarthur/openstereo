@@ -134,6 +134,16 @@ msgstr ""
 
 #: gui/controller.py
 #, python-brace-format
+msgid "automatic sets: axial k-means, k = {k}, seed {seed}"
+msgstr ""
+
+#: gui/controller.py
+#, python-brace-format
+msgid "{name}: {k} sets of {sizes} measurements; mean angle to the set axis {angles} deg"
+msgstr ""
+
+#: gui/controller.py
+#, python-brace-format
 msgid "counting deviation > mean + {k:g} s.d. (Delvaux & Sperner 2003), iterated; {n} rejected"
 msgstr ""
 
@@ -437,6 +447,10 @@ msgstr ""
 
 #: gui/layer_tree.py
 msgid "Add set window"
+msgstr ""
+
+#: gui/layer_tree.py
+msgid "Automatic sets (k-means)…"
 msgstr ""
 
 #: gui/layer_tree.py
@@ -767,6 +781,26 @@ msgstr ""
 #: gui/main_window.py
 #, python-brace-format
 msgid "{n} datasets created from the sets of {name}"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Automatic sets"
+msgstr ""
+
+#: gui/main_window.py
+msgid "At least 3 measurements are needed."
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid ""
+"Number of sets (axial k-means; seed 0).\n"
+"Silhouette suggests {best} sets ({scores})."
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "{n} datasets created from {name}"
 msgstr ""
 
 #: gui/main_window.py

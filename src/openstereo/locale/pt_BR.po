@@ -136,6 +136,16 @@ msgstr "janelas de família (sobreposição: {overlap})"
 
 #: gui/controller.py
 #, python-brace-format
+msgid "automatic sets: axial k-means, k = {k}, seed {seed}"
+msgstr "famílias automáticas: k-médias axial, k = {k}, semente {seed}"
+
+#: gui/controller.py
+#, python-brace-format
+msgid "{name}: {k} sets of {sizes} measurements; mean angle to the set axis {angles} deg"
+msgstr "{name}: {k} famílias com {sizes} medidas; ângulo médio ao eixo da família: {angles}°"
+
+#: gui/controller.py
+#, python-brace-format
 msgid "counting deviation > mean + {k:g} s.d. (Delvaux & Sperner 2003), iterated; {n} rejected"
 msgstr "desvio de contagem > média + {k:g} d.p. (Delvaux & Sperner 2003), iterado; {n} rejeitadas"
 
@@ -445,6 +455,10 @@ msgstr "Rotacionar conjunto de dados…"
 #: gui/layer_tree.py
 msgid "Add set window"
 msgstr "Adicionar janela de família"
+
+#: gui/layer_tree.py
+msgid "Automatic sets (k-means)…"
+msgstr "Famílias automáticas (k-médias)…"
 
 #: gui/layer_tree.py
 msgid "Datasets from sets"
@@ -777,6 +791,28 @@ msgstr "Famílias"
 #, python-brace-format
 msgid "{n} datasets created from the sets of {name}"
 msgstr "{n} conjuntos de dados criados a partir das famílias de {name}"
+
+#: gui/main_window.py
+msgid "Automatic sets"
+msgstr "Famílias automáticas"
+
+#: gui/main_window.py
+msgid "At least 3 measurements are needed."
+msgstr "São necessárias pelo menos 3 medidas."
+
+#: gui/main_window.py
+#, python-brace-format
+msgid ""
+"Number of sets (axial k-means; seed 0).\n"
+"Silhouette suggests {best} sets ({scores})."
+msgstr ""
+"Número de famílias (k-médias axial; semente 0).\n"
+"A silhueta sugere {best} famílias ({scores})."
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "{n} datasets created from {name}"
+msgstr "{n} conjuntos criados a partir de {name}"
 
 #: gui/main_window.py
 msgid "Export data"

@@ -68,10 +68,18 @@ inteira = anel) e interseção por clique em dois círculos máximos (modo
 "Intersect great circles"; a linha vai para um conjunto de linhas
 digitalizadas). Detalhes: `docs/ARQUITETURA.md` 7.4 e 7.12.
 
-No 3.0.0a45 (ainda não entregue): janela arrastada para longe da rede (teste
+No 3.0.0a45: janela arrastada para longe da rede (teste
 do usuário no a44) — soltar além do raio √2 da igual área dava direção 0° e
 fora dos eixos descartava a janela; agora as coordenadas vêm do pixel do
 evento e o canto para no caimento -89° mantendo a direção.
+
+No 3.0.0a46: taludes com mergulho > 90° na cinemática (face em balanço; `daylights`
+e `equivalent_face` em `plugins/kinematics/analysis.py`; mergulho 1–179°, a
+condição de "aflorar" é v·n > 0 com n a normal externa da face, igual à regra
+antiga para mergulho ≤ 90°) e agrupamento automático em famílias
+(`core/clustering.py`: k-médias axial, semente explícita, silhueta para sugerir
+k; menu de contexto "Automatic sets (k-means)…" cria um conjunto por família).
+Detalhes: `docs/CONVENTIONS.md` (cinemática) e `docs/ARQUITETURA.md`.
 
 ## Adiado por decisão do usuário
 
@@ -89,8 +97,7 @@ evento e o canto para no caimento -89° mantendo a direção.
 
 P2: nenhum.
 
-P3: traduzir texto das figuras e dos plug-ins; agrupamento automático em
-famílias; figura escura no tema escuro; taludes com mergulho > 90°; T-TECTO, TectonicsFP, vetores diferença, modelos
+P3: traduzir texto das figuras e dos plug-ins; figura escura no tema escuro; T-TECTO, TectonicsFP, vetores diferença, modelos
 de estilo; modo rascunho no arrasto (mapas de diedros/tendência hoje somem
 durante o arrasto). Fora, por decisão do usuário: PLY → planos (ply2atti),
 talvez no futuro, mas não no OpenStereo.

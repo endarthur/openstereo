@@ -201,6 +201,7 @@ class LayerTree(QTreeWidget):
                 if item.kind in ("planes", "lines", "faults", "small_circles"):
                     m.addAction(_("Rotate dataset…"), lambda: self.request_action.emit("rotate"))
                     m.addAction(_("Add set window"), lambda: self.request_action.emit("add_set"))
+                    m.addAction(_("Automatic sets (k-means)…"), lambda: self.request_action.emit("auto_sets"))
                     if any(lyr.kind == "set_window" for lyr in item.layers):
                         m.addAction(_("Datasets from sets"), lambda: self.request_action.emit("sets_to_datasets"))
                 if item.kind in ("planes", "lines", "faults"):

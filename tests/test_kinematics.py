@@ -201,3 +201,63 @@ def test_planar_criteria_daylight_and_face_dip():
         labels = [h.get_label() for h in r.ax.get_lines()]
         n = 2 if crit == "daylight" else 4
         assert any(lab.startswith(f"   planar sliding: {n}/4") for lab in labels), labels
+
+
+# ---------------------------------------------------------------- overhanging faces (dip > 90)
+def test_daylights_matches_apparent_dip_for_ordinary_faces():
+    from openstereo_plugins.kinematics.analysis import daylights
+    p = SlopeParameters(90.0, 60.0, 30.0, 20.0)
+    for rel in (0.0, 30.0, 60.0, 89.0, 100.0, 180.0):
+        app = np.degrees(np.arctan(np.tan(np.radians(60.0)) * np.cos(np.radians(rel))))
+        if rel < 90.0:
+            assert daylights(90.0 + rel, app - 0.01, p) and not daylights(90.0 + rel, app + 0.01, p)
+        else:
+            assert not daylights(90.0 + rel, 5.0, p)
+
+
+def test_overhanging_face_daylight_geometry():
+    from openstereo_plugins.kinematics.analysis import daylights, equivalent_face
+    # face dipping 120 deg towards east = overhang; the free side is east and down
+    p = SlopeParameters(90.0, 120.0, 30.0, 20.0)
+    assert equivalent_face(p) == (270.0, 60.0)
+    # every line within 90 deg of east daylights, even a near-vertical one
+    for plunge in (1.0, 45.0, 89.0):
+        assert daylights(90.0, plunge, p) and daylights(150.0, plunge, p)
+    # lines pointing west daylight only if steeper than atan(|tan 120| cos(rel)); rel = 180 -> 60 deg
+    assert daylights(270.0, 61.0, p) and not daylights(270.0, 59.0, p)
+    # rel = 120: tan(p) > 1.732 * 0.5 -> 40.9 deg
+    assert daylights(210.0, 41.5, p) and not daylights(210.0, 40.3, p)
+    # a vertical face is the limit: 90 +- 0 behaves as the ordinary rule
+    assert not daylights(270.0, 10.0, SlopeParameters(90.0, 90.0, 30.0, 20.0))
+
+
+def test_overhanging_planar_and_wedge():
+    p = SlopeParameters(90.0, 120.0, 30.0, 20.0)
+    rng = np.random.default_rng(0)
+    # planes dipping towards the face within the lateral limits slide when steeper than phi, whatever the dip
+    r = kinematic_analysis(np.array([90.0, 100.0, 120.0, 90.0, 270.0]),
+                           np.array([35.0, 85.0, 50.0, 25.0, 70.0]), p, 10, rng)
+    assert r.planar.tolist() == [True, True, False, False, False]
+    # an ordinary 60 deg face rejects the 85 deg plane (it does not daylight); the overhang accepts it
+    q = SlopeParameters(90.0, 60.0, 30.0, 20.0)
+    assert not kinematic_analysis(np.array([90.0]), np.array([85.0]), q, 10, rng).planar[0]
+    # wedge: a steep line (60/70) trending 150 -> within 90 of the face, daylights on the overhang only
+    dd, d = _planes_with_intersection(150.0, 70.0)
+    assert len(kinematic_analysis(dd, d, p, 10, rng).wedge_pairs) == 1
+    assert len(kinematic_analysis(dd, d, q, 10, rng).wedge_pairs) == 0
+
+
+def test_overhanging_validation_and_drawing():
+    with pytest.raises(ValueError):
+        SlopeParameters(90.0, 180.0, 30.0, 20.0)
+    SlopeParameters(90.0, 179.0, 30.0, 20.0)
+    from openstereo.plotting.stereonet import StereonetRenderer
+    pts = PlaneSet(np.array([90.0, 100.0, 270.0, 0.0]), np.array([40.0, 80.0, 65.0, 50.0]))
+    for dip in (95.0, 120.0, 150.0):
+        for crit in ("daylight", "face_dip"):
+            proj = Project()
+            item = proj.add("p", pts, {})
+            item.layers.append(Layer("slope", SlopeStyle(face_dipdir=90.0, face_dip=dip, planar_criterion=crit)))
+            r = StereonetRenderer(Figure())
+            r.draw(proj)
+            assert r.errors == []

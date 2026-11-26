@@ -26,7 +26,7 @@ DESCRIPTION = ("Kinematic analysis of rock slopes: planar and wedge sliding (Mar
 @dataclass
 class SlopeStyle:
     face_dipdir: float = opt(180.0, "Slope dip direction", "float", min=0.0, max=360.0, step=1.0)
-    face_dip: float = opt(60.0, "Slope dip", "float", min=1.0, max=90.0, step=1.0)
+    face_dip: float = opt(60.0, "Slope dip (> 90: overhanging face)", "float", min=1.0, max=179.0, step=1.0)
     friction: float = opt(30.0, "Friction angle", "float", min=0.0, max=89.0, step=1.0)
     lateral_limit: float = opt(20.0, "Lateral limits (+/- deg)", "float", min=1.0, max=90.0, step=1.0)
     planar_criterion: str = opt("daylight", "Planar sliding: daylight test", "choice", choices={
@@ -146,9 +146,10 @@ def _dialog(window, name: str):
     form = QFormLayout(dlg)
     form.addRow(QLabel("Planar and wedge sliding, flexural and direct toppling.\n"
                        "All values and the tests shown can be changed later in Properties."))
-    dlg.dipdir, dlg.dip, dlg.friction, dlg.lateral = spin(0, 360, 180), spin(1, 90, 60), spin(0, 89, 30), spin(1, 90, 20)
+    dlg.dipdir, dlg.dip, dlg.friction, dlg.lateral = spin(0, 360, 180), spin(1, 179, 60), spin(0, 89, 30), spin(1, 90, 20)
     form.addRow("Slope face dip direction", dlg.dipdir)
-    form.addRow("Slope face dip", dlg.dip)
+    dlg.dip.setToolTip("Above 90 the face overhangs (leans over the void)")
+    form.addRow("Slope face dip (> 90: overhang)", dlg.dip)
     form.addRow("Friction angle φ", dlg.friction)
     form.addRow("Lateral limits (±)", dlg.lateral)
     dlg.criterion = QComboBox()

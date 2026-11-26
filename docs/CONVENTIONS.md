@@ -128,6 +128,16 @@ faults differ (the OpenStereo 2 project import says so).
   about the face direction: lines at L degrees from the vertical plane
   through the dip direction, whose azimuth range widens as the plunge
   increases. The two agree only for horizontal lines.
+* **Overhanging faces (dip 90–180°):** the face leans over the void and the
+  rock lies above it. A line (the dip vector of a plane, or an intersection)
+  daylights when it points to the free side of the face, v · n > 0, n = (sin ψf
+  sin αf, sin ψf cos αf, cos ψf); for ψf ≤ 90° this is exactly
+  tan ψ < tan ψf · cos(α − αf). On an overhang every line within 90° of the dip
+  direction daylights whatever its plunge, and lines pointing away need to be
+  steep enough. Sliding tests use it as is. **Toppling tests are only extended**
+  (their formulas continue smoothly: no curved limit, every plunge is inside the
+  slope cone); this is not a criterion from the references — check it before
+  using it in a report.
 * **Planar sliding: two daylight tests**, chosen in the dialog of the
   analysis (and in Properties):
   * *daylight envelope* (default, as Dips): the plane dips less than the
@@ -152,3 +162,13 @@ faults differ (the OpenStereo 2 project import says so).
   1891–1909.
 * Hudson, J.A. & Harrison, J.P. (1997) Engineering Rock Mechanics: An
   Introduction to the Principles. Pergamon.
+
+## Automatic sets (core/clustering.py)
+
+* Axial k-means: distance between axes = acute angle arccos|u · v|; centre =
+  dominant eigenvector of the group's orientation tensor (lower hemisphere).
+  k-means++ seeding, best of 20 starts, explicit seed (the interface uses 0),
+  hard memberships; sets numbered by decreasing size. Poles of planes are
+  clustered (not dip directions), so a set across the primitive stays together.
+* The silhouette (Rousseeuw 1987, angle as distance) only suggests k (2–8); the
+  number of sets is the user's decision.

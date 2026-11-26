@@ -21,7 +21,7 @@ with trend a_i, plunge psi_i)
     psi_i > phi
     psi_i < apparent dip of the face along a_i:
              tan(psi_app) = tan(psi_f) * cos(a_i - a_f)
-    |a_i - a_f| < 90                    (intersection points out of the face)
+    daylights (the line points out of the face; |a_i - a_f| < 90 when psi_f <= 90)
 
 Flexural toppling (Goodman & Bray 1976), for each plane:
     (90 - psi_j) + phi < psi_f
@@ -51,6 +51,19 @@ Introduction to the Principles, Pergamon; as in Rocscience Dips). For a line
   Percentages: critical intersections / all intersections tested; base
   planes / all planes.
 
+Overhanging faces (dip psi_f between 90 and 180 deg; the face leans over
+the void, the rock lies above it). "Daylights" is then the general test used
+everywhere above: the line (the dip vector of a plane, or an intersection)
+leaves the rock through the face when it points to the free side,
+    v . n > 0,   n = (sin psi_f sin a_f, sin psi_f cos a_f, cos psi_f)
+(outward normal of the face; z up), which for psi_f <= 90 is exactly
+tan(psi) < tan(psi_f) cos(a - a_f). On an overhang every line within 90 deg
+of a_f daylights, whatever its plunge; lines pointing away from the face
+daylight only when steep enough. The sliding tests need nothing else. The
+toppling tests are applied with the same formulas, which extend smoothly
+(the curved limit 90 - psi_f is negative, so every plunge is inside the
+slope cone): that is an extension, not a criterion from the references.
+
 where a_f / psi_f are the dip direction / dip of the slope face, phi the
 friction angle and L the lateral limit. With more plane pairs than
 ``max_pairs``, a random sample of pairs (seeded) is tested, for wedges and
@@ -66,7 +79,7 @@ from openstereo.core.geometry import plane_intersection
 from openstereo.core.orientation import plane_to_pole, to_lower_hemisphere, vector_to_line
 
 __all__ = ["PLANAR_CRITERIA", "SlopeParameters", "KinematicResult", "kinematic_analysis", "angular_difference", "flexural_toppling",
-           "toppling_zones", "direct_toppling", "DirectTopplingResult", "ZONE_NAMES"]
+           "toppling_zones", "direct_toppling", "DirectTopplingResult", "ZONE_NAMES", "daylights", "equivalent_face"]
 
 PLANAR_CRITERIA = {
     "daylight": "daylight envelope (apparent dip of the face; Dips)",
@@ -82,6 +95,25 @@ def angular_difference(a, b) -> np.ndarray:
     return np.minimum(d, 360.0 - d)
 
 
+def daylights(trend, plunge, params: "SlopeParameters") -> np.ndarray:
+    """Lines (trend, plunge in deg; plunging downwards) that leave the rock
+    through the slope face: the direction points to the free side of the face
+    (see the module docstring). Valid for faces dipping up to 180 deg."""
+    pa, pf = np.radians(params.face_dipdir), np.radians(params.face_dip)
+    t, p = np.radians(np.asarray(trend, float)), np.radians(np.asarray(plunge, float))
+    n = np.array([np.sin(pf) * np.sin(pa), np.sin(pf) * np.cos(pa), np.cos(pf)])
+    v = np.stack((np.cos(p) * np.sin(t), np.cos(p) * np.cos(t), -np.sin(p)), axis=-1)
+    return v @ n > 0.0
+
+
+def equivalent_face(params: "SlopeParameters") -> tuple[float, float]:
+    """(dip direction, dip) of the plane of the face with dip <= 90: the same
+    plane, described from the other side when the face overhangs."""
+    if params.face_dip <= 90.0:
+        return params.face_dipdir, params.face_dip
+    return (params.face_dipdir + 180.0) % 360.0, 180.0 - params.face_dip
+
+
 @dataclass(frozen=True)
 class SlopeParameters:
     face_dipdir: float
@@ -94,8 +126,8 @@ class SlopeParameters:
         if self.planar_criterion not in PLANAR_CRITERIA:
             raise ValueError(f"unknown planar-sliding criterion {self.planar_criterion!r}; "
                              f"choose from {list(PLANAR_CRITERIA)}")
-        if not 0 < self.face_dip <= 90:
-            raise ValueError("slope face dip must be in (0, 90]")
+        if not 0 < self.face_dip < 180:
+            raise ValueError("slope face dip must be in (0, 180); above 90 the face overhangs")
         if not 0 <= self.friction < 90:
             raise ValueError("friction angle must be in [0, 90)")
         if not 0 < self.lateral_limit <= 90:
@@ -143,10 +175,10 @@ def kinematic_analysis(
     rel_planes = angular_difference(dipdir, p.face_dipdir)
     if p.planar_criterion == "daylight":
         # pole inside the daylight envelope drawn on the net (S33)
-        limit = np.degrees(np.arctan(np.tan(np.radians(p.face_dip)) * np.cos(np.radians(rel_planes))))
+        day = daylights(dipdir, dip, p)
     else:
-        limit = p.face_dip
-    planar = (dip > p.friction) & (dip < limit) & (rel_planes <= p.lateral_limit)
+        day = dip < p.face_dip
+    planar = (dip > p.friction) & day & (rel_planes <= p.lateral_limit)
 
     n = len(dip)
     i, j = np.triu_indices(n, k=1)
@@ -162,9 +194,7 @@ def kinematic_analysis(
     if len(i):
         lines = plane_intersection(poles[i], poles[j])
         trend, plunge = vector_to_line(lines)
-        rel = angular_difference(trend, p.face_dipdir)
-        app = np.degrees(np.arctan(np.tan(np.radians(p.face_dip)) * np.cos(np.radians(rel))))
-        crit = (plunge > p.friction) & (rel < 90.0) & (plunge < app)
+        crit = (plunge > p.friction) & daylights(trend, plunge, p)
     else:
         lines = np.zeros((0, 3))
         crit = np.zeros(0, bool)

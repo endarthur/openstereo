@@ -401,6 +401,26 @@ class ProjectController(QObject):
         self.notify_structure()
         return made
 
+    def cluster_to_datasets(self, item: DatasetItem, k: int, seed: int = 0) -> list:
+        """Automatic sets: axial k-means of the measurements (core/clustering.py);
+        one new dataset per group, "Set 1" the largest. The windows of the parent
+        are not copied: the groups are the sets."""
+        from ..core.clustering import axial_kmeans
+        v = item.selection_vectors()
+        if v is None:
+            raise ValueError("this kind of dataset cannot be grouped into sets")
+        res = axial_kmeans(v, k, seed)
+        groups = [(_("Set {n}").format(n=j + 1), np.flatnonzero(res.labels == j)) for j in range(k)]
+        made = self.split_item(item, groups, _("automatic sets: axial k-means, k = {k}, seed {seed}").format(
+            k=k, seed=seed))
+        for new in made:
+            new.layers = [lyr for lyr in new.layers if lyr.kind != "set_window"]
+        self.notify_structure()
+        self.status.emit(_("{name}: {k} sets of {sizes} measurements; mean angle to the set axis {angles} deg").format(
+            name=item.name, k=k, sizes=", ".join(str(int(s)) for s in res.sizes),
+            angles=", ".join(f"{a:.1f}" for a in res.mean_angle)))
+        return made
+
     def split_by_cd(self, item: DatasetItem, k: float, n_nodes: int) -> list:
         res = item.data.dihedra("delvaux", n_nodes, reject_k=k)
         known = item.data.kinematics[2]
