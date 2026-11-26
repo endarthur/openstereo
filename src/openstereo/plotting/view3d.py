@@ -341,6 +341,8 @@ class Sphere3DRenderer:
             raise ValueError(f"{layer.label} has no 3-D representation")
         if k in ("poles", "points"):
             return self._points(d.vectors, st, f"{name} ({layer.legend_label})")
+        if k == "fault_poles":
+            return self._points(d.planes.vectors, st, f"{name} (fault poles)")
         if k == "slickenlines":
             return self._points(d.lines.vectors, st, f"{name} (slickenlines)")
         if k == "great_circles":

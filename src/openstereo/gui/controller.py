@@ -413,8 +413,12 @@ class ProjectController(QObject):
         groups = [(_("Set {n}").format(n=j + 1), np.flatnonzero(res.labels == j)) for j in range(k)]
         made = self.split_item(item, groups, _("automatic sets: axial k-means, k = {k}, seed {seed}").format(
             k=k, seed=seed))
-        for new in made:
+        # each set gets its own colour, none equal to the parent's (the palette repeats after 7 sets)
+        from ..project import PALETTE, apply_color, dataset_color
+        colors = [c for c in PALETTE if c.lower() != dataset_color(item).lower()]
+        for j, new in enumerate(made):
             new.layers = [lyr for lyr in new.layers if lyr.kind != "set_window"]
+            apply_color(new, colors[j % len(colors)])
         self.notify_structure()
         self.status.emit(_("{name}: {k} sets of {sizes} measurements; mean angle to the set axis {angles} deg").format(
             name=item.name, k=k, sizes=", ".join(str(int(s)) for s in res.sizes),

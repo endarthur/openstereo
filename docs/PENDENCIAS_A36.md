@@ -81,6 +81,11 @@ antiga para mergulho ≤ 90°) e agrupamento automático em famílias
 k; menu de contexto "Automatic sets (k-means)…" cria um conjunto por família).
 Detalhes: `docs/CONVENTIONS.md` (cinemática) e `docs/ARQUITETURA.md`.
 
+No 3.0.0a47: cada família do agrupamento automático ganha uma cor própria (da
+paleta, diferente da do conjunto de origem) e os conjuntos de falhas ganham a
+camada "Fault poles" (polos dos planos de falha), na rede e em 3D, desligada
+por padrão; projetos salvos antes não a têm (abrir o dado de novo a cria).
+
 ## Adiado por decisão do usuário
 
 * **S6** (sentido indefinido quando a estria não tem componente na direção do

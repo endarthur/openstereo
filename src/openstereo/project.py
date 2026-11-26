@@ -415,6 +415,7 @@ for _kind, _label, _style, _target, _z in (
     ("fisher", N_("Fisher mean"), FisherStyle, "stereonet", 400),
     ("small_circles", N_("Small circles"), SmallCircleStyle, "stereonet", 200),
     ("fault_planes", N_("Fault planes"), LineStyle, "stereonet", 200),
+    ("fault_poles", N_("Fault poles"), PointStyle, "stereonet", 300),
     ("slickenlines", N_("Slickenlines"), PointStyle, "stereonet", 300),
     ("angelier", N_("Angelier plot (arrows)"), ArrowStyle, "stereonet", 300),
     ("slip_linear", N_("Slip-linear plot (Hoeppner)"), ArrowStyle, "stereonet", 300),
@@ -434,7 +435,7 @@ DEFAULT_LAYERS.update({
               ("rose", True), ("fabric", True)],
     "azimuths": [("rose", True)],
     "small_circles": [("small_circles", True)],
-    "faults": [("fault_planes", True), ("slickenlines", False), ("angelier", True),
+    "faults": [("fault_planes", True), ("fault_poles", False), ("slickenlines", False), ("angelier", True),
                ("slip_linear", False), ("pt_axes", False), ("dihedra", False), ("paleostress", False),
                ("rose", False)],
 })

@@ -2451,6 +2451,10 @@ msgid "Fault planes"
 msgstr ""
 
 #: project.py
+msgid "Fault poles"
+msgstr ""
+
+#: project.py
 msgid "Slickenlines"
 msgstr ""
 

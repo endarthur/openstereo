@@ -249,7 +249,7 @@ class StereonetRenderer:
         great circles (or fault planes) are shown and the poles are not, rings
         at the pole positions would mark empty places."""
         shown = {lyr.kind for lyr in item.layers if lyr.visible and lyr.target == "stereonet"}
-        return bool(shown & {"great_circles", "fault_planes"}) and "poles" not in shown
+        return bool(shown & {"great_circles", "fault_planes"}) and not shown & {"poles", "fault_poles"}
 
     # ------------------------------------------------------------------ net
     def _draw_net(self, vs, view: View):
@@ -301,8 +301,8 @@ class StereonetRenderer:
         name = item.name
         handles = []
         cs = None
-        if k in ("poles", "points", "slickenlines"):
-            v = d.vectors if k != "slickenlines" else d.lines.vectors
+        if k in ("poles", "points", "slickenlines", "fault_poles"):
+            v = d.lines.vectors if k == "slickenlines" else d.planes.vectors if k == "fault_poles" else d.vectors
             X, Y = view.project_axes(v)
             (h,) = ax.plot(X, Y, ls="none", marker=st.marker, ms=st.size, mfc=st.color,
                            mec=edge_for(st.marker, st.color, st.edgecolor), mew=st.edgewidth, alpha=st.alpha, zorder=z, label=f"{name} ({layer.legend_label})",

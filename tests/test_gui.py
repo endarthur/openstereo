@@ -518,6 +518,9 @@ def test_automatic_sets(window):
     assert sorted((len(m.data) for m in made), reverse=True) == [len(m.data) for m in made]  # Set 1 is the largest
     assert all(not any(lyr.kind == "set_window" for lyr in m.layers) for m in made)
     assert "axial k-means" in made[0].source["operation"]
+    from openstereo.project import dataset_color
+    colors = [dataset_color(m) for m in made]
+    assert len(set(colors)) == 3 and dataset_color(item) not in colors  # a colour per set, none the parent's
     again = ctl.cluster_to_datasets(item, 3, 0)  # same seed, same sets
     assert [m.data.parent_index.tolist() for m in again] == [m.data.parent_index.tolist() for m in made]
     with pytest.raises(ValueError):
@@ -1382,3 +1385,24 @@ def test_properties_width_and_long_choices(window):
     assert c.view().minimumWidth() >= c.view().sizeHintForColumn(0)
     c.setCurrentIndex(c.findData("vavrycuk"))
     assert "Vavryčuk" in c.toolTip()
+
+
+def test_fault_poles_layer(window):
+    w, app = window
+    ctl = w.ctl
+    item = ctl.add_item("fp", build_dataset(read_table(DATA / "normal_faults.txt"),
+                                           ImportSpec("faults", [0, 1, 2, 3, 4])))
+    lyr = item.layer("fault_poles")
+    assert lyr is not None and not lyr.visible  # offered, off by default
+    lyr.visible = True
+    item.layer("fault_planes").visible = False
+    w.tabs.setCurrentWidget(w.stereo)
+    _process(app)
+    assert not [e for e in w.stereo.renderer.errors if e.startswith("fp")]  # (other tests leave datasets behind)
+    labels = [h.get_label() for h in w.stereo.renderer.ax.get_lines()]
+    assert any(lab == "fp (fault poles)" for lab in labels), labels
+    pts = [h for h in w.stereo.renderer.ax.get_lines() if h.get_label() == "fp (fault poles)"][0]
+    assert len(pts.get_xdata()) == len(item.data)
+    w.tabs.setCurrentWidget(w.view3d)
+    _process(app)
+    assert not [e for e in w.view3d.renderer.errors if e.startswith("fp")]
