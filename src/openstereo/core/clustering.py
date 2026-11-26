@@ -1,5 +1,5 @@
-"""Automatic grouping of orientation data into sets (families): k-means on
-axial data (no Qt, no matplotlib).
+"""Automatic grouping of orientation data into sets (families): k-means and
+Watson mixtures on axial data (no Qt, no matplotlib).
 
 Orientations are axes: v and -v are the same measurement (poles of planes,
 lines). The distance between two axes is the acute angle between them,
@@ -16,28 +16,29 @@ Runs are reproducible: the seed is explicit, the best (smallest W) of
 ``n_init`` starts (k-means++ seeding) is kept, and groups are numbered by
 decreasing size.
 
-Number of sets (``suggest_k``): the gap statistic (Tibshirani, Walther &
-Hastie 2001), which compares log W of the data with its expectation for axes
-uniform on the sphere, for k = 1, 2, ...; unlike the silhouette it can answer
-k = 1, and it tells "no preferred orientation" (no k with a gap above 3
-standard errors) from "one set". Checked on synthetic data, 50 samples per
-case (sets with normal deviations about their centre, close to Fisher):
-uniform axes, n = 60 and 300 -> k = 1 in 50 and 49 (flagged ``uniform`` in
-50 and 41); one set, n = 200 / 100 -> 1 in 40 / 45 (otherwise 2); two sets of
-unequal spread -> 2 in 43 (otherwise 3); four sets of 10 measurements -> 4 in
-44; three mutually orthogonal sets (isotropic eigenvalues) -> 3. So the
-uniform reference tends to split one concentrated set in two (about 1 time in
-5); a Watson mixture with BIC would decide k = 1 better. Other limits: a set
-with a flat top (uniform within a cone, rare in field data) is split into 3-6;
-a set made of a small fraction of the measurements over a uniform background
-is reported as one set (k-means has no background group). The paper's
-alternative reference (uniform over the principal-axes box of the data, here
-in equal-area coordinates) fixed the flat top but found four small sets only
-half of the time and doubled the time, so it was not kept.
-A girdle (measurements spread along a
-great circle, e.g. poles of folded bedding) has no natural number of sets:
-``suggest_k`` flags it. These are guides, not tests - the number of sets in a
-rock mass is a geological decision.
+Sets with a background (``watson_mixture``, used by the interface): a
+mixture of k Watson (bipolar) distributions and a uniform component for
+scattered measurements, fitted by EM; it also estimates how concentrated
+each set is (kappa) and leaves measurements that belong to no set apart.
+
+Number of sets (``suggest_k``): the k of smallest BIC among those mixtures,
+k = 0 (uniform alone) meaning no preferred orientation. Checked on synthetic
+data, 50 samples per case (sets with normal deviations about their centre,
+close to Watson): uniform axes, n = 60 and 300 -> 0 in 50 and 49; one set,
+n = 100 / 200, concentrated or diffuse -> 1 in 50 each; two sets of unequal
+spread -> 2 in 50; three sets 60/40/30 -> 3 in 50; three mutually
+orthogonal sets -> 3 in 50; four sets of 10 measurements -> 4 in 49; one set
+of 30 over 270 uniform axes -> 1 in 49; one or three tight sets read to the
+whole degree (repeated readings) -> 1 / 3 in 50. The gap statistic
+(Tibshirani, Walther & Hastie 2001), used in 3.0.0a48, split one set in two
+about 1 time in 5 and could not tell a set over a scattered background.
+Limits: a set with a flat top (uniform within a cone, rare in field data)
+is not Watson-shaped and is split into 2-6 in half (15 deg cone) to nearly
+all (40 deg) of the samples; a girdle
+(measurements spread along a great circle, e.g. poles of folded bedding) has
+no natural number of sets and takes as many as allowed, so ``suggest_k``
+flags it. These are guides, not tests - the number of sets in a rock mass is
+a geological decision.
 """
 from __future__ import annotations
 
@@ -47,7 +48,8 @@ import numpy as np
 
 from .orientation import normalize, to_lower_hemisphere
 
-__all__ = ["AxialClusters", "KSuggestion", "axial_kmeans", "girdle_check", "silhouette", "suggest_k"]
+__all__ = ["AxialClusters", "KSuggestion", "WatsonMixture", "axial_kmeans", "girdle_check", "silhouette",
+           "suggest_k", "watson_mixture"]
 
 
 @dataclass(frozen=True)
@@ -63,12 +65,11 @@ class AxialClusters:
 
 @dataclass(frozen=True)
 class KSuggestion:
-    k: int  # suggested number of sets (1 = one set, or no preferred orientation: see ``uniform``)
-    uniform: bool  # no k with a gap above 3 standard errors of the uniform reference: no preferred orientation (k = 1)
+    k: int  # suggested number of sets; 0 = no preferred orientation (the uniform distribution fits best)
     girdle: bool  # measurements spread along a great circle (see girdle_check)
     girdle_axis: np.ndarray  # (3,) pole of the best-fit great circle (beta axis), lower hemisphere
-    gap: dict  # {k: gap statistic}
-    gap_se: dict  # {k: s_k, standard error of the reference, sd * sqrt(1 + 1/B)}
+    bic: dict  # {k: BIC of the Watson mixture with k sets and a uniform background}
+    background: float  # mixing proportion of the uniform background in the suggested model
     n_used: int  # measurements used (a seeded sample when there are more than max_points)
 
 
@@ -145,7 +146,7 @@ def silhouette(v, labels, max_points: int = 3000, seed: int = 0) -> float:
     distance: from -1 to 1, higher = better separated groups. More than
     ``max_points`` measurements are subsampled (seeded). Defined for two or
     more groups only, so it cannot say that there is a single set (or none):
-    ``suggest_k`` uses the gap statistic instead."""
+    ``suggest_k`` uses Watson mixtures instead."""
     v = _axes(v)
     labels = np.asarray(labels)
     if len(labels) != len(v):
@@ -197,46 +198,224 @@ def girdle_check(v, max_plane_dispersion: float = 0.05, bin_deg: float = 10.0,
     return bool(occupied >= min_occupied * nbins), beta
 
 
-def _uniform_axes(n: int, rng: np.random.Generator) -> np.ndarray:
-    x = rng.normal(size=(n, 3))
-    return x / np.linalg.norm(x, axis=1)[:, None]
+# ---------------------------------------------------------------- Watson mixture
+# Watson (bipolar) density on the sphere, for axes x and mean axis mu:
+#     f(x) = exp(kappa (mu . x)^2) / (4 pi I(kappa)),  I(kappa) = int_0^1 exp(kappa t^2) dt
+# (Mardia & Jupp 2000, sec. 9.4.2). log I: the power series sum kappa^n / (n! (2n+1))
+# (positive terms, summed in log space) up to kappa = 200, and above it the
+# asymptotic series I = e^kappa / (2 kappa) sum (2m-1)!! / (2 kappa)^m, both
+# checked against numerical quadrature to 1e-11.
+_TERMS = np.arange(400)
+_LOG_FACT = np.cumsum(np.r_[0.0, np.log(np.arange(1, 400))])
+_ASYMPTOTIC_FROM = 200.0
+_DOUBLE_FACT = np.cumprod(np.r_[1.0, 2.0 * np.arange(1, 12) - 1.0])  # (2m-1)!!, m = 0..11
 
 
-def _gap(v: np.ndarray, refs: list, ks, seed: int, n_init: int) -> tuple[dict, dict]:
-    gap, se = {}, {}
-    for k in ks:
-        log_w = np.log(max(axial_kmeans(v, k, seed, n_init).dispersion, 1e-12))
-        log_ref = np.array([np.log(max(axial_kmeans(r, k, seed, n_init).dispersion, 1e-12)) for r in refs])
-        gap[k] = float(log_ref.mean() - log_w)
-        se[k] = float(log_ref.std() * np.sqrt(1.0 + 1.0 / len(refs)))
-    return gap, se
+def _logsumexp(a: np.ndarray, axis: int = -1) -> np.ndarray:
+    m = a.max(axis=axis, keepdims=True)
+    m = np.where(np.isfinite(m), m, 0.0)
+    return (m + np.log(np.exp(a - m).sum(axis=axis, keepdims=True))).squeeze(axis)
 
 
-def suggest_k(v, k_max: int, seed: int, n_refs: int = 10, n_init: int = 5,
-              max_points: int = 2000) -> KSuggestion:
-    """Number of sets (1..k_max) by the gap statistic (Tibshirani et al. 2001):
-    Gap(k) = mean_b log W*_kb - log W_k over ``n_refs`` samples of the same
-    size of axes uniform on the sphere; the smallest k with
-    Gap(k) >= Gap(k+1) - s_(k+1). ``uniform`` when no k has a gap above 3
-    standard errors (3, not 2: up to k_max + 1 values of k are compared; with
-    2, uniform data passed about 1 time in 3). More than ``max_points``
-    measurements are subsampled (seeded)."""
+def _watson_log_i(kappa) -> np.ndarray:
+    """log I(kappa) for kappa >= 0 (log of 4 pi times the normalising constant)."""
+    k = np.atleast_1d(np.asarray(kappa, float))
+    out = np.empty_like(k)
+    small = k <= _ASYMPTOTIC_FROM
+    ks = np.maximum(k[small], 1e-300)[:, None]
+    out[small] = _logsumexp(_TERMS * np.log(ks) - _LOG_FACT - np.log(2 * _TERMS + 1))
+    kb = k[~small][:, None]
+    out[~small] = kb[:, 0] - np.log(2 * kb[:, 0]) + np.log((_DOUBLE_FACT / (2 * kb) ** np.arange(12)).sum(1))
+    return out
+
+
+def _watson_mean_cos2(kappa) -> np.ndarray:
+    """A(kappa) = E[(mu . x)^2] = d log I / d kappa, from 1/3 (kappa = 0) to 1."""
+    k = np.atleast_1d(np.asarray(kappa, float))
+    out = np.empty_like(k)
+    small = k <= _ASYMPTOTIC_FROM
+    ks = np.maximum(k[small], 1e-300)[:, None]
+    base = _TERMS * np.log(ks) - _LOG_FACT
+    out[small] = np.exp(_logsumexp(base - np.log(2 * _TERMS + 3)) - _logsumexp(base - np.log(2 * _TERMS + 1)))
+    kb = k[~small][:, None]  # integration by parts: A = e^kappa / (2 kappa I) - 1 / (2 kappa)
+    out[~small] = 1.0 / (_DOUBLE_FACT / (2 * kb) ** np.arange(12)).sum(1) - 1.0 / (2 * kb[:, 0])
+    return out
+
+
+# Maximum-likelihood kappa solves A(kappa) = largest eigenvalue of the (weighted)
+# orientation tensor. A is tabulated once; log(1 - A) is close to linear in
+# log kappa (A ~ 1 - 1/kappa for large kappa), so linear interpolation is accurate.
+_TABLE_LOG_K = np.linspace(np.log(1e-6), np.log(1e6), 4001)
+_TABLE_X = np.log1p(-_watson_mean_cos2(np.exp(_TABLE_LOG_K)))  # decreasing
+
+
+def _watson_kappa(lam: np.ndarray, max_kappa: float) -> np.ndarray:
+    x = np.log1p(-np.clip(lam, 1.0 / 3.0 + 1e-12, 1.0 - 1e-15))
+    k = np.exp(np.interp(-x, -_TABLE_X, _TABLE_LOG_K))
+    return np.minimum(k, max_kappa)
+
+
+@dataclass(frozen=True)
+class WatsonMixture:
+    labels: np.ndarray  # (n,) set of each measurement, 0 = largest; -1 = background (fits the uniform part best)
+    centers: np.ndarray  # (k, 3) mean axes, lower hemisphere
+    kappas: np.ndarray  # (k,) Watson concentrations
+    weights: np.ndarray  # (k,) mixing proportions of the sets
+    background: float  # mixing proportion of the uniform background
+    sizes: np.ndarray  # (k,) measurements assigned to each set
+    mean_angle: np.ndarray  # (k,) mean angle (deg) of the members to their set axis (nan for an empty set)
+    loglik: float
+    n_params: int  # 4k: per set an axis (2), kappa and a weight (the background weight closes the sum)
+    bic: float  # -2 loglik + n_params ln n (smaller is better)
+    n_iter: int  # EM iterations of the best start
+
+
+def _e_step(v, mu, kappa, w, w0):
+    """(log-likelihood, posterior probabilities (n, k + 1), last column the background)."""
+    log_c = -np.log(4.0 * np.pi)
+    with np.errstate(divide="ignore"):
+        lp = np.column_stack([np.log(w) + kappa * (v @ mu.T) ** 2 - _watson_log_i(kappa),
+                              np.full(len(v), np.log(w0))]) + log_c
+    tot = _logsumexp(lp, axis=1)
+    return float(tot.sum()), np.exp(lp - tot[:, None])
+
+
+def _em(v, mu, kappa, w, w0, max_kappa, max_iter, tol):
+    n, k = len(v), len(mu)
+    outer = v[:, :, None] * v[:, None, :]  # (n, 3, 3)
+    ll_old = -np.inf
+    for it in range(1, max_iter + 1):
+        ll, r = _e_step(v, mu, kappa, w, w0)
+        if ll - ll_old < tol * n:
+            break
+        ll_old = ll
+        nk = r.sum(axis=0)
+        w, w0 = nk[:k] / n, nk[k] / n
+        val, vec = np.linalg.eigh(np.einsum("nj,nab->jab", r[:, :k], outer) / np.maximum(nk[:k], 1e-300)[:, None, None])
+        mu, kappa = vec[:, :, -1], _watson_kappa(val[:, -1], max_kappa)
+    return mu, kappa, w, w0, ll, r, it
+
+
+def _density_start(v: np.ndarray, k: int, rng: np.random.Generator, radius_deg: float = 15.0,
+                   max_ref: int = 2000):
+    """Start at density peaks: the axis with most neighbours within
+    ``radius_deg``, then the next one farther than twice that from those
+    chosen, and so on (counts on a seeded sample of at most ``max_ref``).
+    Measurements within twice the radius of a peak start in its set, the rest
+    in the background. k-means starts miss a small set over a scattered
+    background, which this one finds."""
+    ref = v if len(v) <= max_ref else v[np.sort(rng.choice(len(v), max_ref, replace=False))]
+    cos2 = (ref @ ref.T) ** 2
+    counts = (cos2 >= np.cos(np.radians(radius_deg)) ** 2).sum(axis=1)
+    far = np.cos(np.radians(2.0 * radius_deg)) ** 2
+    free = np.ones(len(ref), bool)
+    centers = []
+    for _ in range(k):
+        if free.any():
+            i = int(np.flatnonzero(free)[counts[free].argmax()])
+        else:  # peaks exhausted: the axis farthest from those chosen
+            i = int(np.max((ref @ np.array(centers).T) ** 2, axis=1).argmin())
+        centers.append(ref[i])
+        free &= cos2[i] < far
+    centers = np.array(centers)
+    c2 = (v @ centers.T) ** 2
+    labels = np.where(c2.max(axis=1) >= far, c2.argmax(axis=1), -1)
+    return labels, centers
+
+
+def _start_params(v, labels, centers, max_kappa):
+    """EM start from hard groups (label -1 = background): centres as given,
+    kappa from each group's orientation tensor, weights from the group sizes
+    (at least 5 % for the background)."""
+    n, k = len(v), len(centers)
+    nk = np.bincount(labels[labels >= 0], minlength=k).astype(float)
+    lam = np.array([np.linalg.eigh(v[labels == j].T @ v[labels == j] / nk[j])[0][-1] if nk[j] >= 2 else 1.0
+                    for j in range(k)])
+    w0 = max(0.05, 1.0 - nk.sum() / n)
+    w = np.maximum(nk, 1.0) / max(nk.sum(), 1.0) * (1.0 - w0)
+    return np.array(centers, float), _watson_kappa(lam, max_kappa), w, w0
+
+
+def watson_mixture(v, k: int, seed: int, n_init: int = 5, min_size: float = 5.0,
+                   min_spread_deg: float = 1.0, max_iter: int = 300, tol: float = 1e-6,
+                   max_points: int = 5000) -> WatsonMixture:
+    """Mixture of ``k`` Watson (bipolar) distributions and a uniform background,
+    fitted by EM (Peel, Whiten & McLachlan 2001, without the Kent shape; the
+    uniform component follows the noise component of Banfield & Raftery 1993).
+    Starts: density peaks (``_density_start``) and ``n_init`` axial k-means
+    runs (seeded); the start of largest likelihood among those whose sets all
+    have an expected size of at least ``min_size`` (for small datasets half of
+    n / k, but never below 2) is kept: a set on a few repeated readings would
+    otherwise win by an unbounded likelihood. Concentrations are capped at an
+    rms angle of ``min_spread_deg`` (kappa = 1 / rms^2), the precision of
+    compass readings. ``k = 0`` is the uniform distribution alone. Each measurement
+    goes to the component of largest posterior probability; label -1 is the
+    background. With more than ``max_points`` measurements the parameters are
+    fitted on a seeded sample of that size and all measurements are then
+    classified with them (likelihood and BIC of the whole dataset)."""
+    v = _axes(v)
+    n = len(v)
+    if not 0 <= k <= n:
+        raise ValueError(f"the number of sets must be between 0 and the number of measurements ({n}), got {k}")
+    if n_init < 1 or max_iter < 1:
+        raise ValueError("n_init and max_iter must be at least 1")
+    if min_spread_deg <= 0:
+        raise ValueError("min_spread_deg must be positive")
+    if k == 0:
+        ll = -n * np.log(4.0 * np.pi)
+        return WatsonMixture(np.full(n, -1), np.zeros((0, 3)), np.zeros(0), np.zeros(0), 1.0, np.zeros(0, int),
+                             np.zeros(0), float(ll), 0, float(-2.0 * ll), 0)
+    max_kappa = 1.0 / np.radians(min_spread_deg) ** 2
+    min_size = min(min_size, max(2.0, 0.5 * n / k))
+    rng = np.random.default_rng(seed)
+    fit_v = v if n <= max_points else v[np.sort(rng.choice(n, max_points, replace=False))]
+    min_size *= len(fit_v) / n
+    best = None
+    starts = [_density_start(fit_v, k, rng)] + [_run(fit_v, k, rng, 100)[:2] for _ in range(n_init)]
+    for labels, centers in starts:
+        fit = _em(fit_v, *_start_params(fit_v, labels, centers, max_kappa), max_kappa, max_iter, tol)
+        if fit[5][:, :k].sum(axis=0).min() >= min_size and (best is None or fit[4] > best[4]):
+            best = fit
+    if best is None:
+        raise ValueError(f"no fit with {k} sets of at least {min_size * n / len(fit_v):g} measurements each; "
+                         "try fewer sets")
+    mu, kappa, w, w0, _, _, n_iter = best
+    ll, r = _e_step(v, mu, kappa, w, w0)
+    hard = r.argmax(axis=1)
+    hard[hard == k] = -1
+    order = np.lexsort((-w, -np.bincount(hard[hard >= 0], minlength=k)))  # largest first
+    rank = np.empty(k, int)
+    rank[order] = np.arange(k)
+    labels = np.where(hard >= 0, rank[np.maximum(hard, 0)], -1)
+    mu, kappa, w = to_lower_hemisphere(mu[order]), kappa[order], w[order]
+    sizes = np.bincount(labels[labels >= 0], minlength=k)
+    ang = _angles(v, mu)
+    mean_angle = np.array([ang[labels == j, j].mean() if sizes[j] else np.nan for j in range(k)])
+    p = 4 * k
+    return WatsonMixture(labels, mu, kappa, w, float(w0), sizes, mean_angle, ll, p, float(-2.0 * ll + p * np.log(n)),
+                         n_iter)
+
+
+def suggest_k(v, k_max: int, seed: int, n_init: int = 5, max_points: int = 2000) -> KSuggestion:
+    """Number of sets, 0..k_max: the Watson mixture with a uniform background
+    (``watson_mixture``) of smallest BIC (Schwarz 1978); 0 = no preferred
+    orientation. A k whose fit needs a set smaller than ``min_size`` is skipped.
+    More than ``max_points`` measurements are subsampled (seeded)."""
     v = _axes(v)
     rng = np.random.default_rng(seed)
     if len(v) > max_points:
         v = v[np.sort(rng.choice(len(v), max_points, replace=False))]
     n = len(v)
-    k_max = min(k_max, n - 1)
-    if k_max < 1:
+    if n < 2:
         raise ValueError("at least 2 measurements are needed to suggest a number of sets")
-    if n_refs < 2:
-        raise ValueError("the gap statistic needs at least 2 reference samples")
-    ks = list(range(1, min(k_max + 1, n) + 1))
-    gap, se = _gap(v, [_uniform_axes(n, rng) for _ in range(n_refs)], ks, seed, n_init)
-    best = min(next((k for k in ks[:-1] if gap[k] >= gap[k + 1] - se[k + 1]), ks[-1]), k_max)
-    keep = [k for k in ks if k <= k_max]
-    uniform = all(gap[k] < 3.0 * se[k] for k in keep)
-    if uniform:
-        best = 1
+    if k_max < 1:
+        raise ValueError("k_max must be at least 1")
+    fits = {}
+    for k in range(0, min(k_max, n) + 1):
+        try:
+            fits[k] = watson_mixture(v, k, seed, n_init)
+        except ValueError:  # no start with all sets large enough: this k is not a candidate
+            continue
+    best = min(fits, key=lambda k: fits[k].bic)
     girdle, beta = girdle_check(v)
-    return KSuggestion(best, uniform, girdle, beta, {k: gap[k] for k in keep}, {k: se[k] for k in keep}, n)
+    return KSuggestion(best, girdle, beta, {k: f.bic for k, f in fits.items()}, fits[best].background, n)

@@ -402,27 +402,35 @@ class ProjectController(QObject):
         return made
 
     def cluster_to_datasets(self, item: DatasetItem, k: int, seed: int = 0) -> list:
-        """Automatic sets: axial k-means of the measurements (core/clustering.py);
-        one new dataset per group, "Set 1" the largest. The windows of the parent
-        are not copied: the groups are the sets."""
-        from ..core.clustering import axial_kmeans
+        """Automatic sets: mixture of k Watson distributions and a uniform
+        background (core/clustering.py); one new dataset per set, "Set 1" the
+        largest, and one for the measurements that fit the background best. The
+        windows of the parent are not copied: the groups are the sets."""
+        from ..core.clustering import watson_mixture
         v = item.selection_vectors()
         if v is None:
             raise ValueError("this kind of dataset cannot be grouped into sets")
-        res = axial_kmeans(v, k, seed)
+        if k < 1:
+            raise ValueError("at least one set is needed")
+        res = watson_mixture(v, k, seed)
         groups = [(_("Set {n}").format(n=j + 1), np.flatnonzero(res.labels == j)) for j in range(k)]
-        made = self.split_item(item, groups, _("automatic sets: axial k-means, k = {k}, seed {seed}").format(
-            k=k, seed=seed))
-        # each set gets its own colour, none equal to the parent's (the palette repeats after 7 sets)
+        groups.append((_("Background"), np.flatnonzero(res.labels == -1)))
+        made = self.split_item(item, groups, _(
+            "automatic sets: Watson mixture with a uniform background, k = {k}, seed {seed}").format(k=k, seed=seed))
+        # each set gets its own colour, none equal to the parent's (the palette repeats after 7 sets);
+        # the background keeps the parent's colour
         from ..project import PALETTE, apply_color, dataset_color
         colors = [c for c in PALETTE if c.lower() != dataset_color(item).lower()]
+        n_sets = int((res.sizes > 0).sum())  # split_item skips empty groups; the background comes last
         for j, new in enumerate(made):
             new.layers = [lyr for lyr in new.layers if lyr.kind != "set_window"]
-            apply_color(new, colors[j % len(colors)])
+            if j < n_sets:
+                apply_color(new, colors[j % len(colors)])
         self.notify_structure()
-        self.status.emit(_("{name}: {k} sets of {sizes} measurements; mean angle to the set axis {angles} deg").format(
+        self.status.emit(_("{name}: {k} sets of {sizes} measurements (mean angle to the set axis {angles} deg); "
+                           "{b} in the background").format(
             name=item.name, k=k, sizes=", ".join(str(int(s)) for s in res.sizes),
-            angles=", ".join(f"{a:.1f}" for a in res.mean_angle)))
+            angles=", ".join(f"{a:.1f}" for a in res.mean_angle), b=int((res.labels == -1).sum())))
         return made
 
     def split_by_cd(self, item: DatasetItem, k: float, n_nodes: int) -> list:

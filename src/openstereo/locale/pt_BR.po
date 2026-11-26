@@ -135,14 +135,18 @@ msgid "set windows (overlap: {overlap})"
 msgstr "janelas de família (sobreposição: {overlap})"
 
 #: gui/controller.py
-#, python-brace-format
-msgid "automatic sets: axial k-means, k = {k}, seed {seed}"
-msgstr "famílias automáticas: k-médias axial, k = {k}, semente {seed}"
+msgid "Background"
+msgstr "Fundo"
 
 #: gui/controller.py
 #, python-brace-format
-msgid "{name}: {k} sets of {sizes} measurements; mean angle to the set axis {angles} deg"
-msgstr "{name}: {k} famílias com {sizes} medidas; ângulo médio ao eixo da família: {angles}°"
+msgid "automatic sets: Watson mixture with a uniform background, k = {k}, seed {seed}"
+msgstr "famílias automáticas: mistura de Watson com fundo uniforme, k = {k}, semente {seed}"
+
+#: gui/controller.py
+#, python-brace-format
+msgid "{name}: {k} sets of {sizes} measurements (mean angle to the set axis {angles} deg); {b} in the background"
+msgstr "{name}: {k} famílias de {sizes} medidas (ângulo médio ao eixo da família {angles} graus); {b} no fundo"
 
 #: gui/controller.py
 #, python-brace-format
@@ -457,8 +461,8 @@ msgid "Add set window"
 msgstr "Adicionar janela de família"
 
 #: gui/layer_tree.py
-msgid "Automatic sets (k-means)…"
-msgstr "Famílias automáticas (k-médias)…"
+msgid "Automatic sets…"
+msgstr "Famílias automáticas…"
 
 #: gui/layer_tree.py
 msgid "Datasets from sets"
@@ -806,17 +810,26 @@ msgid "{n} datasets created from {name}"
 msgstr "{n} conjuntos criados a partir de {name}"
 
 #: gui/main_window.py
-msgid "Number of sets (axial k-means; seed 0)."
-msgstr "Número de famílias (k-médias axial; semente 0)."
+msgid "Number of sets (mixture of Watson distributions with a uniform background; seed 0)."
+msgstr "Número de famílias (mistura de distribuições de Watson com fundo uniforme; semente 0)."
+
+#: gui/main_window.py
+msgid "BIC suggests no sets: the measurements are not distinguishable from a uniform distribution (no preferred orientation)."
+msgstr "O BIC sugere nenhuma família: as medidas não se distinguem de uma distribuição uniforme (sem orientação preferencial)."
 
 #: gui/main_window.py
 #, python-brace-format
-msgid "Gap statistic (Tibshirani et al. 2001) suggests {k}."
-msgstr "A estatística gap (Tibshirani et al. 2001) sugere {k}."
+msgid "BIC suggests {k}."
+msgstr "O BIC sugere {k}."
 
 #: gui/main_window.py
-msgid "Warning: the measurements are not distinguishable from a uniform distribution (no preferred orientation); there may be no sets at all."
-msgstr "Atenção: as medidas não se distinguem de uma distribuição uniforme (sem orientação preferencial); pode não haver família nenhuma."
+#, python-brace-format
+msgid "About {pct:.0f}% of the measurements belong to a uniform background in that model."
+msgstr "Cerca de {pct:.0f}% das medidas pertencem a um fundo uniforme nesse modelo."
+
+#: gui/main_window.py
+msgid "Measurements closer to the background than to any set go to a separate dataset."
+msgstr "Medidas mais próximas do fundo que de qualquer família vão para um conjunto separado."
 
 #: gui/main_window.py
 #, python-brace-format
@@ -2760,3 +2773,21 @@ msgstr "todos os conjuntos de dados"
 #~ msgstr ""
 #~ "Número de famílias (k-médias axial; semente 0).\n"
 #~ "A silhueta sugere {best} famílias ({scores})."
+
+#~ msgid "automatic sets: axial k-means, k = {k}, seed {seed}"
+#~ msgstr "famílias automáticas: k-médias axial, k = {k}, semente {seed}"
+
+#~ msgid "{name}: {k} sets of {sizes} measurements; mean angle to the set axis {angles} deg"
+#~ msgstr "{name}: {k} famílias com {sizes} medidas; ângulo médio ao eixo da família: {angles}°"
+
+#~ msgid "Number of sets (axial k-means; seed 0)."
+#~ msgstr "Número de famílias (k-médias axial; semente 0)."
+
+#~ msgid "Gap statistic (Tibshirani et al. 2001) suggests {k}."
+#~ msgstr "A estatística gap (Tibshirani et al. 2001) sugere {k}."
+
+#~ msgid "Warning: the measurements are not distinguishable from a uniform distribution (no preferred orientation); there may be no sets at all."
+#~ msgstr "Atenção: as medidas não se distinguem de uma distribuição uniforme (sem orientação preferencial); pode não haver família nenhuma."
+
+#~ msgid "Automatic sets (k-means)…"
+#~ msgstr "Famílias automáticas (k-médias)…"

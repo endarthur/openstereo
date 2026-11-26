@@ -513,25 +513,32 @@ def test_automatic_sets(window):
     ctl.add_set_window(item)  # parent windows are not copied to the sets
     n = len(item.data)
     made = ctl.cluster_to_datasets(item, 3, 0)
-    assert len(made) == 3 and sum(len(m.data) for m in made) == n
-    assert [m.name for m in made] == [f"auto [Set {j}]" for j in (1, 2, 3)]
-    assert sorted((len(m.data) for m in made), reverse=True) == [len(m.data) for m in made]  # Set 1 is the largest
+    sets, rest = made[:3], made[3:]
+    assert sum(len(m.data) for m in made) == n
+    assert [m.name for m in sets] == [f"auto [Set {j}]" for j in (1, 2, 3)]
+    assert [m.name for m in rest] in ([], ["auto [Background]"])
+    assert sorted((len(m.data) for m in sets), reverse=True) == [len(m.data) for m in sets]  # Set 1 is the largest
     assert all(not any(lyr.kind == "set_window" for lyr in m.layers) for m in made)
-    assert "axial k-means" in made[0].source["operation"]
+    assert "Watson mixture" in made[0].source["operation"]
     from openstereo.project import dataset_color
-    colors = [dataset_color(m) for m in made]
+    colors = [dataset_color(m) for m in sets]
     assert len(set(colors)) == 3 and dataset_color(item) not in colors  # a colour per set, none the parent's
+    assert all(dataset_color(m) == dataset_color(item) for m in rest)  # the background keeps it
     again = ctl.cluster_to_datasets(item, 3, 0)  # same seed, same sets
     assert [m.data.parent_index.tolist() for m in again] == [m.data.parent_index.tolist() for m in made]
     with pytest.raises(ValueError):
         ctl.cluster_to_datasets(item, n + 1, 0)
+    with pytest.raises(ValueError):
+        ctl.cluster_to_datasets(item, 0, 0)
     # dialog text: suggestion, warnings and sample note
     from openstereo.core.clustering import KSuggestion
-    sug = KSuggestion(1, True, True, np.array([0.0, 0.94, -0.34]), {1: 0.0}, {1: 0.01}, 2000)
+    sug = KSuggestion(0, True, np.array([0.0, 0.94, -0.34]), {0: 0.0, 1: 3.0}, 1.0, 2000)
     msg = w.auto_sets_message(sug, 5000)
-    assert "suggests 1" in msg and "uniform" in msg and "girdle" in msg and "000/20" in msg and "2000 of the 5000" in msg
-    msg = w.auto_sets_message(KSuggestion(3, False, False, np.array([0.0, 0.0, -1.0]), {}, {}, 50), 50)
-    assert "suggests 3" in msg and "Warning" not in msg and "sample" not in msg
+    assert "no sets" in msg and "uniform" in msg and "girdle" in msg and "000/20" in msg and "2000 of the 5000" in msg
+    msg = w.auto_sets_message(KSuggestion(3, False, np.array([0.0, 0.0, -1.0]), {}, 0.2, 50), 50)
+    assert "suggests 3" in msg and "20%" in msg and "Warning" not in msg and "sample" not in msg
+    msg = w.auto_sets_message(KSuggestion(2, False, np.array([0.0, 0.0, -1.0]), {}, 0.01, 50), 50)
+    assert "suggests 2" in msg and "%" not in msg
     _process(app)
 
 

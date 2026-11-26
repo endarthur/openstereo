@@ -2,7 +2,8 @@
 import numpy as np
 import pytest
 
-from openstereo.core.clustering import axial_kmeans, girdle_check, silhouette, suggest_k
+from openstereo.core.clustering import (_watson_kappa, _watson_log_i, _watson_mean_cos2, axial_kmeans,
+                                       girdle_check, silhouette, suggest_k, watson_mixture)
 from openstereo.core.orientation import line_to_vector, plane_to_pole
 
 
@@ -82,36 +83,82 @@ def _uniform(n, rng):
     return x / np.linalg.norm(x, axis=1)[:, None]
 
 
-def test_suggested_k_finds_the_sets(three_sets):
-    v, _, _ = three_sets
-    s = suggest_k(v, 6, seed=0)
-    assert s.k == 3 and not s.uniform and not s.girdle
-    assert set(s.gap) == set(range(1, 7)) and s.n_used == len(v)
-    # three orthogonal sets: isotropic eigenvalues (an eigenvalue test would call them uniform), still 3
-    rng = np.random.default_rng(7)
-    ortho = np.vstack([_blob(c, 50, 0.15, rng) for c in np.eye(3)])
-    s = suggest_k(ortho, 6, seed=0)
-    assert s.k == 3 and not s.uniform
-
-
 def _blob(center, n, sigma, rng):
     """n axes about ``center``, concentrated in the middle (isotropic normal
-    deviations of s.d. ``sigma`` before normalising: close to a Fisher
-    distribution, kappa ~ 1/sigma^2); random sign."""
+    deviations of s.d. ``sigma`` before normalising: close to a Watson
+    distribution with kappa ~ 1 / (2 sigma^2)); random sign."""
     x = np.asarray(center, float) + rng.normal(scale=sigma, size=(n, 3))
     return x / np.linalg.norm(x, axis=1)[:, None] * rng.choice([-1.0, 1.0], n)[:, None]
 
 
-# The suggestion is right in about 80-100 % of synthetic samples, depending on
-# the case (rates in the docstring of core/clustering.py): the tests below are
-# regression checks on fixed samples, not proofs that it is always right.
+def test_watson_normaliser():
+    # log I(kappa), I = int_0^1 exp(kappa t^2) dt, and A = E[cos^2], against an
+    # independent quadrature (trapezoid on 2e6 graded nodes); both branches of the series
+    ref = {5.0: (2.843289338205, 0.764266221272), 50.0: (45.405093122144, 0.979789179926),
+           199.9: (193.911552665762, 0.994984826788), 200.1: (194.110550133835, 0.994989852270),
+           2000.0: (1991.706200516373, 0.999499874843)}
+    k = np.array(list(ref))
+    assert np.allclose(_watson_log_i(k), [r[0] for r in ref.values()], rtol=0, atol=1e-9)
+    assert np.allclose(_watson_mean_cos2(k), [r[1] for r in ref.values()], rtol=0, atol=1e-9)
+    assert abs(_watson_log_i(0.0)[0]) < 1e-12 and abs(_watson_mean_cos2(1e-9)[0] - 1 / 3) < 1e-9
+    kk = np.array([0.5, 3.0, 40.0, 800.0])  # maximum-likelihood kappa: inverse of A
+    assert np.allclose(_watson_kappa(_watson_mean_cos2(kk), 1e5), kk, rtol=1e-4)
+    assert _watson_kappa(np.array([1.0]), 3000.0)[0] == 3000.0  # capped
+
+
+def test_watson_mixture_recovers_sets_and_background():
+    rng = np.random.default_rng(3)
+    centers = [plane_to_pole(30, 60), plane_to_pole(150, 75)]
+    v = np.vstack([_blob(centers[0], 120, 0.1, rng), _blob(centers[1], 60, 0.1, rng), _uniform(60, rng)])
+    m = watson_mixture(v, 2, seed=0)
+    assert m.sizes[0] >= m.sizes[1] and (m.centers[:, 2] <= 0).all()
+    for c, t in zip(m.centers, centers):
+        assert np.degrees(np.arccos(min(1.0, abs(c @ t)))) < 2.0
+    # kappa ~ 1 / (2 sigma^2) = 50; relative s.e. ~ 1 / sqrt(n) (13 % for 60), and the background takes tails
+    assert np.all(np.abs(m.kappas / 50.0 - 1.0) < 0.35)
+    assert abs(m.background - 0.25) < 0.08  # 60 of 240 measurements are uniform
+    assert (m.labels[:120] == 0).mean() > 0.95 and (m.labels[120:180] == 1).mean() > 0.95
+    assert (m.labels[180:] == -1).mean() > 0.6  # most uniform ones go to the background (some fall on the sets)
+    assert m.n_params == 8 and np.isclose(m.bic, -2 * m.loglik + 8 * np.log(240))
+    again = watson_mixture(v * rng.choice([-1.0, 1.0], len(v))[:, None], 2, seed=0)  # axial signs do not matter
+    assert (again.labels == m.labels).all()
+    zero = watson_mixture(v, 0, seed=0)
+    assert (zero.labels == -1).all() and zero.background == 1.0 and np.isclose(zero.loglik, -240 * np.log(4 * np.pi))
+    with pytest.raises(ValueError):
+        watson_mixture(v, 241, seed=0)
+    with pytest.raises(ValueError):
+        watson_mixture(v[:12], 6, seed=0)  # sets of fewer than 2 measurements
+
+
+def test_repeated_readings_do_not_make_sets():
+    # compass readings rounded to the degree repeat; the kappa cap and the minimum
+    # set size keep a few identical readings from becoming a set
+    from openstereo.core.orientation import vector_to_line
+    rng = np.random.default_rng(1000)
+    t, p = vector_to_line(_blob(plane_to_pole(30, 60), 200, 0.04, rng))
+    assert suggest_k(line_to_vector(np.round(t), np.round(p)), 6, seed=0).k == 1
+
+
+def test_suggested_k_finds_the_sets(three_sets):
+    v, _, _ = three_sets
+    s = suggest_k(v, 6, seed=0)
+    assert s.k == 3 and not s.girdle and s.background < 0.05
+    assert set(s.bic) == set(range(0, 7)) and s.n_used == len(v)
+    # three orthogonal sets: isotropic eigenvalues (an eigenvalue test would call them uniform), still 3
+    rng = np.random.default_rng(7)
+    ortho = np.vstack([_blob(c, 50, 0.15, rng) for c in np.eye(3)])
+    assert suggest_k(ortho, 6, seed=0).k == 3
+
+
+# The suggestion is right in most synthetic samples (rates in the docstring of
+# core/clustering.py): the tests below are regression checks on fixed samples,
+# not proofs that it is always right.
 def test_suggested_k_one_set_and_no_orientation():
     rng = np.random.default_rng(1000)
     one = _blob(plane_to_pole(30, 60), 200, 0.12, rng)
-    s = suggest_k(one, 6, seed=0)
-    assert s.k == 1 and not s.uniform  # one set: the gap of k = 1 is far above the uniform reference
+    assert suggest_k(one, 6, seed=0).k == 1
     s = suggest_k(_uniform(60, rng), 6, seed=0)
-    assert s.k == 1 and s.uniform  # no preferred orientation (the silhouette suggested 5-6 here)
+    assert s.k == 0 and s.background == 1.0  # no preferred orientation (the silhouette suggested 5-6 here)
 
 
 def test_girdle_is_flagged():
@@ -140,7 +187,12 @@ def test_suggested_k_small_and_unequal_sets():
 
 def test_suggestion_is_seeded_and_subsampled():
     rng = np.random.default_rng(5)
-    v = np.vstack([_cap(plane_to_pole(30, 60), 1500, 10.0, rng),
-                   _cap(plane_to_pole(200, 40), 1500, 10.0, rng)])
+    v = np.vstack([_blob(plane_to_pole(30, 60), 1500, 0.1, rng),
+                   _blob(plane_to_pole(200, 40), 1500, 0.1, rng)])
     a, b = suggest_k(v, 4, seed=1, max_points=500), suggest_k(v, 4, seed=1, max_points=500)
-    assert a.n_used == 500 and a.k == 2 and a.gap == b.gap
+    assert a.n_used == 500 and a.k == 2 and a.bic == b.bic
+    # the mixture is fitted on a sample of max_points and classifies every measurement
+    sampled, full = watson_mixture(v, 2, seed=1, max_points=500), watson_mixture(v, 2, seed=1)
+    match = np.abs(sampled.centers @ full.centers.T).argmax(axis=1)  # equal sizes: numbering may differ
+    relabelled = np.where(sampled.labels >= 0, match[np.maximum(sampled.labels, 0)], -1)
+    assert len(sampled.labels) == len(v) and (relabelled == full.labels).mean() > 0.99

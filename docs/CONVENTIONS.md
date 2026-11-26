@@ -170,14 +170,31 @@ faults differ (the OpenStereo 2 project import says so).
   k-means++ seeding, best of 20 starts, explicit seed (the interface uses 0),
   hard memberships; sets numbered by decreasing size. Poles of planes are
   clustered (not dip directions), so a set across the primitive stays together.
-* Suggested number of sets (dialog default, 1–8): gap statistic (Tibshirani,
-  Walther & Hastie 2001) against axes uniform on the sphere, 10 reference
-  samples, at most 2000 measurements (seeded sample). It can answer 1, and
-  says "no preferred orientation" when no k has a gap above 3 standard
-  errors. A girdle (axes near one great circle that fill it, as poles of
-  folded bedding) is flagged with its β axis: any k cuts it arbitrarily.
-  Measured rates on synthetic data (50 samples per case) are in the
-  docstring of `core/clustering.py`: one concentrated set is split in two
-  about 1 time in 5. The silhouette (Rousseeuw 1987) is still available as a
-  function but no longer suggests k: it is undefined for k = 1, so it split
-  single sets and uniform data into 5–6.
+* Sets in the interface: mixture of k Watson (bipolar) distributions plus a
+  uniform background, fitted by EM (Peel, Whiten & McLachlan 2001, Watson
+  instead of Kent; background as the noise component of Banfield & Raftery
+  1993), started from the density peaks (axes with most neighbours within
+  15°) and from 5 axial k-means runs (seed 0): k-means starts alone miss a
+  small set over a scattered background. Above 5000 measurements the
+  parameters are fitted on a seeded sample and every measurement is then
+  classified (98 % agreement with the full fit on rand_50k, 1 s instead of
+  9 s). Each measurement goes to the component of largest posterior probability; those
+  that fit the background best form a separate "Background" dataset, which
+  keeps the parent's colour. Concentrations are capped at an rms angle of 1°
+  (κ ≈ 3283, compass precision) and every set must hold at least 5
+  measurements (half of n/k for small datasets, never below 2), so repeated
+  readings rounded to the degree do not become sets.
+* Suggested number of sets (dialog default, 0–8): smallest BIC
+  (−2 ln L + 4k ln n) of those mixtures; k = 0 (uniform alone) means no
+  preferred orientation. At most 2000 measurements (seeded sample); about
+  2 s. A girdle (axes near one great circle that fill it, as poles of folded
+  bedding) is flagged with its β axis: any k cuts it arbitrarily. Measured
+  rates on synthetic data (50 samples per case) are in the docstring of
+  `core/clustering.py`. It replaced the gap statistic (Tibshirani, Walther &
+  Hastie 2001; a48), which split one concentrated set in two about 1 time
+  in 5, and the silhouette (Rousseeuw 1987; still available as a function),
+  which is undefined for k = 1 and split single sets and uniform data into
+  5–6.
+* Watson normaliser: log I(κ), I = ∫₀¹ exp(κt²) dt, by the power series up
+  to κ = 200 and the asymptotic series above; maximum-likelihood κ from a
+  table of A(κ) = E[cos²]; checked against numerical quadrature to 1e-9.

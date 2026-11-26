@@ -133,13 +133,17 @@ msgid "set windows (overlap: {overlap})"
 msgstr ""
 
 #: gui/controller.py
-#, python-brace-format
-msgid "automatic sets: axial k-means, k = {k}, seed {seed}"
+msgid "Background"
 msgstr ""
 
 #: gui/controller.py
 #, python-brace-format
-msgid "{name}: {k} sets of {sizes} measurements; mean angle to the set axis {angles} deg"
+msgid "automatic sets: Watson mixture with a uniform background, k = {k}, seed {seed}"
+msgstr ""
+
+#: gui/controller.py
+#, python-brace-format
+msgid "{name}: {k} sets of {sizes} measurements (mean angle to the set axis {angles} deg); {b} in the background"
 msgstr ""
 
 #: gui/controller.py
@@ -450,7 +454,7 @@ msgid "Add set window"
 msgstr ""
 
 #: gui/layer_tree.py
-msgid "Automatic sets (k-means)…"
+msgid "Automatic sets…"
 msgstr ""
 
 #: gui/layer_tree.py
@@ -797,16 +801,25 @@ msgid "{n} datasets created from {name}"
 msgstr ""
 
 #: gui/main_window.py
-msgid "Number of sets (axial k-means; seed 0)."
+msgid "Number of sets (mixture of Watson distributions with a uniform background; seed 0)."
+msgstr ""
+
+#: gui/main_window.py
+msgid "BIC suggests no sets: the measurements are not distinguishable from a uniform distribution (no preferred orientation)."
 msgstr ""
 
 #: gui/main_window.py
 #, python-brace-format
-msgid "Gap statistic (Tibshirani et al. 2001) suggests {k}."
+msgid "BIC suggests {k}."
 msgstr ""
 
 #: gui/main_window.py
-msgid "Warning: the measurements are not distinguishable from a uniform distribution (no preferred orientation); there may be no sets at all."
+#, python-brace-format
+msgid "About {pct:.0f}% of the measurements belong to a uniform background in that model."
+msgstr ""
+
+#: gui/main_window.py
+msgid "Measurements closer to the background than to any set go to a separate dataset."
 msgstr ""
 
 #: gui/main_window.py

@@ -440,9 +440,9 @@ class MainWindow(QMainWindow):
             self.export_data(item)
 
     def auto_sets(self, item):
-        """Automatic sets: ask the number of sets (suggested by the gap statistic,
-        with warnings for data without preferred orientation and for girdles) and
-        create one dataset per set."""
+        """Automatic sets: ask the number of sets (suggested by the BIC of Watson
+        mixtures, with warnings for data without preferred orientation and for
+        girdles) and create one dataset per set."""
         from PySide6.QtGui import QGuiApplication
         from PySide6.QtWidgets import QInputDialog
 
@@ -456,25 +456,34 @@ class MainWindow(QMainWindow):
             sug = suggest_k(v, min(8, len(v) - 1), 0)
         finally:
             QGuiApplication.restoreOverrideCursor()
-        k, ok = QInputDialog.getInt(self, _("Automatic sets"), self.auto_sets_message(sug, len(v)), sug.k, 1, len(v), 1)
+        k, ok = QInputDialog.getInt(self, _("Automatic sets"), self.auto_sets_message(sug, len(v)),
+                                    max(sug.k, 1), 1, len(v), 1)
         if not ok:
             return
+        QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             made = self.ctl.cluster_to_datasets(item, k, 0)
         except ValueError as exc:
+            QGuiApplication.restoreOverrideCursor()
             QMessageBox.warning(self, _("Automatic sets"), str(exc))
             return
+        QGuiApplication.restoreOverrideCursor()
         self.statusBar().showMessage(_("{n} datasets created from {name}").format(n=len(made), name=item.name), 8000)
 
     @staticmethod
     def auto_sets_message(sug, n_total: int) -> str:
         """Text of the automatic-sets dialog for a clustering.KSuggestion."""
         from ..core.orientation import vector_to_line
-        lines = [_("Number of sets (axial k-means; seed 0)."),
-                 _("Gap statistic (Tibshirani et al. 2001) suggests {k}.").format(k=sug.k)]
-        if sug.uniform:
-            lines.append(_("Warning: the measurements are not distinguishable from a uniform distribution "
-                           "(no preferred orientation); there may be no sets at all."))
+        lines = [_("Number of sets (mixture of Watson distributions with a uniform background; seed 0).")]
+        if sug.k == 0:
+            lines.append(_("BIC suggests no sets: the measurements are not distinguishable from a uniform "
+                           "distribution (no preferred orientation)."))
+        else:
+            lines.append(_("BIC suggests {k}.").format(k=sug.k))
+            if sug.background >= 0.05:
+                lines.append(_("About {pct:.0f}% of the measurements belong to a uniform background in that "
+                               "model.").format(pct=100.0 * sug.background))
+        lines.append(_("Measurements closer to the background than to any set go to a separate dataset."))
         if sug.girdle:
             t, p = vector_to_line(sug.girdle_axis)
             lines.append(_("Warning: the measurements spread along a great circle (girdle; β axis "

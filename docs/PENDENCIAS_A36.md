@@ -89,8 +89,16 @@ por padrão; projetos salvos antes não a têm (abrir o dado de novo a cria).
 No 3.0.0a48: sugestão do número de famílias refeita: estatística gap no lugar da silhueta
 (pode responder 1; aviso de dados sem orientação preferencial e de guirlanda,
 com o eixo β); taxas de acerto medidas no docstring de `core/clustering.py`.
-Próximo passo combinado: mistura de Watson com BIC e componente de ruído,
-guardando as famílias no próprio conjunto.
+
+No 3.0.0a49: famílias automáticas por mistura de Watson com fundo uniforme
+(EM; início pelos picos de densidade e por k-médias), número sugerido pelo
+menor BIC (0 = sem orientação preferencial); as medidas do fundo vão para um
+conjunto "Background", com a cor do pai. Taxas de acerto (50 amostras por
+caso) no docstring de `core/clustering.py`: 49–50 em 50 em todos os casos
+realistas, inclusive família única, família fraca sobre ruído e leituras
+arredondadas ao grau. Ainda falta, se o usuário quiser: guardar as famílias
+no próprio conjunto (hoje viram conjuntos novos), pesos de Terzaghi e
+k-médias difuso (Hammah & Curran).
 
 ## Adiado por decisão do usuário
 
