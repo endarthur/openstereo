@@ -525,6 +525,13 @@ def test_automatic_sets(window):
     assert [m.data.parent_index.tolist() for m in again] == [m.data.parent_index.tolist() for m in made]
     with pytest.raises(ValueError):
         ctl.cluster_to_datasets(item, n + 1, 0)
+    # dialog text: suggestion, warnings and sample note
+    from openstereo.core.clustering import KSuggestion
+    sug = KSuggestion(1, True, True, np.array([0.0, 0.94, -0.34]), {1: 0.0}, {1: 0.01}, 2000)
+    msg = w.auto_sets_message(sug, 5000)
+    assert "suggests 1" in msg and "uniform" in msg and "girdle" in msg and "000/20" in msg and "2000 of the 5000" in msg
+    msg = w.auto_sets_message(KSuggestion(3, False, False, np.array([0.0, 0.0, -1.0]), {}, {}, 50), 50)
+    assert "suggests 3" in msg and "Warning" not in msg and "sample" not in msg
     _process(app)
 
 

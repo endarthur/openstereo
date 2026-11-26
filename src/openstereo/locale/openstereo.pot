@@ -793,14 +793,30 @@ msgstr ""
 
 #: gui/main_window.py
 #, python-brace-format
-msgid ""
-"Number of sets (axial k-means; seed 0).\n"
-"Silhouette suggests {best} sets ({scores})."
+msgid "{n} datasets created from {name}"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Number of sets (axial k-means; seed 0)."
 msgstr ""
 
 #: gui/main_window.py
 #, python-brace-format
-msgid "{n} datasets created from {name}"
+msgid "Gap statistic (Tibshirani et al. 2001) suggests {k}."
+msgstr ""
+
+#: gui/main_window.py
+msgid "Warning: the measurements are not distinguishable from a uniform distribution (no preferred orientation); there may be no sets at all."
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "Warning: the measurements spread along a great circle (girdle; β axis {trend:03.0f}/{plunge:02.0f}); they may record folding rather than separate sets, and any number of sets cuts the girdle arbitrarily."
+msgstr ""
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "(Suggestion from a random sample of {n} of the {total} measurements.)"
 msgstr ""
 
 #: gui/main_window.py

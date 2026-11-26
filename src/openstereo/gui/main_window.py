@@ -440,8 +440,10 @@ class MainWindow(QMainWindow):
             self.export_data(item)
 
     def auto_sets(self, item):
-        """Automatic sets: ask the number of sets (suggesting the one with the best
-        silhouette) and create one dataset per set."""
+        """Automatic sets: ask the number of sets (suggested by the gap statistic,
+        with warnings for data without preferred orientation and for girdles) and
+        create one dataset per set."""
+        from PySide6.QtGui import QGuiApplication
         from PySide6.QtWidgets import QInputDialog
 
         from ..core.clustering import suggest_k
@@ -449,13 +451,12 @@ class MainWindow(QMainWindow):
         if v is None or len(v) < 3:
             QMessageBox.information(self, _("Automatic sets"), _("At least 3 measurements are needed."))
             return
-        k_max = min(8, len(v) - 1)
-        best, scores = suggest_k(v, k_max, 0)
-        k, ok = QInputDialog.getInt(
-            self, _("Automatic sets"),
-            _("Number of sets (axial k-means; seed 0).\nSilhouette suggests {best} sets ({scores}).").format(
-                best=best, scores=", ".join(f"{n}: {s:.2f}" for n, s in scores.items())),
-            best, 1, len(v), 1)
+        QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)  # about 2 s from 2000 measurements up
+        try:
+            sug = suggest_k(v, min(8, len(v) - 1), 0)
+        finally:
+            QGuiApplication.restoreOverrideCursor()
+        k, ok = QInputDialog.getInt(self, _("Automatic sets"), self.auto_sets_message(sug, len(v)), sug.k, 1, len(v), 1)
         if not ok:
             return
         try:
@@ -464,6 +465,26 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, _("Automatic sets"), str(exc))
             return
         self.statusBar().showMessage(_("{n} datasets created from {name}").format(n=len(made), name=item.name), 8000)
+
+    @staticmethod
+    def auto_sets_message(sug, n_total: int) -> str:
+        """Text of the automatic-sets dialog for a clustering.KSuggestion."""
+        from ..core.orientation import vector_to_line
+        lines = [_("Number of sets (axial k-means; seed 0)."),
+                 _("Gap statistic (Tibshirani et al. 2001) suggests {k}.").format(k=sug.k)]
+        if sug.uniform:
+            lines.append(_("Warning: the measurements are not distinguishable from a uniform distribution "
+                           "(no preferred orientation); there may be no sets at all."))
+        if sug.girdle:
+            t, p = vector_to_line(sug.girdle_axis)
+            lines.append(_("Warning: the measurements spread along a great circle (girdle; β axis "
+                           "{trend:03.0f}/{plunge:02.0f}); they may record folding rather than separate "
+                           "sets, and any number of sets cuts the girdle arbitrarily.").format(
+                trend=float(t), plunge=float(p)))
+        if sug.n_used < n_total:
+            lines.append(_("(Suggestion from a random sample of {n} of the {total} measurements.)").format(
+                n=sug.n_used, total=n_total))
+        return "\n".join(lines)
 
     def add_half_rose(self, item):
         """Second rose layer for the same data, drawn as the lower half.

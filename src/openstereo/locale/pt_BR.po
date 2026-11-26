@@ -802,17 +802,31 @@ msgstr "São necessárias pelo menos 3 medidas."
 
 #: gui/main_window.py
 #, python-brace-format
-msgid ""
-"Number of sets (axial k-means; seed 0).\n"
-"Silhouette suggests {best} sets ({scores})."
-msgstr ""
-"Número de famílias (k-médias axial; semente 0).\n"
-"A silhueta sugere {best} famílias ({scores})."
+msgid "{n} datasets created from {name}"
+msgstr "{n} conjuntos criados a partir de {name}"
+
+#: gui/main_window.py
+msgid "Number of sets (axial k-means; seed 0)."
+msgstr "Número de famílias (k-médias axial; semente 0)."
 
 #: gui/main_window.py
 #, python-brace-format
-msgid "{n} datasets created from {name}"
-msgstr "{n} conjuntos criados a partir de {name}"
+msgid "Gap statistic (Tibshirani et al. 2001) suggests {k}."
+msgstr "A estatística gap (Tibshirani et al. 2001) sugere {k}."
+
+#: gui/main_window.py
+msgid "Warning: the measurements are not distinguishable from a uniform distribution (no preferred orientation); there may be no sets at all."
+msgstr "Atenção: as medidas não se distinguem de uma distribuição uniforme (sem orientação preferencial); pode não haver família nenhuma."
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "Warning: the measurements spread along a great circle (girdle; β axis {trend:03.0f}/{plunge:02.0f}); they may record folding rather than separate sets, and any number of sets cuts the girdle arbitrarily."
+msgstr "Atenção: as medidas se espalham ao longo de um círculo máximo (guirlanda; eixo β {trend:03.0f}/{plunge:02.0f}); podem registrar um dobramento, não famílias separadas, e qualquer número de famílias corta a guirlanda de forma arbitrária."
+
+#: gui/main_window.py
+#, python-brace-format
+msgid "(Suggestion from a random sample of {n} of the {total} measurements.)"
+msgstr "(Sugestão calculada numa amostra aleatória de {n} das {total} medidas.)"
 
 #: gui/main_window.py
 msgid "Export data"
@@ -2739,3 +2753,10 @@ msgstr "todos os conjuntos de dados"
 
 #~ msgid "Set window: drag between opposite corners to add a set window to the current dataset (drag outside the circle to wrap it; Shift: add the window to the selected set)"
 #~ msgstr "Janela de família: arraste entre cantos opostos para adicionar uma janela de família ao conjunto de dados atual (arraste para fora do círculo para dar a volta; Shift: adiciona a janela à família selecionada)"
+
+#~ msgid ""
+#~ "Number of sets (axial k-means; seed 0).\n"
+#~ "Silhouette suggests {best} sets ({scores})."
+#~ msgstr ""
+#~ "Número de famílias (k-médias axial; semente 0).\n"
+#~ "A silhueta sugere {best} famílias ({scores})."

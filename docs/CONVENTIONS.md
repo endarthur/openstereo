@@ -170,5 +170,14 @@ faults differ (the OpenStereo 2 project import says so).
   k-means++ seeding, best of 20 starts, explicit seed (the interface uses 0),
   hard memberships; sets numbered by decreasing size. Poles of planes are
   clustered (not dip directions), so a set across the primitive stays together.
-* The silhouette (Rousseeuw 1987, angle as distance) only suggests k (2–8); the
-  number of sets is the user's decision.
+* Suggested number of sets (dialog default, 1–8): gap statistic (Tibshirani,
+  Walther & Hastie 2001) against axes uniform on the sphere, 10 reference
+  samples, at most 2000 measurements (seeded sample). It can answer 1, and
+  says "no preferred orientation" when no k has a gap above 3 standard
+  errors. A girdle (axes near one great circle that fill it, as poles of
+  folded bedding) is flagged with its β axis: any k cuts it arbitrarily.
+  Measured rates on synthetic data (50 samples per case) are in the
+  docstring of `core/clustering.py`: one concentrated set is split in two
+  about 1 time in 5. The silhouette (Rousseeuw 1987) is still available as a
+  function but no longer suggests k: it is undefined for k = 1, so it split
+  single sets and uniform data into 5–6.

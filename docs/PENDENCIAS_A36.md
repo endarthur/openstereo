@@ -86,6 +86,12 @@ paleta, diferente da do conjunto de origem) e os conjuntos de falhas ganham a
 camada "Fault poles" (polos dos planos de falha), na rede e em 3D, desligada
 por padrão; projetos salvos antes não a têm (abrir o dado de novo a cria).
 
+No 3.0.0a48: sugestão do número de famílias refeita: estatística gap no lugar da silhueta
+(pode responder 1; aviso de dados sem orientação preferencial e de guirlanda,
+com o eixo β); taxas de acerto medidas no docstring de `core/clustering.py`.
+Próximo passo combinado: mistura de Watson com BIC e componente de ruído,
+guardando as famílias no próprio conjunto.
+
 ## Adiado por decisão do usuário
 
 * **S6** (sentido indefinido quando a estria não tem componente na direção do
