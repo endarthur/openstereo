@@ -1,0 +1,66 @@
+Translations
+============
+
+OpenStereo is written in English and each other language is one gettext
+``.po`` file in ``src/openstereo/locale/`` (``pt_BR.po`` exists). There is no
+compilation step: :mod:`openstereo.i18n` reads the ``.po`` files directly.
+Translators' instructions are in ``docs/TRANSLATING.md``; this page is for
+developers.
+
+Rules for code
+--------------
+
+* Wrap every text shown to the user in ``_()``, with **one string literal**.
+  Put variable parts in with ``.format()`` after translating:
+
+  .. code-block:: python
+
+     from openstereo.i18n import _
+     self.ctl.status.emit(_("Exported {n} rows to {path}").format(n=n, path=path))
+
+  Never concatenate and never use f-strings inside ``_()``: such texts
+  cannot be translated, and the extraction tool refuses them.
+* ``_()`` must run **when the text is shown**, not at import (the language is
+  chosen after the imports). Texts defined at module level (label
+  dictionaries, constants, plugin ``NAME`` and ``DESCRIPTION``) are marked
+  with ``N_()`` and translated with ``_(label)`` where displayed.
+* Labels declared in ``opt(default, "Label", ...)`` and literal ``choices``
+  need no marking: the extraction script reads them and the property panel
+  translates them. A choices dict defined elsewhere (``choices=MARKERS``)
+  needs ``N_()`` on its labels.
+* Do not translate what is saved: project keys, layer kinds, method names.
+* Do not name a variable ``_`` (``path, _ = QFileDialog...``): it shadows the
+  translation function for the whole function.
+* Menu texts use ``&`` for the accelerator; keep it in the English text.
+
+Workflow
+--------
+
+.. code-block:: bash
+
+   python tools/update_translations.py            # rewrite .pot, merge into every .po
+   python tools/update_translations.py --check    # exit 1 if out of date
+   python tools/update_translations.py --init es "Español"   # new language
+
+The tool is pure Python (no ``xgettext``). It keeps existing translations,
+adds new texts with an empty ``msgstr`` and keeps removed ones as ``#~``
+entries. ``tests/test_i18n.py`` fails when the catalogs are out of date or
+invalid (placeholders, accelerators, texts missing from the template).
+
+Language choice: View ▸ Language. ``i18n.choose(setting, system)`` resolves
+"system" to a language with a catalog, falling back from ``pt_PT`` to ``pt``
+or another country's file of the same language, then to English. Changing
+language restarts the program (``MainWindow.restart``).
+
+Plugins
+-------
+
+A folder plugin may carry ``name/locale/<code>.po``; the loader calls
+``i18n.add_catalog_dir`` after ``register``. Texts passed to
+``api.menu_action``, ``api.context_action``, ``api.panel`` and
+``api.sample_folder`` are translated when shown, so mark them with ``N_()``;
+the same goes for ``NAME``, ``DESCRIPTION``, layer and dataset labels,
+import-type fields and file filters. Texts drawn on figures and report rows
+use ``_()`` at drawing time. For built-in plugins,
+``update_translations.py`` writes ``name/locale/name.pot`` once the
+``locale/`` folder exists.

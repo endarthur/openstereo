@@ -19,6 +19,7 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
+docs = ["sphinx>=7", "furo"]
 
 [project.scripts]
 openstereo = "openstereo.gui.app:main"
