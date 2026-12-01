@@ -22,6 +22,8 @@ density, discs, traces, points, vectors.
 """
 from __future__ import annotations
 
+import inspect
+
 import numpy as np
 from matplotlib import colormaps
 from matplotlib.colors import BoundaryNorm
@@ -44,6 +46,16 @@ _UP = np.array([0.0, 0.0, 1.0])
 Z = {"sphere": 1, "density": 3, "discs": 4, "traces": 5, "points": 6, "vectors": 7}
 Z_EQUATOR = 20  # between the two hemisphere passes (bases 0 and 30)
 Z_LABELS = 60
+
+
+def _add_collection(ax, col):
+    """Add a 3-D collection without the automatic axis limits (the view sets its
+    own). matplotlib 3.10 computes them with ``np.array(segments)``, which fails
+    for segments of different lengths (great-circle arcs); 3.8 has no
+    ``autolim`` argument and computes nothing."""
+    if "autolim" in inspect.signature(ax.add_collection3d).parameters:
+        return ax.add_collection3d(col, autolim=False)
+    return ax.add_collection3d(col)
 
 
 class Sphere3DRenderer:
@@ -181,7 +193,7 @@ class Sphere3DRenderer:
                 p = np.linspace(0, 2 * np.pi, 120)
                 segs.append(np.column_stack((np.sin(c) * np.sin(p), np.sin(c) * np.cos(p),
                                              np.full_like(p, np.cos(c)))))
-            ax.add_collection3d(Line3DCollection(segs, colors="#7f7f7f", linewidths=0.4, alpha=0.6,
+            _add_collection(ax, Line3DCollection(segs, colors="#7f7f7f", linewidths=0.4, alpha=0.6,
                                                  zorder=self.z("sphere")))
         if s.labels and self.half == "lower":
             ax.text(0, 0, -1.08, _("down"), fontsize=self.fs - 1, color="#555555", ha="center",
@@ -197,7 +209,7 @@ class Sphere3DRenderer:
         p = np.linspace(0, 2 * np.pi, 361)
         rim = np.column_stack((np.sin(p), np.cos(p), np.zeros_like(p)))
         if s.equator and s.equator_alpha > 0:
-            ax.add_collection3d(Poly3DCollection([rim], facecolors=s.equator_color, edgecolors="none",
+            _add_collection(ax, Poly3DCollection([rim], facecolors=s.equator_color, edgecolors="none",
                                                  alpha=s.equator_alpha, zorder=Z_EQUATOR))
         ax.plot(rim[:, 0], rim[:, 1], rim[:, 2], color="black", lw=1.2, zorder=Z_EQUATOR + 2)
         if s.axes:
@@ -225,7 +237,7 @@ class Sphere3DRenderer:
                             zorder=self.z("points"))
         if self.s.lines_as in ("rods", "both"):
             segs = np.stack((np.zeros_like(p), p), axis=1)
-            self.ax.add_collection3d(Line3DCollection(segs, colors=st.color, linewidths=max(0.6, st.size / 4),
+            _add_collection(self.ax, Line3DCollection(segs, colors=st.color, linewidths=max(0.6, st.size / 4),
                                                       alpha=st.alpha, zorder=self.z("vectors")))
         out.append(Line2D([], [], ls="none", marker=st.marker, ms=st.size, mfc=st.color,
                           mec=edge_for(st.marker, st.color, st.edgecolor), label=label))
@@ -282,11 +294,11 @@ class Sphere3DRenderer:
         out = []
         arcs = self._half_circles(poles)
         if s.planes_as in ("traces", "both"):
-            ax.add_collection3d(Line3DCollection(arcs, colors=st.color, linewidths=st.width, alpha=st.alpha,
+            _add_collection(ax, Line3DCollection(arcs, colors=st.color, linewidths=st.width, alpha=st.alpha,
                                                  linestyles=st.linestyle, zorder=self.z("traces")))
         if s.planes_as in ("discs", "both"):
             polys = [np.vstack(([0.0, 0.0, 0.0], a)) for a in arcs]
-            ax.add_collection3d(Poly3DCollection(polys, facecolors=st.color, edgecolors="none",
+            _add_collection(ax, Poly3DCollection(polys, facecolors=st.color, edgecolors="none",
                                                  alpha=s.disc_alpha, zorder=self.z("discs")))
         out.append(Line2D([], [], color=st.color, lw=st.width, label=label))
         return out
@@ -319,7 +331,7 @@ class Sphere3DRenderer:
             cols = cmap(norm(faces_v))
             sign = 1.0 if self.half == "lower" else -1.0
             pts = sign * low * 0.995  # just inside the sphere
-            ax.add_collection3d(Poly3DCollection(pts[tri.triangles], facecolors=cols, edgecolors="none",
+            _add_collection(ax, Poly3DCollection(pts[tri.triangles], facecolors=cols, edgecolors="none",
                                                  alpha=s.density_alpha, zorder=self.z("density")))
         if s.density_on in ("plane", "both") and self.first_pass:
             v = View(self.projection, "upper" if s.hemisphere == "upper" else "lower")
@@ -388,7 +400,7 @@ class Sphere3DRenderer:
             for a, alpha in zip(d.vectors, d.alpha):
                 for e in self._ends(a):
                     segs += self._visible_part(small_circle_points(e, alpha)[0])
-            self.ax.add_collection3d(Line3DCollection(segs, colors=st.color, linewidths=st.width,
+            _add_collection(self.ax, Line3DCollection(segs, colors=st.color, linewidths=st.width,
                                                       linestyles=st.linestyle, zorder=self.z("traces")))
             return [Line2D([], [], color=st.color, lw=st.width, label=_("{name} (small circles)").format(name=name))]
         if k in ("angelier", "slip_linear"):

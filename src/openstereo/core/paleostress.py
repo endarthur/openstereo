@@ -469,7 +469,7 @@ def slip_tendency(result: StressResult, n: np.ndarray, sigma3_ratio: float, norm
     n = np.asarray(n, float)
     t = n @ S
     sn = np.einsum("ij,ij->i", t, n)
-    tau = np.sqrt(np.clip(np.einsum("ij,ij->i", t, t) - sn ** 2, 0.0, None))
+    tau = np.linalg.norm(t - sn[:, None] * n, axis=1)  # not sqrt(|t|^2 - sn^2): that loses ~1e-8 near tau = 0
     ts = tau / sn
     return ts / ts_max if normalised else ts
 

@@ -73,6 +73,18 @@ def test_projection_inverse(proj):
     assert np.allclose(angle_between_axes(v, back), 0.0, atol=1e-6)
 
 
+def test_angle_between_axes_small_and_near_90():
+    # arccos of a cosine near 1 is only good to ~1e-6 deg (this made the projection round trip flaky on
+    # some platforms); the atan2 form is accurate at both ends and ignores the sign of the axes
+    for ang in (1e-9, 1e-7, 1e-3, 45.0, 89.999, 90.0):
+        t = np.radians(ang)
+        a, b = np.array([1.0, 0.0, 0.0]), np.array([np.cos(t), np.sin(t), 0.0])
+        for bb in (b, -b):
+            assert angle_between_axes(a, bb) == pytest.approx(ang, rel=1e-9, abs=1e-12)
+    assert angle_between_axes(np.eye(3)[0], np.eye(3)[0]) == 0.0
+    assert angle_between_axes(np.eye(3)[0], -np.eye(3)[0]) == 0.0
+
+
 @pytest.mark.parametrize("hemisphere", ["lower", "upper"])
 def test_cardinal_labels_stay_put_under_small_rotation(hemisphere):
     # S7 (A. Endlein, a36): in the upper hemisphere the labels flipped

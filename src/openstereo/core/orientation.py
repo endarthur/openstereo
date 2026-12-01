@@ -134,9 +134,12 @@ def dipdir_to_strike(dipdir) -> np.ndarray:
 
 
 def angle_between_axes(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """Acute angle (deg) between axial directions a and b (broadcasting)."""
-    c = np.abs(np.sum(normalize(a) * normalize(b), axis=-1))
-    return np.degrees(np.arccos(np.clip(c, 0.0, 1.0)))
+    """Acute angle (deg, 0-90) between axial directions a and b (broadcasting)."""
+    a, b = normalize(a), normalize(b)
+    # atan2 formulation: arccos of a cosine near 1 is only good to ~1e-6 degrees
+    cross = np.linalg.norm(np.cross(a, b), axis=-1)
+    dot = np.abs(np.sum(a * b, axis=-1))
+    return np.degrees(np.arctan2(cross, dot))
 
 
 def angle_between_vectors(a: np.ndarray, b: np.ndarray) -> np.ndarray:

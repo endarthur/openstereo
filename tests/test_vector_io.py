@@ -1,6 +1,7 @@
 """Lineaments from shapefiles and GeoPackages (no GDAL)."""
 import sqlite3
 import struct
+import sys
 
 import numpy as np
 import pytest
@@ -126,7 +127,8 @@ def test_shapefile_and_geopackage(tmp_path):
 
 def test_geopackage_path_with_uri_characters(tmp_path):
     # S19 (A. Endlein, a36): '#' in the path broke the URI and created an empty file
-    d = tmp_path / "dir #1 ?x %20"
+    # '?' is not allowed in Windows file names; '#' and '%20' are
+    d = tmp_path / ("dir #1 x %20" if sys.platform.startswith("win") else "dir #1 ?x %20")
     d.mkdir()
     gp = d / "lin #2.gpkg"
     write_gpkg(gp, UTM23S, LINES)
