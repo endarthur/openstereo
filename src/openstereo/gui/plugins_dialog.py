@@ -47,7 +47,7 @@ class PluginsDialog(QDialog):
         lay.addWidget(split, 1)
         self._initial = set(window.disabled_plugins())
         for p in window.plugins:
-            it = QListWidgetItem(f"{p.title or p.name}  —  {_(STATUS.get(p.status, p.status))}")
+            it = QListWidgetItem(f"{_(p.title) if p.title else p.name}  —  {_(STATUS.get(p.status, p.status))}")
             it.setData(Qt.ItemDataRole.UserRole, p)
             if p.status in ("loaded", "disabled", "error"):
                 it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
@@ -78,9 +78,9 @@ class PluginsDialog(QDialog):
             self.info.setHtml(_("<p>No plugins found.</p>") + folders)
             return
         p = it.data(Qt.ItemDataRole.UserRole)
-        out = [f"<h3>{html.escape(p.title or p.name)} <small>{html.escape(p.version)}</small></h3>"]
-        if p.description:
-            out.append(f"<p>{html.escape(p.description)}</p>")
+        out = [f"<h3>{html.escape(_(p.title) if p.title else p.name)} <small>{html.escape(p.version)}</small></h3>"]
+        if p.description:  # NAME and DESCRIPTION of a plugin: marked with N_() in the plugin
+            out.append(f"<p>{html.escape(_(p.description))}</p>")
         out.append(f"<p><small>{html.escape(str(p.path))} ({p.origin}); module "
                    f"openstereo_plugins.{html.escape(p.name)}</small></p>")
         if p.status == "loaded":

@@ -1,0 +1,288 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: OpenStereo kinematics\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: __init__.py
+msgid "Kinematic analysis"
+msgstr ""
+
+#: __init__.py
+msgid "Kinematic analysis of rock slopes: planar and wedge sliding (Markland test), flexural toppling (Goodman & Bray 1976) and direct toppling (Hudson & Harrison 1997)."
+msgstr ""
+
+#: __init__.py
+msgid "Slope dip direction"
+msgstr ""
+
+#: __init__.py
+msgid "Slope dip (> 90: overhanging face)"
+msgstr ""
+
+#: __init__.py
+msgid "Friction angle"
+msgstr ""
+
+#: __init__.py
+msgid "Lateral limits (+/- deg)"
+msgstr ""
+
+#: __init__.py
+msgid "Planar sliding: daylight test"
+msgstr ""
+
+#: __init__.py analysis.py
+msgid "daylight envelope (apparent dip of the face; Dips)"
+msgstr ""
+
+#: __init__.py analysis.py
+msgid "dip of the face (Wyllie & Mah 2004)"
+msgstr ""
+
+#: __init__.py
+msgid "Max. plane pairs (wedges, direct toppling)"
+msgstr ""
+
+#: __init__.py
+msgid "Random seed (pair sampling)"
+msgstr ""
+
+#: __init__.py analysis.py
+msgid "Planar sliding"
+msgstr ""
+
+#: __init__.py analysis.py
+msgid "Wedge sliding"
+msgstr ""
+
+#: __init__.py
+msgid "Flexural toppling"
+msgstr ""
+
+#: __init__.py
+msgid "Direct toppling"
+msgstr ""
+
+#: __init__.py
+msgid "Direct toppling: critical intersections"
+msgstr ""
+
+#: __init__.py
+msgid "Direct toppling: non-critical intersections (grey)"
+msgstr ""
+
+#: __init__.py
+msgid "Direct toppling: base planes (poles)"
+msgstr ""
+
+#: __init__.py
+msgid "Direct toppling: oblique zone 3"
+msgstr ""
+
+#: __init__.py
+msgid "Slope face colour"
+msgstr ""
+
+#: __init__.py
+msgid "Planar critical colour"
+msgstr ""
+
+#: __init__.py
+msgid "Wedge critical colour"
+msgstr ""
+
+#: __init__.py
+msgid "Flexural toppling colour"
+msgstr ""
+
+#: __init__.py
+msgid "Direct toppling zone 1 colour"
+msgstr ""
+
+#: __init__.py
+msgid "Direct toppling zone 2 colour"
+msgstr ""
+
+#: __init__.py
+msgid "Direct toppling zone 3 colour"
+msgstr ""
+
+#: __init__.py
+msgid "Direct toppling zone boundaries"
+msgstr ""
+
+#: __init__.py
+msgid "Critical marker size"
+msgstr ""
+
+#: __init__.py
+#, python-brace-format
+msgid "slope {face}, φ = {phi}°, lateral limits ±{limit}°"
+msgstr ""
+
+#: __init__.py
+#, python-brace-format
+msgid "; planar sliding by the {criterion}"
+msgstr ""
+
+#: __init__.py
+msgid " (random sample of pairs)"
+msgstr ""
+
+#: __init__.py
+msgid "Flexural toppling (Goodman & Bray 1976)"
+msgstr ""
+
+#: __init__.py
+msgid "Direct toppling (Hudson & Harrison 1997)"
+msgstr ""
+
+#: __init__.py
+#, python-brace-format
+msgid "primary zone (1 + 2): {n} / {total} intersections ({pct} %)"
+msgstr ""
+
+#: __init__.py
+#, python-brace-format
+msgid "intersections {ni} ({pi} %); base planes {nb} ({pb} %, sliding)"
+msgstr ""
+
+#: __init__.py
+#, python-brace-format
+msgid "intersections {ni} ({pi} %); base planes {nb} ({pb} %, release only)"
+msgstr ""
+
+#: __init__.py
+msgid "Kinematic analysis needs a dataset of planes: select one in the Layers panel."
+msgstr ""
+
+#: __init__.py
+#, python-brace-format
+msgid "Kinematic analysis — {name}"
+msgstr ""
+
+#: __init__.py
+msgid ""
+"Planar and wedge sliding, flexural and direct toppling.\n"
+"All values and the tests shown can be changed later in Properties."
+msgstr ""
+
+#: __init__.py
+msgid "Slope face dip direction"
+msgstr ""
+
+#: __init__.py
+msgid "Above 90 the face overhangs (leans over the void)"
+msgstr ""
+
+#: __init__.py
+msgid "Slope face dip (> 90: overhang)"
+msgstr ""
+
+#: __init__.py
+msgid "Friction angle φ"
+msgstr ""
+
+#: __init__.py
+msgid "Lateral limits (±)"
+msgstr ""
+
+#: __init__.py
+msgid "Planar sliding: a plane daylights when it dips less than the apparent dip of the face in its own dip direction (pole inside the daylight envelope, as in Dips), or simply less than the face (Wyllie & Mah 2004)"
+msgstr ""
+
+#: __init__.py
+msgid "Planar sliding test"
+msgstr ""
+
+#: __init__.py
+msgid "Kinematic analysis (slope)"
+msgstr ""
+
+#: __init__.py
+msgid "Analysis"
+msgstr ""
+
+#: __init__.py
+msgid "Kinematic analysis (slope stability)…"
+msgstr ""
+
+#: __init__.py
+msgid "Add kinematic analysis (slope)…"
+msgstr ""
+
+#: __init__.py
+msgid "Remove this analysis"
+msgstr ""
+
+#: analysis.py draw.py
+msgid "zone 1"
+msgstr ""
+
+#: analysis.py
+msgid "zone 2 (inside friction cone)"
+msgstr ""
+
+#: analysis.py
+msgid "zone 3 (oblique)"
+msgstr ""
+
+#: draw.py
+msgid "zone 2"
+msgstr ""
+
+#: draw.py
+msgid "zone 3, oblique"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "{name}: slope {face}, φ {phi}°, ±{limit}°"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "planar sliding: {n}/{total} ({pct}%)"
+msgstr ""
+
+#: draw.py
+msgid " [face dip, Wyllie & Mah]"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "wedge sliding: {n}/{total} intersections ({pct}%)"
+msgstr ""
+
+#: draw.py
+msgid " [sampled]"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "flexural toppling: {n}/{total} ({pct}%)"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "direct toppling, intersections {zone}: {n}/{total} ({pct}%)"
+msgstr ""
+
+#: draw.py
+msgid "sliding"
+msgstr ""
+
+#: draw.py
+msgid "release only"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "direct toppling, base planes {zone} ({kind}): {n}/{total} ({pct}%)"
+msgstr ""
+
+#: draw.py
+msgid "the kinematic analysis is shown on the stereonet only"
+msgstr ""

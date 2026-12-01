@@ -4,6 +4,7 @@ from __future__ import annotations
 from PySide6.QtWidgets import QComboBox, QLabel
 
 from openstereo.gui.plot_widgets import EXPORT_TIP, PlotPanel, export_figure
+from openstereo.i18n import _
 
 
 class PaleomagPanel(PlotPanel):
@@ -16,10 +17,10 @@ class PaleomagPanel(PlotPanel):
         self.combo = QComboBox()
         self.combo.setMinimumWidth(320)
         self.combo.currentIndexChanged.connect(lambda _i: self._draw())
-        self.toolbar.addWidget(QLabel(" Dataset / analysis: "))
+        self.toolbar.addWidget(QLabel(_(" Dataset / analysis: ")))
         self.toolbar.addWidget(self.combo)
         self.toolbar.addSeparator()
-        self.toolbar.add_tool("export", "Export…", EXPORT_TIP, lambda: export_figure(self, self.canvas.figure))
+        self.toolbar.add_tool("export", _("Export…"), _(EXPORT_TIP), lambda: export_figure(self, self.canvas.figure))
         self.ctl.current_changed.connect(self._on_changed)
         self._targets: list = []
 
@@ -34,7 +35,7 @@ class PaleomagPanel(PlotPanel):
         self.combo.blockSignals(True)
         self.combo.clear()
         for item, lyr in targets:
-            self.combo.addItem(f"{item.name} — {lyr.label}")
+            self.combo.addItem(f"{item.name} — {_(lyr.label)}")
         self._targets = targets
         # selected layer > previous choice > first analysis of the selected dataset
         idx = next((i for i, (_, lyr) in enumerate(targets) if lyr is self.ctl.current_layer), None)

@@ -8,6 +8,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QComboBox, QLabel
 
 from openstereo.gui.plot_widgets import EXPORT_TIP, PlotPanel, export_figure
+from openstereo.i18n import _
 
 
 class FocalPanel(PlotPanel):
@@ -21,54 +22,54 @@ class FocalPanel(PlotPanel):
         self.item_combo = QComboBox()
         self.item_combo.setMinimumWidth(220)
         self.view_combo = QComboBox()
-        self.view_combo.addItem("Beach balls", "balls")
-        self.view_combo.addItem("Classification (Kaverina diagram)", "kaverina")
-        self.view_combo.addItem("Source type (Hudson diagram)", "hudson")
-        self.view_combo.addItem("Compare solutions (Kagan angle)", "kagan")
+        self.view_combo.addItem(_("Beach balls"), "balls")
+        self.view_combo.addItem(_("Classification (Kaverina diagram)"), "kaverina")
+        self.view_combo.addItem(_("Source type (Hudson diagram)"), "hudson")
+        self.view_combo.addItem(_("Compare solutions (Kagan angle)"), "kagan")
         self.tensor_combo = QComboBox()
-        self.tensor_combo.addItem("Moment tensor", "full")
-        self.tensor_combo.addItem("Double couple", "dc")
+        self.tensor_combo.addItem(_("Moment tensor"), "full")
+        self.tensor_combo.addItem(_("Double couple"), "dc")
         self.color_combo = QComboBox()
-        self.color_combo.addItem("Colour by class", "class")
-        self.color_combo.addItem("Colour by stress regime (WSM)", "wsm")
-        self.color_combo.addItem("Colour by Kagan cluster", "cluster")
-        self.color_combo.addItem("Single colour", "single")
+        self.color_combo.addItem(_("Colour by class"), "class")
+        self.color_combo.addItem(_("Colour by stress regime (WSM)"), "wsm")
+        self.color_combo.addItem(_("Colour by Kagan cluster"), "cluster")
+        self.color_combo.addItem(_("Single colour"), "single")
         from PySide6.QtWidgets import QDoubleSpinBox
         self.cluster_deg = QDoubleSpinBox()
         self.cluster_deg.setRange(5.0, 90.0)
         self.cluster_deg.setSingleStep(5.0)
         self.cluster_deg.setValue(30.0)
-        self.cluster_deg.setPrefix("cluster ≤ ")
+        self.cluster_deg.setPrefix(_("cluster ≤ "))
         self.cluster_deg.setSuffix("°")
-        self.cluster_deg.setToolTip("Average-linkage clustering: clusters merge while their mean Kagan angle is "
-                                    "below this value")
+        self.cluster_deg.setToolTip(_("Average-linkage clustering: clusters merge while their mean Kagan angle is "
+                                      "below this value"))
         self.sort_combo = QComboBox()
-        for k, lab in (("time", "by time"), ("mw", "by magnitude"), ("depth", "by depth")):
+        for k, lab in (("time", _("by time")), ("mw", _("by magnitude")), ("depth", _("by depth"))):
             self.sort_combo.addItem(lab, k)
         self.cols = QSpinBox()
         self.cols.setRange(2, 20)
         self.cols.setValue(8)
-        self.cols.setPrefix("columns ")
+        self.cols.setPrefix(_("columns "))
         self.page = QSpinBox()
         self.page.setRange(1, 1)
-        self.page.setPrefix("page ")
+        self.page.setPrefix(_("page "))
         for w in (self.item_combo, self.view_combo, self.tensor_combo, self.color_combo, self.sort_combo):
             w.currentIndexChanged.connect(lambda _i: self._draw())
         for w in (self.cols, self.page, self.cluster_deg):
             w.valueChanged.connect(lambda _v: self._draw())
-        for w in (QLabel(" Dataset: "), self.item_combo, self.view_combo, self.tensor_combo, self.color_combo,
+        for w in (QLabel(_(" Dataset: ")), self.item_combo, self.view_combo, self.tensor_combo, self.color_combo,
                   self.cluster_deg, self.sort_combo, self.cols, self.page):
             self.toolbar.addWidget(w)
         self.toolbar.addSeparator()
         self.nodal_action = self.toolbar.add_tool(
-            "nodal_planes", "Nodal planes", "Draw the nodal planes on the beach balls", self._draw, checkable=True)
+            "nodal_planes", _("Nodal planes"), _("Draw the nodal planes on the beach balls"), self._draw, checkable=True)
         self.nodal_action.setChecked(True)
-        self.toolbar.add_tool("lasso", "Lasso", "Lasso selection in the Kaverina / Hudson diagrams "
-                                                "(Shift: add, Ctrl: remove)", self._lasso)
-        self.toolbar.add_tool("subset", "Subset", "Subset: new dataset from the selected events",
+        self.toolbar.add_tool("lasso", _("Lasso"), _("Lasso selection in the Kaverina / Hudson diagrams "
+                                                    "(Shift: add, Ctrl: remove)"), self._lasso)
+        self.toolbar.add_tool("subset", _("Subset"), _("Subset: new dataset from the selected events"),
                               lambda: self.ctl.subset_from_selection(True))
         self.toolbar.addSeparator()
-        self.toolbar.add_tool("export", "Export…", EXPORT_TIP, lambda: export_figure(self, self.canvas.figure))
+        self.toolbar.add_tool("export", _("Export…"), _(EXPORT_TIP), lambda: export_figure(self, self.canvas.figure))
         self.ctl.current_changed.connect(self._on_changed)
         self.ctl.selection_changed.connect(self._on_changed)
         self.canvas.mpl_connect("button_press_event", self._on_click)
@@ -103,7 +104,7 @@ class FocalPanel(PlotPanel):
         r = self.renderer
         if r.hit_ax is None or self._current() is None:
             return
-        self.ctl.status.emit("Draw around the events to select (Shift: add, Ctrl: remove)")
+        self.ctl.status.emit(_("Draw around the events to select (Shift: add, Ctrl: remove)"))
 
         def done(verts):
             item = self._current()

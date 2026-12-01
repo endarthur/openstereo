@@ -1,0 +1,292 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: OpenStereo kinematics\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: pt_BR\n"
+"X-Language-Name: Português (Brasil)\n"
+
+#: __init__.py
+msgid "Kinematic analysis"
+msgstr "Análise cinemática"
+
+#: __init__.py
+msgid "Kinematic analysis of rock slopes: planar and wedge sliding (Markland test), flexural toppling (Goodman & Bray 1976) and direct toppling (Hudson & Harrison 1997)."
+msgstr "Análise cinemática de taludes em rocha: ruptura planar e em cunha (teste de Markland), tombamento flexural (Goodman & Bray 1976) e tombamento direto (Hudson & Harrison 1997)."
+
+#: __init__.py
+msgid "Slope dip direction"
+msgstr "Direção de mergulho do talude"
+
+#: __init__.py
+msgid "Slope dip (> 90: overhanging face)"
+msgstr "Mergulho do talude (> 90: face em balanço)"
+
+#: __init__.py
+msgid "Friction angle"
+msgstr "Ângulo de atrito"
+
+#: __init__.py
+msgid "Lateral limits (+/- deg)"
+msgstr "Limites laterais (+/- graus)"
+
+#: __init__.py
+msgid "Planar sliding: daylight test"
+msgstr "Ruptura planar: teste de afloramento"
+
+#: __init__.py analysis.py
+msgid "daylight envelope (apparent dip of the face; Dips)"
+msgstr "envoltória de afloramento (mergulho aparente da face; Dips)"
+
+#: __init__.py analysis.py
+msgid "dip of the face (Wyllie & Mah 2004)"
+msgstr "mergulho da face (Wyllie & Mah 2004)"
+
+#: __init__.py
+msgid "Max. plane pairs (wedges, direct toppling)"
+msgstr "Máx. de pares de planos (cunhas, tombamento direto)"
+
+#: __init__.py
+msgid "Random seed (pair sampling)"
+msgstr "Semente aleatória (amostragem de pares)"
+
+#: __init__.py analysis.py
+msgid "Planar sliding"
+msgstr "Ruptura planar"
+
+#: __init__.py analysis.py
+msgid "Wedge sliding"
+msgstr "Ruptura em cunha"
+
+#: __init__.py
+msgid "Flexural toppling"
+msgstr "Tombamento flexural"
+
+#: __init__.py
+msgid "Direct toppling"
+msgstr "Tombamento direto"
+
+#: __init__.py
+msgid "Direct toppling: critical intersections"
+msgstr "Tombamento direto: interseções críticas"
+
+#: __init__.py
+msgid "Direct toppling: non-critical intersections (grey)"
+msgstr "Tombamento direto: interseções não críticas (cinza)"
+
+#: __init__.py
+msgid "Direct toppling: base planes (poles)"
+msgstr "Tombamento direto: planos de base (polos)"
+
+#: __init__.py
+msgid "Direct toppling: oblique zone 3"
+msgstr "Tombamento direto: zona 3 oblíqua"
+
+#: __init__.py
+msgid "Slope face colour"
+msgstr "Cor da face do talude"
+
+#: __init__.py
+msgid "Planar critical colour"
+msgstr "Cor dos críticos para ruptura planar"
+
+#: __init__.py
+msgid "Wedge critical colour"
+msgstr "Cor dos críticos para cunha"
+
+#: __init__.py
+msgid "Flexural toppling colour"
+msgstr "Cor do tombamento flexural"
+
+#: __init__.py
+msgid "Direct toppling zone 1 colour"
+msgstr "Cor da zona 1 do tombamento direto"
+
+#: __init__.py
+msgid "Direct toppling zone 2 colour"
+msgstr "Cor da zona 2 do tombamento direto"
+
+#: __init__.py
+msgid "Direct toppling zone 3 colour"
+msgstr "Cor da zona 3 do tombamento direto"
+
+#: __init__.py
+msgid "Direct toppling zone boundaries"
+msgstr "Limites das zonas do tombamento direto"
+
+#: __init__.py
+msgid "Critical marker size"
+msgstr "Tamanho do símbolo dos críticos"
+
+#: __init__.py
+#, python-brace-format
+msgid "slope {face}, φ = {phi}°, lateral limits ±{limit}°"
+msgstr "talude {face}, φ = {phi}°, limites laterais ±{limit}°"
+
+#: __init__.py
+#, python-brace-format
+msgid "; planar sliding by the {criterion}"
+msgstr "; ruptura planar pelo critério: {criterion}"
+
+#: __init__.py
+msgid " (random sample of pairs)"
+msgstr " (amostra aleatória de pares)"
+
+#: __init__.py
+msgid "Flexural toppling (Goodman & Bray 1976)"
+msgstr "Tombamento flexural (Goodman & Bray 1976)"
+
+#: __init__.py
+msgid "Direct toppling (Hudson & Harrison 1997)"
+msgstr "Tombamento direto (Hudson & Harrison 1997)"
+
+#: __init__.py
+#, python-brace-format
+msgid "primary zone (1 + 2): {n} / {total} intersections ({pct} %)"
+msgstr "zona primária (1 + 2): {n} / {total} interseções ({pct} %)"
+
+#: __init__.py
+#, python-brace-format
+msgid "intersections {ni} ({pi} %); base planes {nb} ({pb} %, sliding)"
+msgstr "interseções {ni} ({pi} %); planos de base {nb} ({pb} %, deslizamento)"
+
+#: __init__.py
+#, python-brace-format
+msgid "intersections {ni} ({pi} %); base planes {nb} ({pb} %, release only)"
+msgstr "interseções {ni} ({pi} %); planos de base {nb} ({pb} %, só liberação)"
+
+#: __init__.py
+msgid "Kinematic analysis needs a dataset of planes: select one in the Layers panel."
+msgstr "A análise cinemática precisa de um conjunto de planos: escolha um no painel Camadas."
+
+#: __init__.py
+#, python-brace-format
+msgid "Kinematic analysis — {name}"
+msgstr "Análise cinemática — {name}"
+
+#: __init__.py
+msgid ""
+"Planar and wedge sliding, flexural and direct toppling.\n"
+"All values and the tests shown can be changed later in Properties."
+msgstr ""
+"Ruptura planar e em cunha, tombamento flexural e direto.\n"
+"Todos os valores e os testes mostrados podem ser mudados depois em Propriedades."
+
+#: __init__.py
+msgid "Slope face dip direction"
+msgstr "Direção de mergulho da face do talude"
+
+#: __init__.py
+msgid "Above 90 the face overhangs (leans over the void)"
+msgstr "Acima de 90 a face fica em balanço (debruçada sobre o vazio)"
+
+#: __init__.py
+msgid "Slope face dip (> 90: overhang)"
+msgstr "Mergulho da face do talude (> 90: em balanço)"
+
+#: __init__.py
+msgid "Friction angle φ"
+msgstr "Ângulo de atrito φ"
+
+#: __init__.py
+msgid "Lateral limits (±)"
+msgstr "Limites laterais (±)"
+
+#: __init__.py
+msgid "Planar sliding: a plane daylights when it dips less than the apparent dip of the face in its own dip direction (pole inside the daylight envelope, as in Dips), or simply less than the face (Wyllie & Mah 2004)"
+msgstr "Ruptura planar: um plano aflora na face quando mergulha menos que o mergulho aparente da face na sua própria direção de mergulho (polo dentro da envoltória de afloramento, como no Dips), ou simplesmente menos que a face (Wyllie & Mah 2004)"
+
+#: __init__.py
+msgid "Planar sliding test"
+msgstr "Teste de ruptura planar"
+
+#: __init__.py
+msgid "Kinematic analysis (slope)"
+msgstr "Análise cinemática (talude)"
+
+#: __init__.py
+msgid "Analysis"
+msgstr "Análise"
+
+#: __init__.py
+msgid "Kinematic analysis (slope stability)…"
+msgstr "Análise cinemática (estabilidade de taludes)…"
+
+#: __init__.py
+msgid "Add kinematic analysis (slope)…"
+msgstr "Adicionar análise cinemática (talude)…"
+
+#: __init__.py
+msgid "Remove this analysis"
+msgstr "Remover esta análise"
+
+#: analysis.py draw.py
+msgid "zone 1"
+msgstr "zona 1"
+
+#: analysis.py
+msgid "zone 2 (inside friction cone)"
+msgstr "zona 2 (dentro do cone de atrito)"
+
+#: analysis.py
+msgid "zone 3 (oblique)"
+msgstr "zona 3 (oblíqua)"
+
+#: draw.py
+msgid "zone 2"
+msgstr "zona 2"
+
+#: draw.py
+msgid "zone 3, oblique"
+msgstr "zona 3, oblíqua"
+
+#: draw.py
+#, python-brace-format
+msgid "{name}: slope {face}, φ {phi}°, ±{limit}°"
+msgstr "{name}: talude {face}, φ {phi}°, ±{limit}°"
+
+#: draw.py
+#, python-brace-format
+msgid "planar sliding: {n}/{total} ({pct}%)"
+msgstr "ruptura planar: {n}/{total} ({pct}%)"
+
+#: draw.py
+msgid " [face dip, Wyllie & Mah]"
+msgstr " [mergulho da face, Wyllie & Mah]"
+
+#: draw.py
+#, python-brace-format
+msgid "wedge sliding: {n}/{total} intersections ({pct}%)"
+msgstr "ruptura em cunha: {n}/{total} interseções ({pct}%)"
+
+#: draw.py
+msgid " [sampled]"
+msgstr " [amostrado]"
+
+#: draw.py
+#, python-brace-format
+msgid "flexural toppling: {n}/{total} ({pct}%)"
+msgstr "tombamento flexural: {n}/{total} ({pct}%)"
+
+#: draw.py
+#, python-brace-format
+msgid "direct toppling, intersections {zone}: {n}/{total} ({pct}%)"
+msgstr "tombamento direto, interseções {zone}: {n}/{total} ({pct}%)"
+
+#: draw.py
+msgid "sliding"
+msgstr "deslizamento"
+
+#: draw.py
+msgid "release only"
+msgstr "só liberação"
+
+#: draw.py
+#, python-brace-format
+msgid "direct toppling, base planes {zone} ({kind}): {n}/{total} ({pct}%)"
+msgstr "tombamento direto, planos de base {zone} ({kind}): {n}/{total} ({pct}%)"
+
+#: draw.py
+msgid "the kinematic analysis is shown on the stereonet only"
+msgstr "a análise cinemática só é mostrada na rede estereográfica"

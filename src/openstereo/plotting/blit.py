@@ -22,7 +22,8 @@ import numpy as np
 from matplotlib import patheffects
 
 from ..core.geometry import cardinal_points, lower_great_circles
-from .stereonet import GRID_Z, StereonetRenderer, view_from_settings
+from ..i18n import _
+from .stereonet import CARDINAL_LABELS, GRID_Z, StereonetRenderer, view_from_settings
 
 __all__ = ["BlitDrag"]
 
@@ -68,7 +69,7 @@ class BlitDrag:
         if vs is not None and vs.cardinal:
             texts = {}
             for name in "NESW":
-                t = ax.text(0, 0, name, ha="center", va="center", fontsize=vs.font_size, fontweight="bold",
+                t = ax.text(0, 0, _(CARDINAL_LABELS[name]), ha="center", va="center", fontsize=vs.font_size, fontweight="bold",
                             color="#404040", zorder=600)
                 t.set_path_effects([patheffects.withStroke(linewidth=3, foreground="white")])
                 texts[name] = t

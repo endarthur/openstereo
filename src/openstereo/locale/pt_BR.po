@@ -7,6 +7,14 @@ msgstr ""
 "Language: pt_BR\n"
 "X-Language-Name: Português (Brasil)\n"
 
+#: core/density.py
+msgid "Diggle & Fisher (1985) cross-validation"
+msgstr "Diggle & Fisher (1985), validação cruzada"
+
+#: core/density.py
+msgid "Robin & Jowett (1986), k = 2(1 + n/σ²)"
+msgstr "Robin & Jowett (1986), k = 2(1 + n/σ²)"
+
 #: core/dihedra.py
 msgid "Angelier & Mechler (1977)"
 msgstr "Angelier & Mechler (1977)"
@@ -54,6 +62,38 @@ msgstr "Mostafa (2005) Angelier iterativo"
 #: core/paleostress.py
 msgid "Vavryčuk (2014) joint, focal mechanisms"
 msgstr "Vavryčuk (2014) conjunta, mecanismos focais"
+
+#: core/paleostress.py
+msgid "radial extension"
+msgstr "extensão radial"
+
+#: core/paleostress.py
+msgid "pure extension"
+msgstr "extensão pura"
+
+#: core/paleostress.py
+msgid "transtension"
+msgstr "transtensão"
+
+#: core/paleostress.py
+msgid "pure strike-slip"
+msgstr "transcorrência pura"
+
+#: core/paleostress.py
+msgid "transpression"
+msgstr "transpressão"
+
+#: core/paleostress.py
+msgid "pure compression"
+msgstr "compressão pura"
+
+#: core/paleostress.py
+msgid "radial compression"
+msgstr "compressão radial"
+
+#: core/paleostress.py
+msgid "undetermined (no stress ratio)"
+msgstr "indeterminado (sem razão de tensões)"
 
 #: core/sets.py
 msgid "most recent window takes the point (as Dips)"
@@ -292,7 +332,7 @@ msgstr "Confira as colunas:"
 msgid "rows"
 msgstr "linhas da planilha"
 
-#: gui/dialogs.py
+#: gui/dialogs.py report.py
 msgid "lines"
 msgstr "linhas"
 
@@ -672,7 +712,7 @@ msgstr "Projeto OpenStereo (*.osproj)"
 msgid "Stereonet"
 msgstr "Estereograma"
 
-#: gui/main_window.py project.py
+#: gui/main_window.py project.py report.py
 msgid "Rose diagram"
 msgstr "Diagrama de roseta"
 
@@ -1757,7 +1797,7 @@ msgstr "Azimute"
 msgid "Azimuths with length (e.g. lineaments)"
 msgstr "Azimutes com comprimento (p. ex. lineamentos)"
 
-#: importers.py
+#: importers.py report.py
 msgid "Length"
 msgstr "Comprimento"
 
@@ -1780,6 +1820,628 @@ msgstr "Pequenos círculos - rumo / caimento / semiângulo"
 #: importers.py
 msgid "Half-angle"
 msgstr "Semiângulo"
+
+#: plotting/fabric.py
+msgid "P (point)"
+msgstr "P (ponto)"
+
+#: plotting/fabric.py
+msgid "G (girdle)"
+msgstr "G (guirlanda)"
+
+#: plotting/fabric.py
+msgid "R (random)"
+msgstr "R (aleatório)"
+
+#: plotting/fabric.py
+msgid "Vollmer (1990) PGR diagram"
+msgstr "Diagrama PGR de Vollmer (1990)"
+
+#: plotting/fabric.py
+msgid ""
+"clusters\n"
+"(K > 1)"
+msgstr ""
+"agrupamentos\n"
+"(K > 1)"
+
+#: plotting/fabric.py
+msgid ""
+"girdles\n"
+"(K < 1)"
+msgstr ""
+"guirlandas\n"
+"(K < 1)"
+
+#: plotting/fabric.py
+msgid "Woodcock (1977) diagram"
+msgstr "Diagrama de Woodcock (1977)"
+
+#: plotting/paleostress_plot.py
+msgid ""
+"No paleostress inversion to show.\n"
+"\n"
+"Right-click a fault dataset → 'Add paleostress inversion', or check its 'Paleostress inversion' layer."
+msgstr ""
+"Nenhuma inversão de paleotensão para mostrar.\n"
+"\n"
+"Clique com o botão direito num conjunto de falhas → 'Adicionar inversão de paleotensão', ou marque a camada 'Inversão de paleotensão'."
+
+#: plotting/paleostress_plot.py
+msgid "ANG: slip vs. resolved shear (°)"
+msgstr "ANG: estria × cisalhamento resolvido (°)"
+
+#: plotting/paleostress_plot.py
+msgid "RUP (%) - Angelier (1990)"
+msgstr "RUP (%) - Angelier (1990)"
+
+#: plotting/paleostress_plot.py
+msgid ""
+"RUP is defined for the\n"
+"Angelier and Mostafa methods"
+msgstr ""
+"O RUP é definido para os\n"
+"métodos de Angelier e Mostafa"
+
+#: plotting/paleostress_plot.py
+msgid "Stress ratio not defined (axes only)"
+msgstr "Razão de tensões não definida (só os eixos)"
+
+#: plotting/paleostress_plot.py
+#, python-brace-format
+msgid "ANG mean {mean}°, max {max}°"
+msgstr "ANG médio {mean}°, máx. {max}°"
+
+#: plotting/paleostress_plot.py
+#, python-brace-format
+msgid "RUP mean {mean} %, max {max} %"
+msgstr "RUP médio {mean} %, máx. {max} %"
+
+#: plotting/paleostress_plot.py
+msgid " (searched)"
+msgstr " (buscado)"
+
+#: plotting/paleostress_plot.py
+#, python-brace-format
+msgid "mean instability {value}"
+msgstr "instabilidade média {value}"
+
+#: plotting/paleostress_plot.py
+#, python-brace-format
+msgid "other nodal plane chosen for {n} of {total}"
+msgstr "outro plano nodal escolhido em {n} de {total}"
+
+#: plotting/paleostress_plot.py
+#, python-brace-format
+msgid "Iterations: {n}"
+msgstr "Iterações: {n}"
+
+#: plotting/paleostress_plot.py
+msgid " (not converged)"
+msgstr " (não convergiu)"
+
+#: plotting/paleostress_plot.py
+#, python-brace-format
+msgid "bootstrap failed: {error}"
+msgstr "o bootstrap falhou: {error}"
+
+#: plotting/paleostress_plot.py
+#, python-brace-format
+msgid "Bootstrap failed: {error}"
+msgstr "O bootstrap falhou: {error}"
+
+#: plotting/paleostress_plot.py
+#, python-brace-format
+msgid "Bootstrap ({n} replicates): computing…"
+msgstr "Bootstrap ({n} réplicas): calculando…"
+
+#: plotting/paleostress_plot.py
+#, python-brace-format
+msgid "Bootstrap: {done} of {n} replicates, seed {seed}"
+msgstr "Bootstrap: {done} de {n} réplicas, semente {seed}"
+
+#: plotting/paleostress_plot.py
+#, python-brace-format
+msgid "{conf} % of the replicate axes within:"
+msgstr "{conf} % dos eixos das réplicas a menos de:"
+
+#: plotting/paleostress_plot.py
+#, python-brace-format
+msgid "R: {lo} – {hi} ({conf} % interval)"
+msgstr "R: {lo} – {hi} (intervalo de {conf} %)"
+
+#: plotting/paleostress_plot.py
+#, python-brace-format
+msgid "{n} replicates failed: {error}"
+msgstr "{n} réplicas falharam: {error}"
+
+#: plotting/paleostress_plot.py
+#, python-brace-format
+msgid "{name} — right dihedra: {method} (n = {n})"
+msgstr "{name} — diedros retos: {method} (n = {n})"
+
+#: plotting/paleostress_plot.py
+msgid "       raw          orthogonal    C.V. (% P)"
+msgstr "       bruto        ortogonal     V.C. (% P)"
+
+#: plotting/paleostress_plot.py
+#, python-brace-format
+msgid "nodes: σ1 field {n1}, σ3 field {n3}; raw σ1–σ3 angle {angle}° ({axis} kept)"
+msgstr "nós: campo de σ1 {n1}, campo de σ3 {n3}; ângulo σ1–σ3 bruto {angle}° ({axis} mantido)"
+
+#: plotting/paleostress_plot.py
+#, python-brace-format
+msgid "R = C.V.(σ2)/100 = {R}  (empirical ±0.1, 0.25 < R < 0.75)"
+msgstr "R = V.C.(σ2)/100 = {R}  (empírico ±0,1, 0,25 < R < 0,75)"
+
+#: plotting/paleostress_plot.py
+#, python-brace-format
+msgid "rejected (CD): rows {rows}"
+msgstr "rejeitadas (DC): linhas {rows}"
+
+#: plotting/paleostress_plot.py
+msgid ""
+"Counting net only - choose 'Delvaux & Sperner' or 'Lisle'\n"
+"in the layer's Method for axes, R and the counting deviation."
+msgstr ""
+"Só a rede de contagem - escolha 'Delvaux & Sperner' ou 'Lisle'\n"
+"no Método da camada para eixos, R e desvio de contagem."
+
+#: plotting/paleostress_plot.py
+msgid "σ1 or σ3 field fully eliminated: lower the field threshold."
+msgstr "Campo de σ1 ou σ3 eliminado por completo: reduza o limiar do campo."
+
+#: plotting/paleostress_plot.py
+msgid "used"
+msgstr "usadas"
+
+#: plotting/paleostress_plot.py
+msgid "rejected"
+msgstr "rejeitadas"
+
+#: plotting/paleostress_plot.py
+#, python-brace-format
+msgid "mean {value} %"
+msgstr "média {value} %"
+
+#: plotting/paleostress_plot.py
+#, python-brace-format
+msgid "mean + {k} s.d."
+msgstr "média + {k} d.p."
+
+#: plotting/paleostress_plot.py
+msgid "counting deviation CD (%)"
+msgstr "desvio de contagem DC (%)"
+
+#: plotting/paleostress_plot.py
+msgid "faults"
+msgstr "falhas"
+
+#: plotting/paleostress_plot.py
+msgid "Counting deviation (Delvaux & Sperner 2003)"
+msgstr "Desvio de contagem (Delvaux & Sperner 2003)"
+
+#: plotting/paleostress_plot.py
+msgid ""
+"Counting deviation is computed by the\n"
+"Delvaux & Sperner method"
+msgstr ""
+"O desvio de contagem é calculado pelo\n"
+"método de Delvaux & Sperner"
+
+#: plotting/paleostress_plot.py
+msgid "horizontal stresses"
+msgstr "tensões horizontais"
+
+#: plotting/paleostress_plot.py
+msgid "normal stress σn (σ3 = 0, σ1 = 1, compression positive)"
+msgstr "tensão normal σn (σ3 = 0, σ1 = 1, compressão positiva)"
+
+#: plotting/paleostress_plot.py
+msgid "shear stress |τ|"
+msgstr "tensão cisalhante |τ|"
+
+#: plotting/paleostress_plot.py
+msgid "Mohr diagram"
+msgstr "Diagrama de Mohr"
+
+#: plotting/paleostress_plot.py
+msgid ""
+"No stress magnitudes for this method\n"
+"(Turner PTN gives the axes only)"
+msgstr ""
+"Sem magnitudes de tensão neste método\n"
+"(o PTN de Turner dá só os eixos)"
+
+#: plotting/paleostress_plot.py
+msgid "% of faults"
+msgstr "% das falhas"
+
+#: plotting/rose.py
+msgid "strike"
+msgstr "direção"
+
+#: plotting/rose.py
+msgid "dip direction"
+msgstr "direção de mergulho"
+
+#: plotting/rose.py
+msgid "trend"
+msgstr "rumo"
+
+#: plotting/rose.py
+msgid "azimuth"
+msgstr "azimute"
+
+#: plotting/rose.py
+msgid "dip"
+msgstr "mergulho"
+
+#: plotting/rose.py
+msgid "plunge"
+msgstr "caimento"
+
+#: plotting/rose.py
+msgid "count"
+msgstr "contagem"
+
+#: plotting/rose.py
+msgid "length-weighted"
+msgstr "ponderado pelo comprimento"
+
+#: plotting/rose.py
+msgid "Terzaghi-weighted"
+msgstr "ponderado por Terzaghi"
+
+#: plotting/rose.py
+msgid "Rose layers use different petal scales (linear / equal area): radii are not comparable - use the same scale for all."
+msgstr "As camadas de roseta usam escalas de pétala diferentes (linear / área igual): os raios não são comparáveis - use a mesma escala em todas."
+
+#: plotting/rose.py
+msgid ", N half"
+msgstr ", metade N"
+
+#: plotting/rose.py
+msgid ", S half"
+msgstr ", metade S"
+
+#: plotting/rose.py
+msgid ", E half"
+msgstr ", metade L"
+
+#: plotting/rose.py
+msgid ", W half"
+msgstr ", metade O"
+
+#: plotting/rose.py
+#, python-brace-format
+msgid "{name} ({what}, {weight}): mean = {mean}°"
+msgstr "{name} ({what}, {weight}): média = {mean}°"
+
+#: plotting/rose.py
+msgid " (axial)"
+msgstr " (axial)"
+
+#: plotting/rose.py
+msgid "Dip / plunge"
+msgstr "Mergulho / caimento"
+
+#: plotting/stereonet.py
+msgid "N"
+msgstr "N"
+
+#: plotting/stereonet.py
+msgid "E"
+msgstr "L"
+
+#: plotting/stereonet.py
+msgid "S"
+msgstr "S"
+
+#: plotting/stereonet.py
+msgid "W"
+msgstr "O"
+
+#: plotting/stereonet.py
+msgid "(upper hemisphere)"
+msgstr "(hemisfério superior)"
+
+#: plotting/stereonet.py
+msgid "no data"
+msgstr "sem dados"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid "{name} density: computing…"
+msgstr "{name} densidade: calculando…"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid ""
+"{name} contours: k = {k}\n"
+"({rule})"
+msgstr ""
+"{name} contornos: k = {k}\n"
+"({rule})"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid "{name} contours: {warning}"
+msgstr "{name} contornos: {warning}"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid "{name} contours Terzaghi-weighted (linear traverse, min. angle {angle}°)"
+msgstr "{name} contornos ponderados por Terzaghi (linha de amostragem, ângulo mín. {angle}°)"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid "{name} contours Terzaghi-weighted (planar traverse, min. angle {angle}°)"
+msgstr "{name} contornos ponderados por Terzaghi (superfície de amostragem, ângulo mín. {angle}°)"
+
+#: plotting/stereonet.py
+msgid "eigenvectors need at least 3 measurements"
+msgstr "os autovetores precisam de pelo menos 3 medidas"
+
+#: plotting/stereonet.py plotting/view3d.py report.py
+msgid " (best-fit girdle)"
+msgstr " (guirlanda de melhor ajuste)"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid "{name} plane ⊥ V{i} {attitude}"
+msgstr "{name} plano ⊥ V{i} {attitude}"
+
+#: plotting/stereonet.py
+msgid "Fisher statistics need at least 2 measurements"
+msgstr "a estatística de Fisher precisa de pelo menos 2 medidas"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid "{name} mean {attitude}"
+msgstr "{name} média {attitude}"
+
+#: plotting/stereonet.py plotting/view3d.py
+#, python-brace-format
+msgid "{name} (small circles)"
+msgstr "{name} (pequenos círculos)"
+
+#: plotting/stereonet.py plotting/view3d.py
+#, python-brace-format
+msgid "{name} {P_or_T} axes"
+msgstr "{name} eixos {P_or_T}"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid "{name} % compressional (dot area)"
+msgstr "{name} % compressivo (área do ponto)"
+
+#: plotting/stereonet.py
+msgid "100 % P region → σ1"
+msgstr "região de 100 % P → σ1"
+
+#: plotting/stereonet.py
+msgid "0 % P region → σ3"
+msgstr "região de 0 % P → σ3"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid ""
+"rejected (CD), rows\n"
+"{rows}"
+msgstr ""
+"rejeitadas (DC), linhas\n"
+"{rows}"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid "{sigma} field, right dihedra ({n})"
+msgstr "campo de {sigma}, diedros retos ({n})"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid "{sigma} field, trihedra ({n})"
+msgstr "campo de {sigma}, triedros ({n})"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid "{name} {sigma} {attitude} (dihedra)"
+msgstr "{name} {sigma} {attitude} (diedros)"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid "R = {R}, {n} faults"
+msgstr "R = {R}, {n} falhas"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid ", {n} rejected"
+msgstr ", {n} rejeitadas"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid "P % = 50 (1 + mean of -2 (u·n)(u·s)), {n} faults"
+msgstr "P % = 50 (1 + média de -2 (u·n)(u·s)), {n} falhas"
+
+#: plotting/stereonet.py
+msgid ""
+"σ1 or σ3 field fully eliminated:\n"
+"lower the field threshold"
+msgstr ""
+"campo de σ1 ou σ3 eliminado por completo:\n"
+"reduza o limiar do campo"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid "{name} fault poles"
+msgstr "{name} polos das falhas"
+
+#: plotting/stereonet.py
+msgid "colours"
+msgstr "cores"
+
+#: plotting/stereonet.py project.py
+msgid "contours"
+msgstr "contornos"
+
+#: plotting/stereonet.py
+msgid "not drawn"
+msgstr "não desenhado"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid ""
+"{map} ({shown})\n"
+"faults: median {median}"
+msgstr ""
+"{map} ({shown})\n"
+"falhas: mediana {median}"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid "{name}: bootstrap failed: {error}"
+msgstr "{name}: o bootstrap falhou: {error}"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid "bootstrap ({n}): computing…"
+msgstr "bootstrap ({n}): calculando…"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid ""
+"bootstrap {done}/{n} (seed {seed})\n"
+"{conf} % within {cones}"
+msgstr ""
+"bootstrap {done}/{n} (semente {seed})\n"
+"{conf} % a menos de {cones}"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid "{n} replicates failed"
+msgstr "{n} réplicas falharam"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid "{name} resolved shear ({method})"
+msgstr "{name} cisalhamento resolvido ({method})"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid ", mean ANG = {ang}°"
+msgstr ", ANG médio = {ang}°"
+
+#: plotting/stereonet.py
+msgid "set windows need planes, lines, faults or small circles"
+msgstr "janelas de família precisam de planos, linhas, falhas ou pequenos círculos"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid "{name} window (wrapped)"
+msgstr "janela {name} (dando a volta)"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid "{name} window"
+msgstr "janela {name}"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid "mean pole {pole} = plane {plane}"
+msgstr "polo médio {pole} = plano {plane}"
+
+#: plotting/stereonet.py plotting/view3d.py report.py
+#, python-brace-format
+msgid "mean {attitude}"
+msgstr "média {attitude}"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid "{name} Terzaghi-weighted mean {attitude}, K = {K}"
+msgstr "{name} média ponderada por Terzaghi {attitude}, K = {K}"
+
+#: plotting/stereonet.py
+#, python-brace-format
+msgid "SHmax {shmax}° (black), SHmin {shmin}° (white)"
+msgstr "SHmax {shmax}° (preto), SHmin {shmin}° (branco)"
+
+#: plotting/stereonet.py
+msgid "max"
+msgstr "máx."
+
+#: plotting/stereonet.py
+msgid "% compressional"
+msgstr "% compressivo"
+
+#: plotting/stereonet.py
+msgid "dilation tendency"
+msgstr "tendência de dilatação"
+
+#: plotting/stereonet.py
+msgid "slip tendency / max"
+msgstr "tendência de deslizamento / máx."
+
+#: plotting/stereonet.py
+msgid "slip tendency τ/σn"
+msgstr "tendência de deslizamento τ/σn"
+
+#: plotting/view3d.py
+msgid "down"
+msgstr "baixo"
+
+#: plotting/view3d.py
+msgid "up"
+msgstr "cima"
+
+#: plotting/view3d.py
+#, python-brace-format
+msgid "{layer} has no 3-D representation"
+msgstr "{layer} não tem representação 3-D"
+
+#: plotting/view3d.py
+#, python-brace-format
+msgid "{name} (fault poles)"
+msgstr "{name} (polos das falhas)"
+
+#: plotting/view3d.py
+#, python-brace-format
+msgid "{name} (slickenlines)"
+msgstr "{name} (estrias)"
+
+#: plotting/view3d.py
+#, python-brace-format
+msgid "{name} (planes)"
+msgstr "{name} (planos)"
+
+#: plotting/view3d.py
+#, python-brace-format
+msgid "{name} (fault planes)"
+msgstr "{name} (planos de falha)"
+
+#: plotting/view3d.py
+#, python-brace-format
+msgid "{name} density"
+msgstr "{name} densidade"
+
+#: plotting/view3d.py
+#, python-brace-format
+msgid "{name} right dihedra"
+msgstr "{name} diedros retos"
+
+#: plotting/view3d.py
+#, python-brace-format
+msgid "{name} [dihedra]"
+msgstr "{name} [diedros]"
+
+#: plotting/view3d.py
+#, python-brace-format
+msgid "{name} plane ⊥ V{i}"
+msgstr "{name} plano ⊥ V{i}"
+
+#: plotting/view3d.py
+#, python-brace-format
+msgid "{name} (hanging-wall slip vectors)"
+msgstr "{name} (vetores de deslizamento da capa)"
 
 #: project.py
 msgid "circle"
@@ -1836,6 +2498,20 @@ msgstr "pontilhada"
 #: project.py
 msgid "dash-dot"
 msgstr "traço-ponto"
+
+#: project.py
+#, python-brace-format
+msgid "use grid detail \"{grid}\""
+msgstr "use o detalhe de grade \"{grid}\""
+
+#: project.py
+msgid "even the finest grid is coarser: use a wider kernel"
+msgstr "mesmo a grade mais fina é mais grossa: use um núcleo mais largo"
+
+#: project.py
+#, python-brace-format
+msgid "grid ({spacing}°) coarser than the kernel ({scale}°): narrow peaks underestimated; {advice}"
+msgstr "grade ({spacing}°) mais grossa que o núcleo ({scale}°): picos estreitos subestimados; {advice}"
 
 #: project.py
 msgid "crude"
@@ -1921,7 +2597,7 @@ msgstr "Kamb (sigma)"
 msgid "Fisher, DIPS (Diederichs 1990; uses cone area)"
 msgstr "Fisher, DIPS (Diederichs 1990; usa a área do cone)"
 
-#: project.py
+#: project.py report.py
 msgid "Fisher k"
 msgstr "k de Fisher"
 
@@ -2044,10 +2720,6 @@ msgstr "Mostrar regiões de σ1/σ3 (Delvaux, Lisle)"
 #: project.py
 msgid "Display"
 msgstr "Exibição"
-
-#: project.py
-msgid "contours"
-msgstr "contornos"
 
 #: project.py
 msgid "graduated dots (as Win-Tensor)"
@@ -2458,6 +3130,20 @@ msgid "Colour bar (tendency)"
 msgstr "Barra de cores (tendência)"
 
 #: project.py
+msgid "Dilation tendency Td"
+msgstr "Tendência de dilatação Td"
+
+#: project.py
+#, python-brace-format
+msgid "Slip tendency Ts / Ts max (σ3/σ1 = {r}, Ts max = {max})"
+msgstr "Tendência de deslizamento Ts / Ts máx. (σ3/σ1 = {r}, Ts máx. = {max})"
+
+#: project.py
+#, python-brace-format
+msgid "Slip tendency Ts (σ3/σ1 = {r}, max {max})"
+msgstr "Tendência de deslizamento Ts (σ3/σ1 = {r}, máx. {max})"
+
+#: project.py
 msgid "Traverse"
 msgstr "Linha de amostragem"
 
@@ -2562,6 +3248,14 @@ msgid "Variability cone (θ63 = 81°/√K)"
 msgstr "Cone de variabilidade (θ63 = 81°/√K)"
 
 #: project.py
+msgid "Angelier plot"
+msgstr "diagrama de Angelier"
+
+#: project.py
+msgid "Hoeppner plot"
+msgstr "diagrama de Hoeppner"
+
+#: project.py
 msgid "Poles"
 msgstr "Polos"
 
@@ -2577,7 +3271,7 @@ msgstr "Contornos de densidade"
 msgid "Eigenvectors"
 msgstr "Autovetores"
 
-#: project.py
+#: project.py report.py
 msgid "Fisher mean"
 msgstr "Média de Fisher"
 
@@ -2609,11 +3303,11 @@ msgstr "Diagrama slip-linear (Hoeppner)"
 msgid "P/T axes"
 msgstr "Eixos P/T"
 
-#: project.py
+#: project.py report.py
 msgid "Right dihedra"
 msgstr "Diedros retos"
 
-#: project.py
+#: project.py report.py
 msgid "Paleostress inversion"
 msgstr "Inversão de paleotensão"
 
@@ -2830,6 +3524,416 @@ msgstr "seções do relatório"
 #: registry.py
 msgid "all datasets"
 msgstr "todos os conjuntos de dados"
+
+#: report.py
+#, python-brace-format
+msgid "Source: {path}"
+msgstr "Origem: {path}"
+
+#: report.py
+#, python-brace-format
+msgid "subset of {name}"
+msgstr "subconjunto de {name}"
+
+#: report.py
+msgid "poles"
+msgstr "polos"
+
+#: report.py
+#, python-brace-format
+msgid "plane {attitude}"
+msgstr "plano {attitude}"
+
+#: report.py
+#, python-brace-format
+msgid "Plane ⊥ V{i}"
+msgstr "Plano ⊥ V{i}"
+
+#: report.py
+#, python-brace-format
+msgid "{attitude} (axes oriented to V1)"
+msgstr "{attitude} (eixos orientados para V1)"
+
+#: report.py
+msgid "Resultant R, R/n"
+msgstr "Resultante R, R/n"
+
+#: report.py
+#, python-brace-format
+msgid "Cone of confidence α{conf}"
+msgstr "Cone de confiança α{conf}"
+
+#: report.py
+msgid "Spherical variance"
+msgstr "Variância esférica"
+
+#: report.py
+msgid "Density maximum"
+msgstr "Máximo de densidade"
+
+#: report.py
+#, python-brace-format
+msgid "{value} {units} at {attitude} ({method}, {grid} grid"
+msgstr "{value} {units} em {attitude} ({method}, grade {grid}"
+
+#: report.py
+#, python-brace-format
+msgid ", plateau of {n} nodes"
+msgstr ", platô de {n} nós"
+
+#: report.py
+msgid "Fisher kernel k"
+msgstr "k do núcleo de Fisher"
+
+#: report.py
+msgid " (fixed)"
+msgstr " (fixo)"
+
+#: report.py
+msgid "Density grid"
+msgstr "Grade de densidade"
+
+#: report.py
+msgid "Faults with known sense"
+msgstr "Falhas com sentido conhecido"
+
+#: report.py
+#, python-brace-format
+msgid "{n} of {total}"
+msgstr "{n} de {total}"
+
+#: report.py
+msgid "Line-to-plane misfit"
+msgstr "Desvio da linha ao plano"
+
+#: report.py
+#, python-brace-format
+msgid "mean {mean}°, max {max}°"
+msgstr "média {mean}°, máx. {max}°"
+
+#: report.py
+#, python-brace-format
+msgid "check rows {rows}"
+msgstr "confira as linhas {rows}"
+
+#: report.py
+msgid "P axes, V1"
+msgstr "Eixos P, V1"
+
+#: report.py
+msgid "T axes, V1"
+msgstr "Eixos T, V1"
+
+#: report.py
+#, python-brace-format
+msgid "Paleostress ({method})"
+msgstr "Paleotensão ({method})"
+
+#: report.py
+#, python-brace-format
+msgid "{n} faults used"
+msgstr "{n} falhas usadas"
+
+#: report.py
+msgid "Stress ratio R = (σ2−σ3)/(σ1−σ3)"
+msgstr "Razão de tensões R = (σ2−σ3)/(σ1−σ3)"
+
+#: report.py
+msgid "Regime (Delvaux et al. 1997)"
+msgstr "Regime (Delvaux et al. 1997)"
+
+#: report.py
+msgid "Stress ratio"
+msgstr "Razão de tensões"
+
+#: report.py
+msgid "not defined for this method (axes only)"
+msgstr "não definida neste método (só os eixos)"
+
+#: report.py
+msgid "SHmax / SHmin azimuth"
+msgstr "Azimute de SHmax / SHmin"
+
+#: report.py
+msgid "ANG (slip vs. resolved shear)"
+msgstr "ANG (estria × cisalhamento resolvido)"
+
+#: report.py
+#, python-brace-format
+msgid "mean {mean} %, max {max} %"
+msgstr "média {mean} %, máx. {max} %"
+
+#: report.py
+msgid "Friction μ"
+msgstr "Atrito μ"
+
+#: report.py
+msgid " (searched 0.2–1.2)"
+msgstr " (buscado em 0,2–1,2)"
+
+#: report.py
+#, python-brace-format
+msgid "mean fault instability {value} (Vavryčuk 2014)"
+msgstr "instabilidade média das falhas {value} (Vavryčuk 2014)"
+
+#: report.py
+msgid "Other nodal plane chosen"
+msgstr "Outro plano nodal escolhido"
+
+#: report.py
+#, python-brace-format
+msgid "{n} of {total}: rows {rows}"
+msgstr "{n} de {total}: linhas {rows}"
+
+#: report.py
+msgid "Note"
+msgstr "Nota"
+
+#: report.py
+msgid "Vavryčuk's method is meant for focal mechanisms, whose fault plane is unknown: it may replace a plane by the auxiliary one. For field faults, whose plane is known, use another method."
+msgstr "O método de Vavryčuk é feito para mecanismos focais, cujo plano de falha é desconhecido: ele pode trocar um plano pelo auxiliar. Para falhas de campo, cujo plano é conhecido, use outro método."
+
+#: report.py
+msgid "Warning"
+msgstr "Aviso"
+
+#: report.py
+msgid "plane choice did not converge"
+msgstr "a escolha dos planos não convergiu"
+
+#: report.py
+msgid "try a fixed friction"
+msgstr "tente um atrito fixo"
+
+#: report.py
+msgid "Iterations"
+msgstr "Iterações"
+
+#: report.py
+msgid "(not converged)"
+msgstr "(não convergiu)"
+
+#: report.py
+#, python-brace-format
+msgid "failed: {error}"
+msgstr "falhou: {error}"
+
+#: report.py
+msgid "not computed yet (open the stereonet or Paleostress tab)"
+msgstr "ainda não calculado (abra a rede estereográfica ou a aba Paleotensão)"
+
+#: report.py
+#, python-brace-format
+msgid "{done} of {n} replicates (seed {seed}); {conf} % of replicate axes within {cones}"
+msgstr "{done} de {n} réplicas (semente {seed}); {conf} % dos eixos das réplicas a menos de {cones}"
+
+#: report.py
+#, python-brace-format
+msgid "{n} failed ({error})"
+msgstr "{n} falharam ({error})"
+
+#: report.py
+msgid "Bootstrap (faults resampled)"
+msgstr "Bootstrap (falhas reamostradas)"
+
+#: report.py
+#, python-brace-format
+msgid "{map} of the faults"
+msgstr "{map} das falhas"
+
+#: report.py
+#, python-brace-format
+msgid "median {median}, range {lo}–{hi}"
+msgstr "mediana {median}, intervalo {lo}–{hi}"
+
+#: report.py
+#, python-brace-format
+msgid "{n} faults"
+msgstr "{n} falhas"
+
+#: report.py
+msgid "Continuous value"
+msgstr "Valor contínuo"
+
+#: report.py
+#, python-brace-format
+msgid "P % = 50 (1 + C), C = mean of −2 (u·n)(u·s) (OpenStereo 2); range {lo}–{hi} %; eigenvalues of the summed tensor {values}"
+msgstr "P % = 50 (1 + C), C = média de −2 (u·n)(u·s) (OpenStereo 2); intervalo {lo}–{hi} %; autovalores do tensor somado {values}"
+
+#: report.py
+msgid "100 % P region centre"
+msgstr "Centro da região de 100 % P"
+
+#: report.py
+#, python-brace-format
+msgid "{attitude} ({n} nodes)"
+msgstr "{attitude} ({n} nós)"
+
+#: report.py
+msgid "100 % P region"
+msgstr "Região de 100 % P"
+
+#: report.py
+#, python-brace-format
+msgid "none (maximum {max} %) - some faults are incompatible"
+msgstr "nenhuma (máximo {max} %) - algumas falhas são incompatíveis"
+
+#: report.py
+#, python-brace-format
+msgid "raw {attitude}"
+msgstr "bruto {attitude}"
+
+#: report.py
+#, python-brace-format
+msgid "C.V. {cv} % P"
+msgstr "V.C. {cv} % P"
+
+#: report.py
+msgid "Stress ratio R = P%(σ2)/100"
+msgstr "Razão de tensões R = P%(σ2)/100"
+
+#: report.py
+#, python-brace-format
+msgid "{R} (empirical, ±0.1; reliable for 0.25 < R < 0.75 - Delvaux & Sperner 2003)"
+msgstr "{R} (empírico, ±0,1; confiável para 0,25 < R < 0,75 - Delvaux & Sperner 2003)"
+
+#: report.py
+msgid "R′, regime"
+msgstr "R′, regime"
+
+#: report.py
+msgid "Counting deviation (%)"
+msgstr "Desvio de contagem (%)"
+
+#: report.py
+#, python-brace-format
+msgid "mean {mean} ± {sd} (used faults); per row: {rows}"
+msgstr "média {mean} ± {sd} (falhas usadas); por linha: {rows}"
+
+#: report.py
+msgid "Rejected (counting deviation)"
+msgstr "Rejeitadas (desvio de contagem)"
+
+#: report.py
+#, python-brace-format
+msgid "rows {rows}"
+msgstr "linhas {rows}"
+
+#: report.py
+msgid "σ1 / σ3 field nodes"
+msgstr "Nós dos campos de σ1 / σ3"
+
+#: report.py
+msgid "right dihedra → trihedra"
+msgstr "diedros retos → triedros"
+
+#: report.py
+msgid "Result"
+msgstr "Resultado"
+
+#: report.py
+msgid "fields eliminated: no single stress state fits all faults"
+msgstr "campos eliminados: nenhum estado de tensão único se ajusta a todas as falhas"
+
+#: report.py
+#, python-brace-format
+msgid "total {total}, mean {mean}, min {min}, max {max}"
+msgstr "total {total}, média {mean}, mín. {min}, máx. {max}"
+
+#: report.py
+#, python-brace-format
+msgid "Circular mean of {what} ({weight})"
+msgstr "Média circular de {what} ({weight})"
+
+#: report.py
+msgid "axial"
+msgstr "axial"
+
+#: report.py
+msgid "vector"
+msgstr "vetorial"
+
+#: report.py
+#, python-brace-format
+msgid "circular s.d. = {sd}°"
+msgstr "d.p. circular = {sd}°"
+
+#: report.py
+#, python-brace-format
+msgid "linear, trend/plunge {attitude}"
+msgstr "linear, rumo/caimento {attitude}"
+
+#: report.py
+#, python-brace-format
+msgid "planar, surface {attitude}"
+msgstr "planar, superfície {attitude}"
+
+#: report.py
+msgid "Sampling traverse"
+msgstr "Linha de amostragem"
+
+#: report.py
+#, python-brace-format
+msgid "{where}; Terzaghi W mean {mean}, max {max}, {n} capped at the minimum bias angle {angle}°"
+msgstr "{where}; W de Terzaghi média {mean}, máx. {max}, {n} limitados no ângulo mínimo de viés {angle}°"
+
+#: report.py
+msgid "<b>applied</b> to contours, rose and set means"
+msgstr "<b>aplicada</b> aos contornos, à roseta e às médias das famílias"
+
+#: report.py
+msgid "not applied"
+msgstr "não aplicada"
+
+#: report.py
+msgid "Sets (set windows)"
+msgstr "Famílias (janelas de família)"
+
+#: report.py
+#, python-brace-format
+msgid "overlap: {rule}"
+msgstr "sobreposição: {rule}"
+
+#: report.py
+#, python-brace-format
+msgid "n = {n} (need 2 for statistics)"
+msgstr "n = {n} (precisa de 2 para a estatística)"
+
+#: report.py
+#, python-brace-format
+msgid "mean pole {pole} (plane {plane})"
+msgstr "polo médio {pole} (plano {plane})"
+
+#: report.py
+#, python-brace-format
+msgid "{name} Terzaghi-weighted"
+msgstr "{name} ponderada por Terzaghi"
+
+#: report.py
+msgid "(weights normalised to sum N - Diederichs 1990)"
+msgstr "(pesos normalizados para somar N - Diederichs 1990)"
+
+#: report.py
+msgid "Not in any set"
+msgstr "Fora de qualquer família"
+
+#: report.py
+#, python-brace-format
+msgid "Circle {i}"
+msgstr "Círculo {i}"
+
+#: report.py
+#, python-brace-format
+msgid "axis {attitude}, half-angle {angle}°"
+msgstr "eixo {attitude}, semiabertura {angle}°"
+
+#: report.py
+msgid "(dip dir/dip)"
+msgstr "(dir. mergulho/mergulho)"
+
+#: report.py
+msgid "attitudes as trend/plunge unless noted; angles in degrees; MUD = multiples of uniform distribution."
+msgstr "atitudes como rumo/caimento salvo indicação; ângulos em graus; MUD = múltiplos da distribuição uniforme."
 
 #~ msgid "whitespace"
 #~ msgstr "espaços"

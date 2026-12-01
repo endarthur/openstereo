@@ -76,17 +76,19 @@ from dataclasses import dataclass
 import numpy as np
 
 from openstereo.core.geometry import plane_intersection
+from openstereo.i18n import N_
 from openstereo.core.orientation import plane_to_pole, to_lower_hemisphere, vector_to_line
 
 __all__ = ["PLANAR_CRITERIA", "SlopeParameters", "KinematicResult", "kinematic_analysis", "angular_difference", "flexural_toppling",
            "toppling_zones", "direct_toppling", "DirectTopplingResult", "ZONE_NAMES", "daylights", "equivalent_face"]
 
+# labels translated where shown: _(label)
 PLANAR_CRITERIA = {
-    "daylight": "daylight envelope (apparent dip of the face; Dips)",
-    "face_dip": "dip of the face (Wyllie & Mah 2004)",
+    "daylight": N_("daylight envelope (apparent dip of the face; Dips)"),
+    "face_dip": N_("dip of the face (Wyllie & Mah 2004)"),
 }
 
-ZONE_NAMES = {1: "zone 1", 2: "zone 2 (inside friction cone)", 3: "zone 3 (oblique)"}
+ZONE_NAMES = {1: N_("zone 1"), 2: N_("zone 2 (inside friction cone)"), 3: N_("zone 3 (oblique)")}
 
 
 def angular_difference(a, b) -> np.ndarray:
@@ -147,8 +149,8 @@ class KinematicResult:
     def summary(self) -> dict[str, tuple[int, int, float]]:
         n = self.n_planes
         return {
-            "Planar sliding": (int(self.planar.sum()), n, 100.0 * self.planar.mean()),
-            "Wedge sliding": (
+            N_("Planar sliding"): (int(self.planar.sum()), n, 100.0 * self.planar.mean()),
+            N_("Wedge sliding"): (
                 len(self.wedge_pairs),
                 self.n_pairs_tested,
                 100.0 * len(self.wedge_pairs) / max(1, self.n_pairs_tested),

@@ -1,0 +1,1040 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: OpenStereo paleomag\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: __init__.py gui.py
+msgid "Paleomagnetism"
+msgstr ""
+
+#: __init__.py
+msgid "Paleomagnetic directions and anisotropy tensors (AMS): MagIC import, Fisher statistics, tilt correction, VGPs, fold and reversal tests, Hext/Jelinek and bootstrap ellipses, Pj-T and Flinn diagrams."
+msgstr ""
+
+#: __init__.py
+#, python-brace-format
+msgid "{name}: pole {lat}°N {lon}°E"
+msgstr ""
+
+#: __init__.py
+#, python-brace-format
+msgid "the declination correction applies to geographic (in situ) directions; these are {coords}"
+msgstr ""
+
+#: __init__.py
+msgid "the declination correction applies to tensors in geographic coordinates"
+msgstr ""
+
+#: __init__.py gui.py
+msgid "Paleomagnetic directions"
+msgstr ""
+
+#: __init__.py
+msgid "Anisotropy tensors"
+msgstr ""
+
+#: __init__.py
+msgid "Directions"
+msgstr ""
+
+#: __init__.py
+msgid "Fisher mean (α95)"
+msgstr ""
+
+#: __init__.py
+msgid "Fold test"
+msgstr ""
+
+#: __init__.py report.py
+msgid "Reversal test"
+msgstr ""
+
+#: __init__.py
+msgid "Principal axes k1/k2/k3"
+msgstr ""
+
+#: __init__.py
+msgid "Mean tensor and confidence"
+msgstr ""
+
+#: __init__.py
+msgid "Shape diagrams (Pj-T, Flinn)"
+msgstr ""
+
+#: __init__.py
+msgid "Paleomag directions - declination / inclination (geographic)"
+msgstr ""
+
+#: __init__.py
+msgid "Declination"
+msgstr ""
+
+#: __init__.py
+msgid "Inclination"
+msgstr ""
+
+#: __init__.py
+msgid "Paleomag directions - dec / inc / bedding dip direction / bedding dip"
+msgstr ""
+
+#: __init__.py gui.py
+msgid "Bedding dip direction"
+msgstr ""
+
+#: __init__.py gui.py
+msgid "Bedding dip"
+msgstr ""
+
+#: __init__.py
+msgid "Paleomag directions - dec / inc / site latitude / site longitude"
+msgstr ""
+
+#: __init__.py
+msgid "Site latitude"
+msgstr ""
+
+#: __init__.py
+msgid "Site longitude"
+msgstr ""
+
+#: __init__.py
+msgid "Paleomag directions - declination / inclination (tilt-corrected)"
+msgstr ""
+
+#: __init__.py
+msgid "Anisotropy tensors (.s) - x11 x22 x33 x12 x23 x13, x1 = N, x2 = E, x3 = down"
+msgstr ""
+
+#: __init__.py
+msgid "Anisotropy tensors (.s) with sigma - x11 x22 x33 x12 x23 x13 sigma"
+msgstr ""
+
+#: __init__.py
+msgid "Paleomagnetism: MagIC tables, anisotropy .s (*.txt *.s *.magic)"
+msgstr ""
+
+#: __init__.py
+msgid "File"
+msgstr ""
+
+#: __init__.py
+msgid "Import paleomagnetic &MagIC table (sites, specimens…)…"
+msgstr ""
+
+#: __init__.py
+msgid "Set bedding for all directions…"
+msgstr ""
+
+#: __init__.py
+msgid "Tilt correction (new dataset)"
+msgstr ""
+
+#: __init__.py
+msgid "Set site location for all directions…"
+msgstr ""
+
+#: __init__.py
+msgid "Virtual geomagnetic poles (new dataset)…"
+msgstr ""
+
+#: __init__.py
+msgid "Split by polarity (two datasets)"
+msgstr ""
+
+#: __init__.py
+msgid "Vandamme (1994) cut-off (new dataset)"
+msgstr ""
+
+#: __init__.py
+msgid "Datasets by sample / site"
+msgstr ""
+
+#: datasets.py
+msgid "geographic"
+msgstr ""
+
+#: datasets.py
+msgid "tilt-corrected (stratigraphic)"
+msgstr ""
+
+#: datasets.py
+msgid "specimen"
+msgstr ""
+
+#: datasets.py
+msgid "VGPs (longitude / latitude)"
+msgstr ""
+
+#: datasets.py
+msgid "all"
+msgstr ""
+
+#: datasets.py gui.py
+msgid "mode 1"
+msgstr ""
+
+#: datasets.py gui.py
+msgid "mode 2"
+msgstr ""
+
+#: datasets.py
+msgid "common polarity"
+msgstr ""
+
+#: draw.py
+msgid "VGPs"
+msgstr ""
+
+#: draw.py
+msgid "directions"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "{name} ({what}, n = {n})"
+msgstr ""
+
+#: draw.py
+msgid "negative latitude"
+msgstr ""
+
+#: draw.py
+msgid "upper hemisphere"
+msgstr ""
+
+#: draw.py
+msgid "lower hemisphere"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "faded: {what}"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "open: {what}"
+msgstr ""
+
+#: draw.py
+msgid "mode 2 (opposite polarity)"
+msgstr ""
+
+#: draw.py
+msgid "Fisher statistics need at least 2 directions"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "{name} mean pole"
+msgstr ""
+
+#: draw.py report.py
+#, python-brace-format
+msgid "lat {lat}°, lon {lon}°E"
+msgstr ""
+
+#: draw.py report.py
+msgid "> 90° (undefined)"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "{name} mean k{i} {attitude}, 95 %: {a}° × {b}°"
+msgstr ""
+
+#: draw.py report.py
+msgid "anisotropic"
+msgstr ""
+
+#: draw.py
+msgid "isotropic"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "bootstrap: {n} replicates, seed {seed}"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "{name} mean ({group})"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "{name} mean"
+msgstr ""
+
+#: gui.py
+msgid "Import MagIC table"
+msgstr ""
+
+#: gui.py
+msgid "MagIC tables (*.txt *.tsv *.magic);;All files (*)"
+msgstr ""
+
+#: gui.py
+#, python-brace-format
+msgid "{file}: no table {table!r}"
+msgstr ""
+
+#: gui.py
+#, python-brace-format
+msgid "{table} ({n} records)"
+msgstr ""
+
+#: gui.py
+msgid "This file has several tables. Import:"
+msgstr ""
+
+#: gui.py
+#, python-brace-format
+msgid "{file}: no directions (dir_dec/dir_inc) or anisotropy tensors (aniso_s) in this table."
+msgstr ""
+
+#: gui.py
+#, python-brace-format
+msgid "Import MagIC {table}"
+msgstr ""
+
+#: gui.py
+msgid "Anisotropy tensors (AMS, AARM, ATRM)"
+msgstr ""
+
+#: gui.py
+msgid "not declared"
+msgstr ""
+
+#: gui.py
+#, python-brace-format
+msgid "{pct} % unfolding"
+msgstr ""
+
+#: gui.py
+msgid "Skip records flagged bad (result_quality = b)"
+msgstr ""
+
+#: gui.py
+#, python-brace-format
+msgid "{n} records, level: {level}"
+msgstr ""
+
+#: gui.py
+msgid "Import"
+msgstr ""
+
+#: gui.py
+msgid "Coordinate system"
+msgstr ""
+
+#: gui.py
+msgid "Anisotropy type"
+msgstr ""
+
+#: gui.py
+#, python-brace-format
+msgid "{n} directions from {file}"
+msgstr ""
+
+#: gui.py
+#, python-brace-format
+msgid "{n} tensors from {file}"
+msgstr ""
+
+#: gui.py
+#, python-brace-format
+msgid "Bedding of all of {name}"
+msgstr ""
+
+#: gui.py
+#, python-brace-format
+msgid "Site of all of {name}"
+msgstr ""
+
+#: gui.py
+msgid "Site latitude (N +)"
+msgstr ""
+
+#: gui.py
+msgid "Site longitude (E +)"
+msgstr ""
+
+#: gui.py
+#, python-brace-format
+msgid "{name} [tilt-corrected]"
+msgstr ""
+
+#: gui.py
+#, python-brace-format
+msgid "Site of {name} (VGPs)"
+msgstr ""
+
+#: gui.py
+#, python-brace-format
+msgid "{name} [VGPs]"
+msgstr ""
+
+#: gui.py
+#, python-brace-format
+msgid "Vandamme cut-off {A}° (ASD {asd}°): {n} of {total} VGPs rejected"
+msgstr ""
+
+#: gui.py
+msgid "these specimens have no sample/site names"
+msgstr ""
+
+#: paleomag.py
+#, python-brace-format
+msgid " [a bound reaches the end of the {lo}–{hi} % range: widen it]"
+msgstr ""
+
+#: paleomag.py
+msgid "positive (100 % unfolding inside the bounds, 0 % outside): magnetisation pre-folding"
+msgstr ""
+
+#: paleomag.py
+msgid "negative (0 % inside, 100 % outside): magnetisation post-folding"
+msgstr ""
+
+#: paleomag.py
+msgid "inconclusive (both 0 % and 100 % inside the bounds)"
+msgstr ""
+
+#: paleomag.py
+msgid "syn-folding or inconclusive (neither 0 % nor 100 % inside the bounds)"
+msgstr ""
+
+#: paleomag.py
+#, python-brace-format
+msgid "significant at {level} % (tilt-corrected coordinates group better)"
+msgstr ""
+
+#: paleomag.py
+#, python-brace-format
+msgid "significant at {level} % (geographic coordinates group better)"
+msgstr ""
+
+#: paleomag.py
+msgid "not significant at 95 %"
+msgstr ""
+
+#: paleomag.py
+msgid "indeterminate"
+msgstr ""
+
+#: panel.py
+msgid " Dataset / analysis: "
+msgstr ""
+
+#: panel.py
+msgid "Export…"
+msgstr ""
+
+#: plot.py
+msgid ""
+"No paleomagnetic analysis.\n"
+"Import directions (dec/inc, MagIC sites) or anisotropy tensors (MagIC specimens, .s files);\n"
+"the fold test, reversal test and AMS shape diagrams of each dataset are listed above."
+msgstr ""
+
+#: plot.py
+msgid "Geographic"
+msgstr ""
+
+#: plot.py
+msgid "Tilt-corrected (100 %)"
+msgstr ""
+
+#: plot.py
+msgid "% untilting"
+msgstr ""
+
+#: plot.py
+msgid "τ1 (largest eigenvalue)"
+msgstr ""
+
+#: plot.py
+msgid "cumulative distribution of the maxima"
+msgstr ""
+
+#: plot.py
+#, python-brace-format
+msgid ""
+"{name}: bootstrap fold test (Tauxe & Watson 1994)\n"
+"maximum τ1 at {lo}–{hi} % untilting ({conf} %), data {best} %; {n} pseudo-samples, seed {seed}"
+msgstr ""
+
+#: plot.py
+#, python-brace-format
+msgid "Result: {verdict}"
+msgstr ""
+
+#: plot.py
+#, python-brace-format
+msgid "a bound reaches the end of the {lo}–{hi} % range: widen the untilting range in Properties"
+msgstr ""
+
+#: plot.py
+#, python-brace-format
+msgid "McElhinny (1964): k geographic {kg}, k tilt-corrected {kt}, ratio {ratio} (F95 {f95}, F99 {f99})"
+msgstr ""
+
+#: plot.py
+msgid "data"
+msgstr ""
+
+#: plot.py
+msgid "pseudo-samples"
+msgstr ""
+
+#: plot.py
+msgid "CDF of the maxima"
+msgstr ""
+
+#: plot.py
+#, python-brace-format
+msgid "{conf} % bounds"
+msgstr ""
+
+#: plot.py
+msgid "Mode 1 and mode 2 (inverted)"
+msgstr ""
+
+#: plot.py
+msgid "Mode 1"
+msgstr ""
+
+#: plot.py
+msgid "Mode 2 inverted"
+msgstr ""
+
+#: plot.py report.py
+#, python-brace-format
+msgid "positive, class {cls}"
+msgstr ""
+
+#: plot.py
+msgid "negative (means differ at 95 %)"
+msgstr ""
+
+#: plot.py
+#, python-brace-format
+msgid "Watson V_w = {V}, critical {Vc} ({n} simulations, seed {seed})"
+msgstr ""
+
+#: plot.py
+#, python-brace-format
+msgid "angle between means {a}°, critical angle {ac}° - {result}"
+msgstr ""
+
+#: plot.py
+msgid "(McFadden & McElhinny 1990 classes: A ≤ 5°, B ≤ 10°, C ≤ 20°)"
+msgstr ""
+
+#: plot.py
+msgid "x (north)"
+msgstr ""
+
+#: plot.py
+msgid "y (east)"
+msgstr ""
+
+#: plot.py
+msgid "z (down)"
+msgstr ""
+
+#: plot.py report.py
+msgid "overlap"
+msgstr ""
+
+#: plot.py report.py
+msgid "distinct"
+msgstr ""
+
+#: plot.py
+msgid "cumulative fraction"
+msgstr ""
+
+#: plot.py
+#, python-brace-format
+msgid "Bootstrap (Tauxe 2010): positive - 95 % intervals of the mean components overlap in x, y and z ({n} replicates)"
+msgstr ""
+
+#: plot.py
+#, python-brace-format
+msgid "Bootstrap (Tauxe 2010): negative - 95 % intervals of the mean components do not overlap in every component ({n} replicates)"
+msgstr ""
+
+#: plot.py
+#, python-brace-format
+msgid "{name}: reversal test"
+msgstr ""
+
+#: plot.py
+msgid "mean tensor"
+msgstr ""
+
+#: plot.py
+msgid "Pj (corrected anisotropy degree)"
+msgstr ""
+
+#: plot.py
+msgid "T (shape)"
+msgstr ""
+
+#: plot.py
+msgid "oblate"
+msgstr ""
+
+#: plot.py
+msgid "prolate"
+msgstr ""
+
+#: plot.py
+msgid "F = k2/k3 (foliation)"
+msgstr ""
+
+#: plot.py
+msgid "L = k1/k2 (lineation)"
+msgstr ""
+
+#: plot.py
+msgid "Flinn diagram"
+msgstr ""
+
+#: plot.py
+#, python-brace-format
+msgid "{name}: {type} shape, n = {n}"
+msgstr ""
+
+#: pmag_io.py
+msgid "specimen coordinates"
+msgstr ""
+
+#: pmag_io.py
+msgid "geographic (in situ)"
+msgstr ""
+
+#: pmag_io.py
+msgid "tilt-corrected"
+msgstr ""
+
+#: report.py
+msgid "Coordinates"
+msgstr ""
+
+#: report.py
+msgid "; bedding given"
+msgstr ""
+
+#: report.py
+msgid "; site locations given"
+msgstr ""
+
+#: report.py
+#, python-brace-format
+msgid "Mean pole ({group})"
+msgstr ""
+
+#: report.py
+#, python-brace-format
+msgid "Fisher mean ({group})"
+msgstr ""
+
+#: report.py
+msgid "Paleolatitude (common-polarity mean)"
+msgstr ""
+
+#: report.py
+#, python-brace-format
+msgid "{lat}° (geocentric axial dipole, tan I = 2 tan λ)"
+msgstr ""
+
+#: report.py
+msgid "inside"
+msgstr ""
+
+#: report.py
+msgid "below A95min: secular variation possibly under-sampled"
+msgstr ""
+
+#: report.py
+msgid "above A95max: extra scatter beyond secular variation"
+msgstr ""
+
+#: report.py
+msgid "Paleopole (VGPs as north poles)"
+msgstr ""
+
+#: report.py
+msgid "Deenen et al. (2011) envelope"
+msgstr ""
+
+#: report.py
+msgid "Vandamme (1994) cut-off"
+msgstr ""
+
+#: report.py
+#, python-brace-format
+msgid "A = {A}° (ASD {asd}°): {n} of {total} VGPs beyond it"
+msgstr ""
+
+#: report.py
+#, python-brace-format
+msgid "not computed: {error}"
+msgstr ""
+
+#: report.py
+msgid "VGPs (from these directions)"
+msgstr ""
+
+#: report.py
+#, python-brace-format
+msgid "mean pole lat {lat}°, lon {lon}°E"
+msgstr ""
+
+#: report.py
+msgid "(use 'Virtual geomagnetic poles' in the Layers menu for the full analysis)"
+msgstr ""
+
+#: report.py
+msgid "dp / dm (from site α95)"
+msgstr ""
+
+#: report.py
+msgid "Fold test (Tauxe & Watson 1994)"
+msgstr ""
+
+#: report.py
+#, python-brace-format
+msgid "maximum τ1 at {lo}–{hi} % untilting ({conf} %, {n} pseudo-samples, seed {seed}); data {best} % - {verdict}"
+msgstr ""
+
+#: report.py
+#, python-brace-format
+msgid "k {kg} (geographic) / {kt} (tilt-corrected), ratio {ratio}, F95 {f95}, F99 {f99} - {verdict}"
+msgstr ""
+
+#: report.py
+#, python-brace-format
+msgid "mode 1 N = {n1}, mode 2 N = {n2} (inverted)"
+msgstr ""
+
+#: report.py
+msgid "negative"
+msgstr ""
+
+#: report.py styles.py
+msgid "Watson V_w (McFadden & McElhinny 1990)"
+msgstr ""
+
+#: report.py
+#, python-brace-format
+msgid "V = {V}, critical {Vc}; angle {a}°, critical angle {ac}° - {result} ({n} simulations, seed {seed})"
+msgstr ""
+
+#: report.py
+msgid "Bootstrap (Tauxe 2010)"
+msgstr ""
+
+#: report.py
+#, python-brace-format
+msgid "{result} - 95 % intervals of x, y, z: {parts} ({n} replicates)"
+msgstr ""
+
+#: report.py
+msgid "positive"
+msgstr ""
+
+#: report.py
+#, python-brace-format
+msgid "; type {type}"
+msgstr ""
+
+#: report.py
+#, python-brace-format
+msgid "; {n} samples/sites"
+msgstr ""
+
+#: report.py
+msgid "Specimens: Pj"
+msgstr ""
+
+#: report.py
+#, python-brace-format
+msgid "{lo} – {hi} (median {median})"
+msgstr ""
+
+#: report.py
+msgid "Specimens: T"
+msgstr ""
+
+#: report.py
+#, python-brace-format
+msgid "{lo} – {hi} (median {median}); {n_oblate} oblate, {n_prolate} prolate"
+msgstr ""
+
+#: report.py
+msgid "Bulk susceptibility"
+msgstr ""
+
+#: report.py
+#, python-brace-format
+msgid "median {median}"
+msgstr ""
+
+#: report.py
+#, python-brace-format
+msgid "Mean k{i}"
+msgstr ""
+
+#: report.py
+msgid "Mean tensor shape"
+msgstr ""
+
+#: report.py
+msgid "Hext / Jelinek tests"
+msgstr ""
+
+#: report.py
+#, python-brace-format
+msgid "crit {crit}: {result}"
+msgstr ""
+
+#: report.py
+msgid "not distinguishable from isotropic"
+msgstr ""
+
+#: report.py
+#, python-brace-format
+msgid "Bootstrap k{i}"
+msgstr ""
+
+#: report.py
+#, python-brace-format
+msgid "{axis}; Kent 95 %: ζ = {zeta}° (toward {zeta_axis}), η = {eta}°; τ σ = {tau_sigma}"
+msgstr ""
+
+#: report.py
+msgid "Bootstrap"
+msgstr ""
+
+#: report.py
+#, python-brace-format
+msgid "{n} replicates (specimens resampled), seed {seed}"
+msgstr ""
+
+#: styles.py
+msgid "Marker"
+msgstr ""
+
+#: styles.py
+msgid "Size"
+msgstr ""
+
+#: styles.py
+msgid "Colour"
+msgstr ""
+
+#: styles.py
+msgid "Edge colour"
+msgstr ""
+
+#: styles.py
+msgid "Edge width"
+msgstr ""
+
+#: styles.py
+msgid "Upward (negative inclination) as open symbols (faded for + and x)"
+msgstr ""
+
+#: styles.py
+msgid "Colour by polarity mode"
+msgstr ""
+
+#: styles.py
+msgid "Mode 2 colour"
+msgstr ""
+
+#: styles.py
+msgid "Site / specimen names"
+msgstr ""
+
+#: styles.py
+msgid "Polarity"
+msgstr ""
+
+#: styles.py
+msgid "one mean of all directions"
+msgstr ""
+
+#: styles.py
+msgid "one mean per polarity mode"
+msgstr ""
+
+#: styles.py
+msgid "common polarity (mode 2 inverted)"
+msgstr ""
+
+#: styles.py
+msgid "Confidence level"
+msgstr ""
+
+#: styles.py
+msgid "Cone of confidence (α95)"
+msgstr ""
+
+#: styles.py
+msgid "Cone width"
+msgstr ""
+
+#: styles.py
+msgid "Bootstrap pseudo-samples"
+msgstr ""
+
+#: styles.py
+msgid "Random seed"
+msgstr ""
+
+#: styles.py
+msgid "Minimum untilting (%)"
+msgstr ""
+
+#: styles.py
+msgid "Maximum untilting (%)"
+msgstr ""
+
+#: styles.py
+msgid "Untilting step (%)"
+msgstr ""
+
+#: styles.py
+msgid "Pseudo-sample curves drawn"
+msgstr ""
+
+#: styles.py
+msgid "Also McElhinny (1964) precision-ratio test"
+msgstr ""
+
+#: styles.py
+msgid "Test"
+msgstr ""
+
+#: styles.py
+msgid "Watson V_w (McFadden & McElhinny 1990) and bootstrap (Tauxe)"
+msgstr ""
+
+#: styles.py
+msgid "bootstrap (Tauxe 2010)"
+msgstr ""
+
+#: styles.py
+msgid "Simulations / bootstrap replicates"
+msgstr ""
+
+#: styles.py
+msgid "Confidence of the mode means (α)"
+msgstr ""
+
+#: styles.py
+msgid "Mode 1 colour"
+msgstr ""
+
+#: styles.py
+msgid "Mode 2 colour (inverted)"
+msgstr ""
+
+#: styles.py
+msgid "k1 (maximum)"
+msgstr ""
+
+#: styles.py
+msgid "k2 (intermediate)"
+msgstr ""
+
+#: styles.py
+msgid "k3 (minimum)"
+msgstr ""
+
+#: styles.py
+msgid "k1 marker"
+msgstr ""
+
+#: styles.py
+msgid "k2 marker"
+msgstr ""
+
+#: styles.py
+msgid "k3 marker"
+msgstr ""
+
+#: styles.py
+msgid "k1 colour"
+msgstr ""
+
+#: styles.py
+msgid "k2 colour"
+msgstr ""
+
+#: styles.py
+msgid "k3 colour"
+msgstr ""
+
+#: styles.py
+msgid "Confidence regions"
+msgstr ""
+
+#: styles.py
+msgid "Hext (1963) / Jelinek (1978) ellipses"
+msgstr ""
+
+#: styles.py
+msgid "bootstrap (Constable & Tauxe 1990), Kent ellipses"
+msgstr ""
+
+#: styles.py
+msgid "Bootstrap replicates"
+msgstr ""
+
+#: styles.py
+msgid "95 % confidence ellipses"
+msgstr ""
+
+#: styles.py
+msgid "Bootstrap eigenvector clouds"
+msgstr ""
+
+#: styles.py
+msgid "Cloud point size"
+msgstr ""
+
+#: styles.py
+msgid "Mean axis size"
+msgstr ""
+
+#: styles.py
+msgid "Labels"
+msgstr ""
+
+#: styles.py
+msgid "Diagram"
+msgstr ""
+
+#: styles.py
+msgid "Pj - T (Jelinek 1981)"
+msgstr ""
+
+#: styles.py
+msgid "Flinn (L - F)"
+msgstr ""
+
+#: styles.py
+msgid "both"
+msgstr ""
+
+#: styles.py
+msgid "Mean tensor"
+msgstr ""

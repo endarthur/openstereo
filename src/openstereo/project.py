@@ -54,9 +54,10 @@ def grid_warning(res, n: float, grid: str) -> str | None:
         return None
     need = nodes_for_scale(scale)
     better = next((g for g, nn in GRID_DETAIL.items() if nn >= need), None)
-    advice = (f'use grid detail "{better}"' if better else "even the finest grid is coarser: use a wider kernel")
-    return (f"grid ({spacing:.1f}°) coarser than the kernel ({scale:.1f}°): narrow peaks underestimated; "
-            + advice)
+    advice = (_('use grid detail "{grid}"').format(grid=_(GRID_LABELS[better])) if better
+              else _("even the finest grid is coarser: use a wider kernel"))
+    return _("grid ({spacing}°) coarser than the kernel ({scale}°): narrow peaks underestimated; {advice}").format(
+        spacing=f"{spacing:.1f}", scale=f"{scale:.1f}", advice=advice)
 
 
 GRID_LABELS = {"crude": N_("crude"), "low": N_("low"), "medium": N_("medium"), "high": N_("high"),
@@ -343,12 +344,12 @@ class PaleostressStyle:
         label) of the tendency map, for the inversion result ``res``."""
         from .core.paleostress import dilation_tendency, max_slip_tendency, slip_tendency
         if self.tendency_kind == "dilation":
-            return (lambda n: dilation_tendency(res, n)), 1.0, "Dilation tendency Td"
+            return (lambda n: dilation_tendency(res, n)), 1.0, _("Dilation tendency Td")
         if self.tendency_kind == "slip":
             r, norm = self.sigma3_ratio, self.slip_normalised
             ts_max = max_slip_tendency(r)
-            label = (f"Slip tendency Ts / Ts max (σ3/σ1 = {r:g}, Ts max = {ts_max:.2f})" if norm
-                     else f"Slip tendency Ts (σ3/σ1 = {r:g}, max {ts_max:.2f})")
+            label = (_("Slip tendency Ts / Ts max (σ3/σ1 = {r}, Ts max = {max})") if norm
+                     else _("Slip tendency Ts (σ3/σ1 = {r}, max {max})")).format(r=f"{r:g}", max=f"{ts_max:.2f}")
             return (lambda n: slip_tendency(res, n, r, norm)), (1.0 if norm else ts_max), label
         raise ValueError(f"unknown tendency {self.tendency_kind!r}")
 
@@ -413,7 +414,7 @@ STYLE_TYPES = R.STYLE_TYPES
 DEFAULT_LAYERS = R.DEFAULT_LAYERS
 
 # short legend texts where the label is long or has a parenthesis (S31)
-_LEGENDS = {"angelier": "Angelier plot", "slip_linear": "Hoeppner plot"}
+_LEGENDS = {"angelier": N_("Angelier plot"), "slip_linear": N_("Hoeppner plot")}
 
 for _kind, _label, _style, _target, _z in (
     ("poles", N_("Poles"), PointStyle, "stereonet", 300),
@@ -472,7 +473,7 @@ class Layer:
     def legend_label(self) -> str:
         """Short text naming the layer in plot legends (S31)."""
         t = self.type
-        return t.legend if t.legend is not None else t.label.lower()
+        return _(t.legend) if t.legend is not None else _(t.label).lower()
 
     @property
     def display_label(self) -> str:

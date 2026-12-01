@@ -14,6 +14,7 @@ from .focal import (FMC_CLASSES, dc_tensor, decomposition, fclvd, fmc_class, hud
 from openstereo.core.geometry import lower_great_circles
 from openstereo.core.orientation import plane_to_pole
 from openstereo.core.projection import EqualArea, View
+from openstereo.i18n import _
 from openstereo.project import Project
 
 __all__ = ["CLASS_COLORS", "FocalRenderer", "draw_beachball", "draw_nodal_planes", "focal_targets"]
@@ -81,7 +82,7 @@ class FocalRenderer:
         if color_by == "class":
             return [CLASS_COLORS[c] for c in d.classes]
         if color_by == "wsm":
-            return [WSM_COLORS[r] for r, _ in d.wsm]
+            return [WSM_COLORS[r] for r, _shmax in d.wsm]
         if color_by == "cluster":
             import matplotlib
             lab = self.cluster_labels(d, cluster_deg)
@@ -101,7 +102,7 @@ class FocalRenderer:
         self.selected = np.asarray(selected, int)
         fs = project.view.font_size
         if item is None:
-            fig.text(0.5, 0.5, "No focal mechanisms to show.\n\nFile → Import focal mechanisms (GCMT NDK)…",
+            fig.text(0.5, 0.5, _("No focal mechanisms to show.\n\nFile → Import focal mechanisms (GCMT NDK)…"),
                      ha="center", va="center", fontsize=fs + 1, color="#555555")
             return 0
         d = item.data
@@ -165,11 +166,11 @@ class FocalRenderer:
             sel = np.isin(idx, self.selected)
             for (cx, cy) in self.hit_xy[sel]:
                 ax.add_patch(Circle((cx, cy), 0.37, fill=False, ec="#ffcc00", lw=3.0, zorder=10))
-        what = "moment tensor" if use_mt else "double couple of nodal plane 1"
+        what = _("moment tensor") if use_mt else _("double couple of nodal plane 1")
         if n_dc:
-            what += f"; {n_dc} without tensor drawn as double couple"
-        fig.suptitle(f"{item.name}: events {page * per_page + 1}-{page * per_page + len(idx)} of {n} "
-                     f"({what}; shaded = compression / T quadrants)", fontsize=fs)
+            what += "; " + _("{n} without tensor drawn as double couple").format(n=n_dc)
+        fig.suptitle(_("{name}: events {first}-{last} of {n} ({what}; shaded = compression / T quadrants)").format(
+            name=item.name, first=page * per_page + 1, last=page * per_page + len(idx), n=n, what=what), fontsize=fs)
         return pages
 
     def _kaverina(self, item, fs, color_by, color, cluster_deg):
@@ -210,23 +211,24 @@ class FocalRenderer:
                    linewidths=0.5, zorder=3)
         self.hit_ax, self.hit_xy, self.hit_idx, self.hit_radius = ax, np.column_stack((x, y)), np.arange(len(d)), 0.04
         self._ring(ax, x, y, self.selected, size + 60)
-        ax.text(-1.0, -0.62, "Normal", ha="center", fontsize=fs + 1)
-        ax.text(1.0, -0.62, "Reverse", ha="center", fontsize=fs + 1)
-        ax.text(0.0, 1.03, "Strike-slip", ha="center", va="bottom", fontsize=fs + 1)
+        ax.text(-1.0, -0.62, _("Normal"), ha="center", fontsize=fs + 1)
+        ax.text(1.0, -0.62, _("Reverse"), ha="center", fontsize=fs + 1)
+        ax.text(0.0, 1.03, _("Strike-slip"), ha="center", va="bottom", fontsize=fs + 1)
         ax.set_ylim(-0.75, 1.15)
-        fig.suptitle(f"{item.name}: Kaverina et al. (1996) diagram, classes of Álvarez-Gómez (2019)",
-                     fontsize=fs + 1)
+        fig.suptitle(_("{name}: Kaverina et al. (1996) diagram, classes of Álvarez-Gómez (2019)").format(
+            name=item.name), fontsize=fs + 1)
         counts = {c: d.classes.count(c) for c in FMC_CLASSES}
-        lines = ["Álvarez-Gómez (2019) classes:"]
-        lines += [f"{c:5s} {FMC_CLASSES[c]:24s} {counts[c]:4d}" for c in FMC_CLASSES]
+        lines = [_("Álvarez-Gómez (2019) classes:")]
+        lines += [f"{c:5s} {_(FMC_CLASSES[c]):24s} {counts[c]:4d}" for c in FMC_CLASSES]
         from .focal import WSM_REGIMES
-        reg = [r for r, _ in d.wsm]
-        lines += ["", "World Stress Map regimes (Zoback 1992):"]
-        lines += [f"{c:5s} {WSM_REGIMES[c]:24s} {reg.count(c):4d}" for c in WSM_REGIMES]
+        reg = [r for r, _shmax in d.wsm]
+        lines += ["", _("World Stress Map regimes (Zoback 1992):")]
+        lines += [f"{c:5s} {_(WSM_REGIMES[c]):24s} {reg.count(c):4d}" for c in WSM_REGIMES]
         if d.tensors is not None:
             fc = np.array([fclvd(np.linalg.eigvalsh(M)) for M in d.tensors if np.all(np.isfinite(M))])
-            lines += ["", "CLVD ratio fclvd (Frohlich & Davis 1999):", f"  median {np.median(np.abs(fc)):.2f} "
-                      f"(|fclvd|), max {np.abs(fc).max():.2f}"]
+            lines += ["", _("CLVD ratio fclvd (Frohlich & Davis 1999):"),
+                      "  " + _("median {median} (|fclvd|), max {max}").format(
+                          median=f"{np.median(np.abs(fc)):.2f}", max=f"{np.abs(fc).max():.2f}")]
         fig.text(0.70, 0.5, "\n".join(lines), family="monospace", fontsize=fs - 1, va="center")
 
     def _hudson(self, item, fs, color_by, color, cluster_deg):
@@ -240,15 +242,15 @@ class FocalRenderer:
         ax.plot([-1, 1], [0, 0], color="grey", lw=0.8)
         ax.plot([0, 0], [-1, 1], color="grey", lw=0.8)
         ax.plot([-4 / 3, 4 / 3], [-1 / 3, 1 / 3], color="grey", lw=0.8, ls="--")
-        for (x, y), lab, ha, va in (((0, 1), "+ISO (explosion)", "center", "bottom"),
-                                    ((0, -1), "−ISO (implosion)", "center", "top"),
+        for (x, y), lab, ha, va in (((0, 1), _("+ISO (explosion)"), "center", "bottom"),
+                                    ((0, -1), _("−ISO (implosion)"), "center", "top"),
                                     ((-1, 0), "+CLVD", "right", "center"), ((1, 0), "−CLVD", "left", "center"),
                                     ((0, 0), "DC", "left", "bottom")):
             ax.text(x + (0.03 if lab == "DC" else 0), y + (0.02 if lab == "DC" else 0), lab, ha=ha, va=va,
                     fontsize=fs)
         ok = [i for i in range(len(d)) if d.has_tensor(i)]
         if not ok:
-            ax.text(0, -1.25, "no moment tensors in this dataset", ha="center", fontsize=fs, color="#b2182b")
+            ax.text(0, -1.25, _("no moment tensors in this dataset"), ha="center", fontsize=fs, color="#b2182b")
             return
         uv = np.array([hudson_uv(*hudson_tk(np.linalg.eigvalsh(d.tensors[i]))) for i in ok])
         cols = self._colors(d, color_by, color, cluster_deg)
@@ -256,19 +258,21 @@ class FocalRenderer:
         self.hit_ax, self.hit_xy, self.hit_idx, self.hit_radius = ax, uv, np.asarray(ok, int), 0.04
         self._ring(ax, uv[:, 0], uv[:, 1], self.selected, 90)
         dec = np.array([decomposition(np.linalg.eigvalsh(d.tensors[i])) for i in ok])
-        fig.suptitle(f"{item.name}: source-type plot (Hudson et al. 1989), {len(ok)} moment tensors", fontsize=fs + 1)
-        lines = ["Decomposition (median, 5-95 %):",
-                 f"  ISO   {np.median(dec[:, 0]):+.3f}  ({np.percentile(dec[:, 0], 5):+.3f} to "
+        fig.suptitle(_("{name}: source-type plot (Hudson et al. 1989), {n} moment tensors").format(
+            name=item.name, n=len(ok)), fontsize=fs + 1)
+        to = _("to")
+        lines = [_("Decomposition (median, 5-95 %):"),
+                 f"  ISO   {np.median(dec[:, 0]):+.3f}  ({np.percentile(dec[:, 0], 5):+.3f} {to} "
                  f"{np.percentile(dec[:, 0], 95):+.3f})",
-                 f"  CLVD  {np.median(dec[:, 1]):.2f}  ({np.percentile(dec[:, 1], 5):.2f} to "
+                 f"  CLVD  {np.median(dec[:, 1]):.2f}  ({np.percentile(dec[:, 1], 5):.2f} {to} "
                  f"{np.percentile(dec[:, 1], 95):.2f})",
-                 f"  DC    {np.median(dec[:, 2]):.2f}  ({np.percentile(dec[:, 2], 5):.2f} to "
+                 f"  DC    {np.median(dec[:, 2]):.2f}  ({np.percentile(dec[:, 2], 5):.2f} {to} "
                  f"{np.percentile(dec[:, 2], 95):.2f})",
-                 "", "ISO = k (Hudson et al. 1989); deviatoric part",
-                 "split as CLVD = 2|ε|, DC = 1 − 2|ε|",
-                 "(ε = fclvd, Frohlich & Davis 1999).",
-                 "Catalogues that constrain the trace to zero",
-                 "(e.g. GCMT) have ISO = 0."]
+                 "", *_("ISO = k (Hudson et al. 1989); deviatoric part\n"
+                        "split as CLVD = 2|ε|, DC = 1 − 2|ε|\n"
+                        "(ε = fclvd, Frohlich & Davis 1999).\n"
+                        "Catalogues that constrain the trace to zero\n"
+                        "(e.g. GCMT) have ISO = 0.").split("\n")]
         fig.text(0.68, 0.5, "\n".join(lines), family="monospace", fontsize=fs - 1, va="center")
 
     def _kagan(self, item, fs):
@@ -277,8 +281,8 @@ class FocalRenderer:
         fig = self.fig
         meta = d.meta or {}
         if "event_id" not in meta or "author" not in meta:
-            fig.text(0.5, 0.5, "This dataset has one solution per event.\nImport an ISC file with "
-                     "'all solutions' to compare agencies.", ha="center", va="center", fontsize=fs + 1,
+            fig.text(0.5, 0.5, _("This dataset has one solution per event.\nImport an ISC file with "
+                                 "'all solutions' to compare agencies."), ha="center", va="center", fontsize=fs + 1,
                      color="#555555")
             return
         D = kagan_matrix(*d.axes_pbt)
@@ -295,21 +299,21 @@ class FocalRenderer:
                     pairs.setdefault(key, []).append(D[i, j])
                     worst.append((D[i, j], e, au[i], au[j]))
         if not worst:
-            fig.text(0.5, 0.5, "No event has more than one solution.", ha="center", va="center", fontsize=fs + 1)
+            fig.text(0.5, 0.5, _("No event has more than one solution."), ha="center", va="center", fontsize=fs + 1)
             return
         allk = np.array([w[0] for w in worst])
         ax = fig.add_axes([0.07, 0.12, 0.42, 0.75])
         ax.hist(allk, bins=np.arange(0, 125, 5), color="#4c72b0", edgecolor="white")
-        ax.set_xlabel("Kagan angle (°)", fontsize=fs)
-        ax.set_ylabel("pairs of solutions", fontsize=fs)
-        ax.set_title(f"Same event, different solutions ({len(allk)} pairs)", fontsize=fs + 1)
+        ax.set_xlabel(_("Kagan angle (°)"), fontsize=fs)
+        ax.set_ylabel(_("pairs of solutions"), fontsize=fs)
+        ax.set_title(_("Same event, different solutions ({n} pairs)").format(n=len(allk)), fontsize=fs + 1)
         ax.tick_params(labelsize=fs - 1)
-        lines = ["author pair            n  median  max"]
+        lines = [_("author pair            n  median  max")]
         for key in sorted(pairs, key=lambda k: -len(pairs[k])):
             v = np.array(pairs[key])
             lines.append(f"{key[0][:9]:9s}-{key[1][:9]:9s} {len(v):4d} {np.median(v):6.1f} {v.max():6.1f}")
-        lines += ["", "largest differences:"]
+        lines += ["", _("largest differences:")]
         for k_, e, a, b in sorted(worst, reverse=True)[:8]:
             lines.append(f"{e} {a}-{b}: {k_:.0f}°")
-        fig.suptitle(f"{item.name}: Kagan (1991) angles between agencies", fontsize=fs + 1)
+        fig.suptitle(_("{name}: Kagan (1991) angles between agencies").format(name=item.name), fontsize=fs + 1)
         fig.text(0.53, 0.5, "\n".join(lines), family="monospace", fontsize=fs - 1, va="center")

@@ -14,13 +14,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from openstereo.i18n import N_, _
 from openstereo.project import opt
 
-NAME = "Kinematic analysis"
+NAME = N_("Kinematic analysis")
 VERSION = "1.0"
 API_VERSION = 1
-DESCRIPTION = ("Kinematic analysis of rock slopes: planar and wedge sliding (Markland test), flexural toppling "
-               "(Goodman & Bray 1976) and direct toppling (Hudson & Harrison 1997).")
+DESCRIPTION = N_("Kinematic analysis of rock slopes: planar and wedge sliding (Markland test), flexural toppling "
+                 "(Goodman & Bray 1976) and direct toppling (Hudson & Harrison 1997).")
 
 
 @dataclass
@@ -75,32 +76,35 @@ def report_rows(item) -> list:
         st = lyr.style
         p = st.params()
         from .analysis import PLANAR_CRITERIA
-        rows.append(("Kinematic analysis", f"slope {st.face_dipdir:05.1f}/{st.face_dip:04.1f}, "
-                                           f"φ = {st.friction:g}°, lateral limits ±{st.lateral_limit:g}°"
-                                           + (f"; planar sliding by the {PLANAR_CRITERIA[st.planar_criterion]}"
-                                              if st.show_planar else "")))
+        rows.append((_("Kinematic analysis"), _("slope {face}, φ = {phi}°, lateral limits ±{limit}°").format(
+            face=f"{st.face_dipdir:05.1f}/{st.face_dip:04.1f}", phi=f"{st.friction:g}", limit=f"{st.lateral_limit:g}")
+            + (_("; planar sliding by the {criterion}").format(criterion=_(PLANAR_CRITERIA[st.planar_criterion]))
+               if st.show_planar else "")))
         if st.show_planar or st.show_wedge:
             res = kinematic_analysis(d.dipdir, d.dip, p, st.max_pairs, np.random.default_rng(st.seed))
             for k, (c, tot, pct) in res.summary().items():
                 if (k.startswith("Planar") and st.show_planar) or (k.startswith("Wedge") and st.show_wedge):
-                    note = " (random sample of pairs)" if k.startswith("Wedge") and res.pairs_sampled else ""
-                    rows.append((f"  · {k}", f"{c} / {tot} ({pct:.1f} %){note}"))
+                    note = _(" (random sample of pairs)") if k.startswith("Wedge") and res.pairs_sampled else ""
+                    rows.append((f"  · {_(k)}", f"{c} / {tot} ({pct:.1f} %){note}"))
         if st.show_toppling:
             crit = flexural_toppling(d.dipdir, d.dip, p)
-            rows.append(("  · Flexural toppling (Goodman & Bray 1976)",
+            rows.append(("  · " + _("Flexural toppling (Goodman & Bray 1976)"),
                          f"{int(crit.sum())} / {len(crit)} ({100 * crit.mean():.1f} %)"))
         if st.show_direct:
             res = st.direct_analysis(d)
             k = len(res.lines)
             c = res.counts()
             prim = c[1][0] + c[2][0]
-            rows.append(("  · Direct toppling (Hudson & Harrison 1997)",
-                         f"primary zone (1 + 2): {prim} / {k} intersections ({100 * prim / max(1, k):.1f} %)"
-                         + (" (random sample of pairs)" if res.sampled else "")))
+            rows.append(("  · " + _("Direct toppling (Hudson & Harrison 1997)"),
+                         _("primary zone (1 + 2): {n} / {total} intersections ({pct} %)").format(
+                             n=prim, total=k, pct=f"{100 * prim / max(1, k):.1f}")
+                         + (_(" (random sample of pairs)") if res.sampled else "")))
             for zn in (1, 2, 3):
                 ni, pi, nb, pb = c[zn]
-                rows.append((f"      {ZONE_NAMES[zn]}", f"intersections {ni} ({pi:.1f} %); base planes {nb} "
-                                                        f"({pb:.1f} %, {'sliding' if zn == 1 else 'release only'})"))
+                rows.append((f"      {_(ZONE_NAMES[zn])}",
+                             (_("intersections {ni} ({pi} %); base planes {nb} ({pb} %, sliding)") if zn == 1 else
+                              _("intersections {ni} ({pi} %); base planes {nb} ({pb} %, release only)")).format(
+                                 ni=ni, pi=f"{pi:.1f}", nb=nb, pb=f"{pb:.1f}")))
     return rows
 
 
@@ -113,8 +117,8 @@ def add_analysis(window, item, layer=None, values=None):
     from openstereo.project import Layer
     if item is None or item.kind != "planes":
         from PySide6.QtWidgets import QMessageBox
-        QMessageBox.information(window, "Kinematic analysis", "Kinematic analysis needs a dataset of planes: "
-                                                              "select one in the Layers panel.")
+        QMessageBox.information(window, _("Kinematic analysis"), _("Kinematic analysis needs a dataset of planes: "
+                                                                   "select one in the Layers panel."))
         return None
     if values is None:
         values = _dialog(window, item.name)
@@ -142,23 +146,23 @@ def _dialog(window, name: str):
         return s
 
     dlg = QDialog(window)
-    dlg.setWindowTitle(f"Kinematic analysis — {name}")
+    dlg.setWindowTitle(_("Kinematic analysis — {name}").format(name=name))
     form = QFormLayout(dlg)
-    form.addRow(QLabel("Planar and wedge sliding, flexural and direct toppling.\n"
-                       "All values and the tests shown can be changed later in Properties."))
+    form.addRow(QLabel(_("Planar and wedge sliding, flexural and direct toppling.\n"
+                         "All values and the tests shown can be changed later in Properties.")))
     dlg.dipdir, dlg.dip, dlg.friction, dlg.lateral = spin(0, 360, 180), spin(1, 179, 60), spin(0, 89, 30), spin(1, 90, 20)
-    form.addRow("Slope face dip direction", dlg.dipdir)
-    dlg.dip.setToolTip("Above 90 the face overhangs (leans over the void)")
-    form.addRow("Slope face dip (> 90: overhang)", dlg.dip)
-    form.addRow("Friction angle φ", dlg.friction)
-    form.addRow("Lateral limits (±)", dlg.lateral)
+    form.addRow(_("Slope face dip direction"), dlg.dipdir)
+    dlg.dip.setToolTip(_("Above 90 the face overhangs (leans over the void)"))
+    form.addRow(_("Slope face dip (> 90: overhang)"), dlg.dip)
+    form.addRow(_("Friction angle φ"), dlg.friction)
+    form.addRow(_("Lateral limits (±)"), dlg.lateral)
     dlg.criterion = QComboBox()
     for key, label in PLANAR_CRITERIA.items():  # the first (Dips) is the default
-        dlg.criterion.addItem(label, key)
-    dlg.criterion.setToolTip("Planar sliding: a plane daylights when it dips less than the apparent dip of the "
-                             "face in its own dip direction (pole inside the daylight envelope, as in Dips), "
-                             "or simply less than the face (Wyllie & Mah 2004)")
-    form.addRow("Planar sliding test", dlg.criterion)
+        dlg.criterion.addItem(_(label), key)
+    dlg.criterion.setToolTip(_("Planar sliding: a plane daylights when it dips less than the apparent dip of the "
+                               "face in its own dip direction (pole inside the daylight envelope, as in Dips), "
+                               "or simply less than the face (Wyllie & Mah 2004)"))
+    form.addRow(_("Planar sliding test"), dlg.criterion)
     bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
     bb.accepted.connect(dlg.accept)
     bb.rejected.connect(dlg.reject)
@@ -173,13 +177,13 @@ def register(api):
     from openstereo.core.datasets import PlaneSet
 
     from .draw import draw, draw3d
-    api.layer_type("slope", "Kinematic analysis (slope)", SlopeStyle, target="stereonet", zbase=250,
+    api.layer_type("slope", N_("Kinematic analysis (slope)"), SlopeStyle, target="stereonet", zbase=250,
                    draw=draw, draw3d=draw3d)
     api.report_section(report_rows, classes=[PlaneSet])
-    api.menu_action("Analysis", "Kinematic analysis (slope stability)…",
+    api.menu_action(N_("Analysis"), N_("Kinematic analysis (slope stability)…"),
                     lambda w: add_analysis(w, w.ctl.current_item), order=1)
-    api.context_action("add", "Add kinematic analysis (slope)…",
+    api.context_action("add", N_("Add kinematic analysis (slope)…"),
                        lambda item, layer: layer is None and item.kind == "planes", add_analysis, order=1)
-    api.context_action("remove", "Remove this analysis",
+    api.context_action("remove", N_("Remove this analysis"),
                        lambda item, layer: layer is not None and layer.kind == "slope",
                        lambda w, item, layer: w.ctl.remove_layer(item, layer), order=1)

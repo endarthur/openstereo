@@ -16,6 +16,7 @@ import numpy as np
 from openstereo import registry as R
 from openstereo.core.datasets import AzimuthSet, FaultSet, LineSet, PlaneSet, SmallCircleSet
 from openstereo.core.density import DIGGLE_FISHER_MAX_N, diggle_fisher_k
+from openstereo.i18n import _
 from openstereo.project import CMAPS, LINESTYLES, MARKERS, Layer, Project, RoseStyle
 
 from . import attitude as A
@@ -47,14 +48,16 @@ class Report:
         self.skipped.append((item, msg))
 
     def text(self) -> str:
-        head = f"Imported {len(self.imported)} of {self.total} item(s)"
-        out = [head + (f" from {self.project}" if self.project else "") + ":"]
-        out += [f"  {n}" for n in self.imported] or ["  nothing"]
+        head = (_("Imported {n} of {total} item(s) from {project}:") if self.project else
+                _("Imported {n} of {total} item(s):")).format(n=len(self.imported), total=self.total,
+                                                              project=self.project)
+        out = [head]
+        out += [f"  {n}" for n in self.imported] or ["  " + _("nothing")]
         if self.skipped:
-            out.append(f"\nNot imported ({len(self.skipped)}):")
+            out.append("\n" + _("Not imported ({n}):").format(n=len(self.skipped)))
             out += [f"  • {i}: {m}" for i, m in self.skipped]
         if self.notes:
-            out.append("\nChanged, approximated or not carried over:")
+            out.append("\n" + _("Changed, approximated or not carried over:"))
             out += [f"  • {i}: {m}" for i, m in self.notes]
         return "\n".join(out)
 
@@ -92,10 +95,11 @@ def _marker(m, default, report=None, name=""):
         return m
     if m in MARKER_ALIASES:
         if report is not None:
-            report.note(name, f"marker {m!r} is not available in 3.0, replaced by {MARKER_ALIASES[m]!r}")
+            report.note(name, _("marker {old!r} is not available in 3.0, replaced by {new!r}").format(
+                old=m, new=MARKER_ALIASES[m]))
         return MARKER_ALIASES[m]
     if m and report is not None:
-        report.note(name, f"marker {m!r} is not available in 3.0, replaced by {default!r}")
+        report.note(name, _("marker {old!r} is not available in 3.0, replaced by {new!r}").format(old=m, new=default))
     return default
 
 
@@ -204,14 +208,14 @@ def _translate_rows(it: LegacyItem, rows, report: Report):
         except (ValueError, IndexError, TypeError, KeyError):
             bad += 1
     if bad:
-        report.note(name, f"{bad} of {len(rows) - empty} row(s) could not be read and were skipped "
-                          "(OpenStereo 2 skipped them too)")
+        report.note(name, _("{bad} of {n} row(s) could not be read and were skipped "
+                            "(OpenStereo 2 skipped them too)").format(bad=bad, n=len(rows) - empty))
     if normalised:
-        report.note(name, f"{normalised} value(s) with dip/plunge outside 0-90° turned to the equivalent "
-                          "lower-hemisphere attitude, as OpenStereo 2 plotted them")
+        report.note(name, _("{n} value(s) with dip/plunge outside 0-90° turned to the equivalent "
+                            "lower-hemisphere attitude, as OpenStereo 2 plotted them").format(n=normalised))
     if strike and not circular and (t == "line_data" or as_line) and t != "smallcircle_data":
-        report.note(name, "imported with 'strike' set: OpenStereo 2 added 90° to the trends of these lines, "
-                          "and so does the import")
+        report.note(name, _("imported with 'strike' set: OpenStereo 2 added 90° to the trends of these lines, "
+                            "and so does the import"))
     cols = list(zip(*out)) if out else []
     return [np.asarray(c, float) for c in cols], kept
 
@@ -242,9 +246,9 @@ def _levels(st, chk: dict, cs: dict, name, report, visible, same_units: bool):
     else:
         st.levels = "min-max"
         if visible and chk.get("customintervals"):
-            report.note(name, f"custom contour intervals {cs.get('intervals')!r} were in percent of the data "
-                              "in OpenStereo 2; 3.0 contours are in multiples of a uniform distribution, "
-                              "so minimum-to-maximum levels are used")
+            report.note(name, _("custom contour intervals {levels!r} were in percent of the data "
+                                "in OpenStereo 2; 3.0 contours are in multiples of a uniform distribution, "
+                                "so minimum-to-maximum levels are used").format(levels=cs.get("intervals")))
     nc = int(_f(cs.get("ncontours"), 10))
     st.n_levels = int(_clamp(nc - 1, 2, 30))  # OS2: ncontours levels = ncontours - 1 bands
     st.filled = bool(chk.get("fillcontours", True))
@@ -255,9 +259,9 @@ def _levels(st, chk: dict, cs: dict, name, report, visible, same_units: bool):
     elif isinstance(cmap, str) and cmap.removesuffix("_r") in CMAPS:
         st.cmap = cmap.removesuffix("_r")
         if visible:
-            report.note(name, f"colour map {cmap} not available, using {st.cmap} (not reversed)")
+            report.note(name, _("colour map {old} not available, using {new} (not reversed)").format(old=cmap, new=st.cmap))
     elif cmap and visible:
-        report.note(name, f"colour map {cmap} not available in 3.0, using {st.cmap}")
+        report.note(name, _("colour map {old} not available in 3.0, using {new}").format(old=cmap, new=st.cmap))
 
 
 def _apply_contours(lyr, it: LegacyItem, data, report: Report, colorbar: bool):
@@ -276,8 +280,8 @@ def _apply_contours(lyr, it: LegacyItem, data, report: Report, colorbar: bool):
         if n > DIGGLE_FISHER_MAX_N:
             auto_k = 2.0 * (n + 1) if n < 100 else 100.0
             if vis:
-                report.note(name, f"automatic k (Diggle & Fisher) not computed for {n} measurements; "
-                                  f"Robin & Jowett's k = {auto_k:g} used")
+                report.note(name, _("automatic k (Diggle & Fisher) not computed for {n} measurements; "
+                                    "Robin & Jowett's k = {k} used").format(n=n, k=f"{auto_k:g}"))
         else:
             auto_k = diggle_fisher_k(data.vectors)
     if chk.get("fisher", True):
@@ -287,9 +291,9 @@ def _apply_contours(lyr, it: LegacyItem, data, report: Report, colorbar: bool):
         if chk.get("autocount") and n <= DIGGLE_FISHER_MAX_N:  # stays automatic in 3.0
             st.k_rule = "diggle_fisher"
             if vis:
-                report.note(name, f"automatic Fisher k (Diggle & Fisher, as OpenStereo 2): k = {k:.1f}")
+                report.note(name, _("automatic Fisher k (Diggle & Fisher, as OpenStereo 2): k = {k}").format(k=f"{k:.1f}"))
         elif vis and k != st.k:
-            report.note(name, f"Fisher k = {k:g} outside the 3.0 range; {st.k:g} used")
+            report.note(name, _("Fisher k = {old} outside the 3.0 range; {new} used").format(old=f"{k:g}", new=f"{st.k:g}"))
     else:  # OS2 'Kamb' counting with a cone (auttitude count_kamb)
         if chk.get("autocount"):
             cos_t = (n - 1.0) / (n + 1.0) if chk.get("robinjowett", True) else 1.0 - 1.0 / auto_k
@@ -302,8 +306,9 @@ def _apply_contours(lyr, it: LegacyItem, data, report: Report, colorbar: bool):
             if 0.1 <= area <= 20.0:
                 st.method, st.area_percent = "cone_area", float(area)
                 if vis and abs(area - _f(calc.get("scperc"), 1.0)) > 0.05:
-                    report.note(name, f"OpenStereo 2's {calc.get('scperc')} % counting cone was a {angle:.1f}° cone, "
-                                      f"which covers {area:.2f} % of the hemisphere; imported as such")
+                    report.note(name, _("OpenStereo 2's {pct} % counting cone was a {angle}° cone, which covers "
+                                        "{area} % of the hemisphere; imported as such").format(
+                        pct=calc.get("scperc"), angle=f"{angle:.1f}", area=f"{area:.2f}"))
                 angle = None
         if angle is not None:
             st.method, st.angle_deg = "cone_angle", float(_clamp(angle, 1.0, 45.0))
@@ -312,7 +317,7 @@ def _apply_contours(lyr, it: LegacyItem, data, report: Report, colorbar: bool):
     st.line_width = float(_clamp(_f(line.get("linewidths"), st.line_width), 0.1, 5.0))
     st.colorbar = colorbar
     if vis and st.lines and not chk.get("solidline") and chk.get("gradientline", True):
-        report.note(name, "contour lines coloured by level (gradient) are drawn in one colour in 3.0")
+        report.note(name, _("contour lines coloured by level (gradient) are drawn in one colour in 3.0"))
 
 
 # ---------------------------------------------------------------- styles
@@ -347,8 +352,8 @@ def _apply_vector_styles(item, it: LegacyItem, report: Report, colorbar: bool):
         gc_colors = {i: _color(s.get(f"v{i}GC_settings", {}).get("colors"), getattr(st, f"color{i}"))
                      for i in planes}
         if ev.visible and any(c != getattr(st, f"color{i}") for i, c in gc_colors.items()):
-            report.note(name, "great circles of the eigenvectors are drawn in the colour of their "
-                              "eigenvector in 3.0")
+            report.note(name, _("great circles of the eigenvectors are drawn in the colour of their "
+                                "eigenvector in 3.0"))
     fi = _layer(item, "fisher")
     if fi is not None:  # OS2 'mean' (hidden plot, drawn whenever check_settings.meanpoint is on)
         fi.visible = bool(chk.get("meanpoint", False))
@@ -359,14 +364,14 @@ def _apply_vector_styles(item, it: LegacyItem, report: Report, colorbar: bool):
         st.color = _color(mp.get("c"), st.color)
         st.cone = False  # OS2 drew no confidence cone
         if fi.visible and chk.get("meanpointeiv", True):
-            report.note(name, "OpenStereo 2's mean was the mean of the data concentrated around the first "
-                              "eigenvector; 3.0 draws the Fisher mean")
+            report.note(name, _("OpenStereo 2's mean was the mean of the data concentrated around the first "
+                                "eigenvector; 3.0 draws the Fisher mean"))
     if chk.get("scaxis") or chk.get("sccirc"):
-        report.note(name, "the fitted small circle (cone fit) has no counterpart in 3.0")
+        report.note(name, _("the fitted small circle (cone fit) has no counterpart in 3.0"))
     _apply_rose(item, it, report)
     legend = {k: v for k, v in s.get("legend_settings", {}).items() if v}
     if legend:
-        report.note(name, "custom legend texts are not carried over: " + "; ".join(map(str, legend.values())))
+        report.note(name, _("custom legend texts are not carried over: ") + "; ".join(map(str, legend.values())))
 
 
 def _apply_rose(item, it: LegacyItem, report: Report):
@@ -397,15 +402,16 @@ def _apply_rose(item, it: LegacyItem, report: Report):
     st.show_mean = bool(rc.get("mean", True))
     if lyr.visible:
         if abs(st.bin_width - bw) > 1e-9:
-            report.note(name, f"rose bin width {bw:g}° not available, {st.bin_width:g}° used")
+            report.note(name, _("rose bin width {old}° not available, {new}° used").format(old=f"{bw:g}",
+                                                                                         new=f"{st.bin_width:g}"))
         if not standard:
-            report.note(name, "continuous (moving-window) rose drawn as a standard rose in 3.0")
+            report.note(name, _("continuous (moving-window) rose drawn as a standard rose in 3.0"))
         if rc.get("kite") or rc.get("lines") or not rc.get("petals", True):
-            report.note(name, "kite/line rose styles are drawn as petals in 3.0")
+            report.note(name, _("kite/line rose styles are drawn as petals in 3.0"))
         if rc.get("interval") and not (rc.get("360d") or rc.get("180d")):
-            report.note(name, "rose restricted to an azimuth interval: drawn full in 3.0")
+            report.note(name, _("rose restricted to an azimuth interval: drawn full in 3.0"))
         if rc.get("weightcolumn"):
-            report.note(name, "rose weighted by a data column: unweighted in 3.0")
+            report.note(name, _("rose weighted by a data column: unweighted in 3.0"))
 
 
 def _apply_small_circle_style(item, it: LegacyItem, report: Report, single=False):
@@ -423,9 +429,9 @@ def _apply_small_circle_style(item, it: LegacyItem, report: Report, single=False
     st.axis_marker = _marker(a.get("marker"), st.axis_marker)
     st.axis_size = float(_clamp(_f(a.get("ms"), st.axis_size), 1.0, 30.0))
     if axes and not circles:
-        report.note(it.display_name, "only the axes were shown in OpenStereo 2; 3.0 draws the circles too")
+        report.note(it.display_name, _("only the axes were shown in OpenStereo 2; 3.0 draws the circles too"))
     if not single and circles and s.get("check_settings", {}).get("fillsc", True):
-        report.note(it.display_name, "small circles were filled in OpenStereo 2; 3.0 draws their outlines")
+        report.note(it.display_name, _("small circles were filled in OpenStereo 2; 3.0 draws their outlines"))
 
 
 # ---------------------------------------------------------------- single items
@@ -467,7 +473,7 @@ def _single(project: Project, it: LegacyItem, report: Report):
         gc = _layer(item, "great_circles")
         gc.visible = True
         _line_style(gc.style, s.get("GC_settings", {}))
-        report.note(name, "3.0 has no great-circle arcs: imported as the whole great circle through both ends")
+        report.note(name, _("3.0 has no great-circle arcs: imported as the whole great circle through both ends"))
         return item
     if t == "singleline_data":
         if len(parts) < 2:
@@ -495,7 +501,7 @@ def _slope(item, it: LegacyItem, dd, dip, report: Report):
     shown = {k: it.plot(k) for k in ("Daylight Envelope", "Lateral Limits", "Plane Friction Cone",
                                      "Pole Friction Cone")}
     if lt is None:
-        report.note(name, "slope imported as a plane: the Kinematic analysis plugin is not loaded")
+        report.note(name, _("slope imported as a plane: the Kinematic analysis plugin is not loaded"))
         return
     st = lt.style()
     for k, v in (("face_dipdir", float(dd)), ("face_dip", float(_clamp(dip, 1.0, 90.0))),
@@ -510,9 +516,9 @@ def _slope(item, it: LegacyItem, dd, dip, report: Report):
         if hasattr(st, k):
             setattr(st, k, v)
     item.layers.append(Layer("slope", st, any(shown.values())))
-    report.note(name, "slope imported as a plane with a kinematic-analysis layer (slope face, friction "
-                      "cones and lateral limits drawn the 3.0 way, on poles); to test your joints, right-click "
-                      "their dataset > Add kinematic analysis (slope)")
+    report.note(name, _("slope imported as a plane with a kinematic-analysis layer (slope face, friction "
+                        "cones and lateral limits drawn the 3.0 way, on poles); to test your joints, right-click "
+                        "their dataset > Add kinematic analysis (slope)"))
 
 
 # ---------------------------------------------------------------- faults
@@ -546,9 +552,9 @@ def _sense_column(rows, kept, exclude, report: Report, name: str):
         vals = [_norm_sense(rows[k][c]).lower() for k in kept if c < len(rows[k])]
         vals = [v for v in vals if v]
         if vals and all(v[0] in _SENSE_CHARS and (len(v) == 1 or not v[:1].isdigit()) for v in vals):
-            report.note(name, f"the sense-of-slip column is not stored in this project (saved by OpenStereo 2 "
-                              f"before 2019); column {c + 1} holds sense codes and was used. (Current OpenStereo "
-                              f"2 would read column 1, its default, which holds the dip directions.)")
+            report.note(name, _("the sense-of-slip column is not stored in this project (saved by OpenStereo 2 "
+                                "before 2019); column {col} holds sense codes and was used. (Current OpenStereo "
+                                "2 would read column 1, its default, which holds the dip directions.)").format(col=c + 1))
             return c
     return None
 
@@ -569,15 +575,15 @@ def _sense_codes(raw_codes, report: Report, name: str) -> list:
             out.append("N")  # OS2 resolve_sense: anything else = as measured
             unknown[s] = unknown.get(s, 0) + 1
     if unknown:
-        report.note(name, "unrecognised sense codes " + ", ".join(f"{k!r} ×{v}" for k, v in unknown.items())
-                    + ": taken as measured (normal), as OpenStereo 2 did")
+        report.note(name, _("unrecognised sense codes {codes}: taken as measured (normal), as OpenStereo 2 did").format(
+            codes=", ".join(f"{k!r} ×{v}" for k, v in unknown.items())))
     if os2_differs:
-        report.note(name, f"codes {sorted(os2_differs)} mean reverse (R) and sinistral (L) in 3.0; OpenStereo 2 "
-                          "took them as measured")
+        report.note(name, _("codes {codes} mean reverse (R) and sinistral (L) in 3.0; OpenStereo 2 "
+                            "took them as measured").format(codes=sorted(os2_differs)))
     if any(x in ("D", "S", "d", "s", "3", "4") for x in out):
-        report.note(name, "strike-slip faults: OpenStereo 2 resolved dextral/sinistral slip the opposite way "
-                          "(os_math.resolve_sense); 3.0 uses the standard convention, so P/T, dihedra and "
-                          "inversions of these faults differ from OpenStereo 2 figures")
+        report.note(name, _("strike-slip faults: OpenStereo 2 resolved dextral/sinistral slip the opposite way "
+                            "(os_math.resolve_sense); 3.0 uses the standard convention, so P/T, dihedra and "
+                            "inversions of these faults differ from OpenStereo 2 figures"))
     return out
 
 
@@ -588,10 +594,10 @@ def _fault(project: Project, it: LegacyItem, built: dict, report: Report, colorb
     name = it.display_name
     p, l = built.get(ds.get("plane_id")), built.get(ds.get("line_id"))
     if p is None or l is None:
-        report.skip(name, "its plane or line dataset was not imported")
+        report.skip(name, _("its plane or line dataset was not imported"))
         return None
     if p.kind != "planes" or l.kind != "lines":
-        report.skip(name, "its plane/line datasets are not planes and lines")
+        report.skip(name, _("its plane/line datasets are not planes and lines"))
         return None
     rows = l.rows
     if p.source == l.source:  # same file read the same way: pair by row
@@ -606,16 +612,16 @@ def _fault(project: Project, it: LegacyItem, built: dict, report: Report, colorb
         ip = il = np.arange(m)
         lrow = l.kept[:m]
         if len(p.kept) != len(l.kept):
-            report.note(name, f"planes ({len(p.kept)}) and lines ({len(l.kept)}) differ in number; paired by "
-                              "position as OpenStereo 2 did")
+            report.note(name, _("planes ({np}) and lines ({nl}) differ in number; paired by "
+                                "position as OpenStereo 2 did").format(np=len(p.kept), nl=len(l.kept)))
     if not len(ip):
-        report.skip(name, "no row has both a valid plane and a valid line")
+        report.skip(name, _("no row has both a valid plane and a valid line"))
         return None
     as_measured = "N"
     if not ds.get("sense", True):
         sense = ["U"] * len(ip)
-        report.note(name, "faults without sense of slip: unknown sense in 3.0 (plotted, excluded from P/T, "
-                          "dihedra and inversions)")
+        report.note(name, _("faults without sense of slip: unknown sense in 3.0 (plotted, excluded from P/T, "
+                            "dihedra and inversions)"))
     else:
         col = None
         if "sensecolumn" in raw_ds and raw_ds.get("sensecolumncheck", True):
@@ -625,13 +631,13 @@ def _fault(project: Project, it: LegacyItem, built: dict, report: Report, colorb
             col = _sense_column(rows, lrow, kw, report, name)
         if col is None:
             sense = [as_measured] * len(ip)
-            report.note(name, "no sense-of-slip column: the slickenlines are taken as measured (hanging-wall "
-                              "slip, i.e. normal faults), as OpenStereo 2 did")
+            report.note(name, _("no sense-of-slip column: the slickenlines are taken as measured (hanging-wall "
+                                "slip, i.e. normal faults), as OpenStereo 2 did"))
         else:
             sense = _sense_codes([rows[k][col] if col < len(rows[k]) else "" for k in lrow], report, name)
     if ds.get("invertsense"):
         sense = [_INVERT[_canon(x)] for x in sense]
-        report.note(name, "'invert sense' of OpenStereo 2 applied to the sense codes")
+        report.note(name, _("'invert sense' of OpenStereo 2 applied to the sense codes"))
     dd, dip = p.a[ip], p.b[ip]
     tr, pl = l.a[il], l.b[il]
     n_up = np.c_[np.sin(np.radians(dip)) * np.sin(np.radians(dd)), np.sin(np.radians(dip)) * np.cos(np.radians(dd)),
@@ -644,12 +650,14 @@ def _fault(project: Project, it: LegacyItem, built: dict, report: Report, colorb
         lim = _f(ds.get("filterangle"), 20.0)
         keep &= np.abs(np.sum(n_up * lv, axis=1)) <= math.sin(math.radians(lim))
         if (~keep).any():
-            report.note(name, f"{int((~keep).sum())} of {len(keep)} fault(s) with the slickenline more than "
-                              f"{lim:g}° off the plane excluded, as OpenStereo 2 did (its 'filter angle' option)")
+            report.note(name, _("{n} of {total} fault(s) with the slickenline more than {angle}° off the plane "
+                                "excluded, as OpenStereo 2 did (its 'filter angle' option)").format(
+                n=int((~keep).sum()), total=len(keep), angle=f"{lim:g}"))
     elif (~keep).any():
-        report.note(name, f"{int((~keep).sum())} fault(s) with the slickenline perpendicular to the plane excluded")
+        report.note(name, _("{n} fault(s) with the slickenline perpendicular to the plane excluded").format(
+            n=int((~keep).sum())))
     if not keep.any():
-        report.skip(name, "no fault left after excluding slickenlines off their planes")
+        report.skip(name, _("no fault left after excluding slickenlines off their planes"))
         return None
     idx = np.flatnonzero(keep)
     data = FaultSet(dd[idx], dip[idx], tr[idx], pl[idx], tuple(sense[i] for i in idx))
@@ -679,8 +687,8 @@ def _fault(project: Project, it: LegacyItem, built: dict, report: Report, colorb
         st.line_width = float(_clamp(_f(line.get("linewidths"), st.line_width), 0.1, 5.0))
         st.colorbar = colorbar
         if dh.visible:
-            report.note(name, "right dihedra in 3.0 are in percent of compressional dihedra (0-100); OpenStereo 2 "
-                              "plotted a centred count, so the colour scale differs")
+            report.note(name, _("right dihedra in 3.0 are in percent of compressional dihedra (0-100); OpenStereo 2 "
+                                "plotted a centred count, so the colour scale differs"))
     ps = _layer(item, "paleostress")
     if ps is not None:
         ps.visible = it.plot("Michael")
@@ -690,7 +698,7 @@ def _fault(project: Project, it: LegacyItem, built: dict, report: Report, colorb
             setattr(ps.style, f"color{i}", _color(s.get(f"m{i}point_settings", {}).get("c"),
                                                   getattr(ps.style, f"color{i}")))
         if ps.visible and not all(chk.get(f"m{i}point", True) for i in (1, 2, 3)):
-            report.note(name, "OpenStereo 2 showed only some stress axes; 3.0 shows all three")
+            report.note(name, _("OpenStereo 2 showed only some stress axes; 3.0 shows all three"))
     return item
 
 
@@ -728,7 +736,7 @@ def _apply_view(project: Project, legacy: LegacyProject, report: Report):
         v.rotation = (R3 @ R2 @ R1).tolist()  # OS2 projection_models: x=E, y=N, z=up; v_disp = R v
     meta = [f"{k}: {g[k]}" for k in ("title", "author", "description") if g.get(k)]
     if meta:
-        report.note("Project", "title/author/description have no place in 3.0 projects — " + " | ".join(meta))
+        report.note(_("Project"), _("title/author/description have no place in 3.0 projects — ") + " | ".join(meta))
 
 
 def convert(legacy: LegacyProject, files: dict, report: Report | None = None) -> tuple[Project, Report]:
@@ -760,7 +768,8 @@ def convert(legacy: LegacyProject, files: dict, report: Report | None = None) ->
             elif it.data_type in DATA_TYPES:
                 f = files.get(idx)
                 if f is None:
-                    report.skip(name, f"data file not found ({it.path})" if it.path else "no data file")
+                    report.skip(name, _("data file not found ({path})").format(path=it.path) if it.path
+                                else _("no data file"))
                     continue
                 raw, fname = f
                 notes: list = []
@@ -773,11 +782,11 @@ def convert(legacy: LegacyProject, files: dict, report: Report | None = None) ->
                 for n in notes:
                     report.note(name, n)
                 if not rows:
-                    report.skip(name, f"{fname}: no data rows")
+                    report.skip(name, _("{file}: no data rows").format(file=fname))
                     continue
                 data, kept = _vector_dataset(it, rows, report)
                 if data is None:
-                    report.skip(name, f"{fname}: none of its {len(rows)} row(s) could be read")
+                    report.skip(name, _("{file}: none of its {n} row(s) could be read").format(file=fname, n=len(rows)))
                     continue
                 item = project.add(name, data, {"path": str(it.path), "file": fname,
                                                 "imported_from": legacy.path.name})
@@ -796,7 +805,7 @@ def convert(legacy: LegacyProject, files: dict, report: Report | None = None) ->
                               (fname, hash(raw), key[2]), used)
                     built[it.id] = b
             else:
-                report.skip(name, f"unknown OpenStereo 2 item type {it.data_type!r}")
+                report.skip(name, _("unknown OpenStereo 2 item type {type!r}").format(type=it.data_type))
                 continue
         except ValueError as exc:
             report.skip(name, str(exc))
@@ -813,15 +822,15 @@ def convert(legacy: LegacyProject, files: dict, report: Report | None = None) ->
         if item is not None:
             order.append((idx, item))
     order.sort(key=lambda x: x[0])
-    project.items[:] = [item for _, item in order]
+    project.items[:] = [item for _key, item in order]
     for idx, item in order:
         it = legacy.items[idx]
         item.visible = it.checked
         hidden += not it.checked
         report.imported.append(it.display_name)
     if legacy.n_groups:
-        report.note("Project", f"{legacy.n_groups} group(s): 3.0 has no groups, so their items are listed as "
-                               "'group / item' (hidden if the group was unchecked)")
+        report.note(_("Project"), _("{n} group(s): 3.0 has no groups, so their items are listed as "
+                                    "'group / item' (hidden if the group was unchecked)").format(n=legacy.n_groups))
     if hidden:
-        report.note("Project", f"{hidden} item(s) were unchecked in OpenStereo 2 and are hidden here")
+        report.note(_("Project"), _("{n} item(s) were unchecked in OpenStereo 2 and are hidden here").format(n=hidden))
     return project, report

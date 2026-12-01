@@ -4,6 +4,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..core.circular import bins_in_half, circular_stats, rose_histogram
+from ..i18n import N_, _
 from ..project import Project
 
 __all__ = ["RoseRenderer", "rose_azimuths", "rose_values"]
@@ -16,19 +17,19 @@ def rose_azimuths(item, style) -> tuple[np.ndarray, bool, str]:
     if d.kind == "planes" or d.kind == "faults":
         dd = d.dipdir
         if q in ("auto", "strike"):
-            az, axial, what = (dd - 90.0) % 360.0, True, "strike"
+            az, axial, what = (dd - 90.0) % 360.0, True, N_("strike")
         elif q == "dipdir":
-            az, axial, what = dd, False, "dip direction"
+            az, axial, what = dd, False, N_("dip direction")
         else:
             raise ValueError(f"'{q}' is not available for planes")
     elif d.kind == "lines":
         if q not in ("auto", "trend"):
             raise ValueError(f"'{q}' is not available for lines")
-        az, axial, what = d.trend, False, "trend"
+        az, axial, what = d.trend, False, N_("trend")
     elif d.kind == "azimuths":
         if q not in ("auto", "trend"):
             raise ValueError(f"'{q}' is not available for azimuth data")
-        az, axial, what = d.azimuth, True, "azimuth"
+        az, axial, what = d.azimuth, True, N_("azimuth")
     else:
         raise ValueError(f"no rose diagram for {d.kind}")
     if style.axial == "axial":
@@ -42,9 +43,9 @@ def rose_dips(item) -> tuple[np.ndarray, str] | None:
     """Dip (planes, faults) or plunge (lines) for the quadrant diagram."""
     d = item.data
     if d.kind in ("planes", "faults"):
-        return np.asarray(d.dip), "dip"
+        return np.asarray(d.dip), N_("dip")
     if d.kind == "lines":
-        return np.asarray(d.plunge), "plunge"
+        return np.asarray(d.plunge), N_("plunge")
     return None
 
 
@@ -72,7 +73,7 @@ def rose_values(item, style):
     # data every measurement appears once in each half of the rose
     pct = 100.0 * vals / total
     cs = circular_stats(az, axial, weights=w)
-    mode = "count" if w is None else ("length-weighted" if style.weight == "length" else "Terzaghi-weighted")
+    mode = N_("count") if w is None else (N_("length-weighted") if style.weight == "length" else N_("Terzaghi-weighted"))
     return edges, pct, cs, axial, what, mode
 
 
@@ -106,15 +107,16 @@ class RoseRenderer:
         handles = []
         info = []
         layers = self.layers(project)
-        scales = {lyr.style.scale for _, lyr in layers}
+        scales = {lyr.style.scale for _item, lyr in layers}
         if len(scales) > 1:
-            self.errors.append("Rose layers use different petal scales (linear / equal area): "
-                               "radii are not comparable - use the same scale for all.")
+            self.errors.append(_("Rose layers use different petal scales (linear / equal area): "
+                                 "radii are not comparable - use the same scale for all."))
         area = (scales.pop() if len(scales) == 1 else "area") == "area"
         for item, lyr in layers:
             st = lyr.style
             try:
                 edges, pct, cs, axial, what, wlabel = rose_values(item, st)
+                what, wlabel = _(what), _(wlabel)
             except ValueError as exc:
                 self.errors.append(f"{item.name}: {exc}")
                 continue
@@ -122,8 +124,8 @@ class RoseRenderer:
             keep = bins_in_half(edges, bw, st.half)
             r = np.sqrt(pct) if area else pct
             width = np.radians(bw)
-            half_txt = {"full": "", "upper": ", N half", "lower": ", S half", "right": ", E half",
-                        "left": ", W half"}[st.half]
+            half_txt = {"full": "", "upper": _(", N half"), "lower": _(", S half"), "right": _(", E half"),
+                        "left": _(", W half")}[st.half]
             n = len(item.data)
             bars = ax.bar(np.radians(edges[keep]) + width / 2, r[keep], width=width, bottom=0.0,
                           color=st.facecolor, edgecolor=st.edgecolor, alpha=st.alpha, linewidth=0.7,
@@ -131,8 +133,9 @@ class RoseRenderer:
             handles.append(bars)
             if keep.any():
                 rmax = max(rmax, float(r[keep].max()))
-            info.append(f"{item.name} ({what}, {wlabel}): mean = {cs.mean:05.1f}°"
-                        f"{' (axial)' if axial else ''}, R̄ = {cs.mean_resultant:.2f}")
+            info.append(_("{name} ({what}, {weight}): mean = {mean}°").format(
+                name=item.name, what=what, weight=wlabel, mean=f"{cs.mean:05.1f}")
+                + (_(" (axial)") if axial else "") + f", R̄ = {cs.mean_resultant:.2f}")
             if st.show_mean:
                 for m in ([cs.mean, cs.mean + 180.0] if axial else [cs.mean]):
                     if st.half == "full" or bins_in_half(np.array([m - bw / 2]), bw, st.half)[0]:
@@ -178,7 +181,7 @@ class RoseRenderer:
             edges = np.arange(0.0, 90.0 + 1e-9, bw)
             if edges[-1] < 90.0:
                 edges = np.append(edges, 90.0)
-            counts, _ = np.histogram(np.clip(dips, 0.0, 90.0), bins=edges)
+            counts, _edges = np.histogram(np.clip(dips, 0.0, 90.0), bins=edges)
             pct = 100.0 * counts / len(dips)
             r = np.sqrt(pct) if area else pct
             widths = np.radians(np.diff(edges))
@@ -193,4 +196,4 @@ class RoseRenderer:
         qa.set_yticklabels([])
         for r, t in zip(rt, ticks_pct):  # labels along the vertical (90 deg) edge
             qa.text(np.radians(90.0), r, f"{t:.0f}%", fontsize=fs - 2, ha="right", va="top")
-        qa.set_title("Dip / plunge", fontsize=fs, pad=8)
+        qa.set_title(_("Dip / plunge"), fontsize=fs, pad=8)

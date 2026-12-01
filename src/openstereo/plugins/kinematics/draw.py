@@ -10,9 +10,11 @@ from matplotlib.lines import Line2D
 from openstereo.core.geometry import great_circle_points, lower_great_circles, project_polylines, small_circle_points
 from openstereo.core.orientation import line_to_vector, plane_to_pole, vector_to_line
 
+from openstereo.i18n import N_, _
+
 from .analysis import equivalent_face, kinematic_analysis
 
-SHORT = {1: "zone 1", 2: "zone 2", 3: "zone 3, oblique"}
+SHORT = {1: N_("zone 1"), 2: N_("zone 2"), 3: N_("zone 3, oblique")}
 DOWN = np.array([0.0, 0.0, -1.0])
 
 
@@ -43,8 +45,9 @@ def draw(renderer, item, layer, view, z, fs):
     face = plane_to_pole(eq_dd, eq_dip)
     X, Y = lower_great_circles(face[None], view)
     (hh,) = ax.plot(X, Y, color=st.face_color, lw=1.8, zorder=z,
-                    label=f"{item.name}: slope {st.face_dipdir:03.0f}/{st.face_dip:02.0f}, φ {st.friction:g}°, "
-                          f"±{st.lateral_limit:g}°")
+                    label=_("{name}: slope {face}, φ {phi}°, ±{limit}°").format(
+                        name=item.name, face=f"{st.face_dipdir:03.0f}/{st.face_dip:02.0f}", phi=f"{st.friction:g}",
+                        limit=f"{st.lateral_limit:g}"))
     h.append(hh)
     if st.show_planar or st.show_wedge:
         res = kinematic_analysis(d.dipdir, d.dip, p, st.max_pairs, np.random.default_rng(st.seed))
@@ -72,16 +75,18 @@ def draw(renderer, item, layer, view, z, fs):
         X, Y = view.project_axes(d.vectors[crit])
         (hh,) = ax.plot(X, Y, ls="none", marker="o", ms=st.size, mfc=st.planar_color, mec="black",
                         mew=0.3, zorder=z + 120, clip_on=False,
-                        label=f"   planar sliding: {crit.sum()}/{len(crit)} ({100 * crit.mean():.1f}%)"
-                              + (" [face dip, Wyllie & Mah]" if st.planar_criterion == "face_dip" else ""))
+                        label="   " + _("planar sliding: {n}/{total} ({pct}%)").format(
+                            n=crit.sum(), total=len(crit), pct=f"{100 * crit.mean():.1f}")
+                              + (_(" [face dip, Wyllie & Mah]") if st.planar_criterion == "face_dip" else ""))
         h.append(hh)
     if st.show_wedge:
         X, Y = project_polylines(small_circle_points(DOWN, 90.0 - st.friction), view, axial=True)
         ax.plot(X, Y, color=st.wedge_color, lw=0.8, ls=":", zorder=z)
         X, Y = view.project_axes(res.wedge_lines) if len(res.wedge_lines) else ([], [])
-        lab = (f"   wedge sliding: {len(res.wedge_pairs)}/{res.n_pairs_tested} intersections "
-               f"({100 * len(res.wedge_pairs) / max(1, res.n_pairs_tested):.1f}%)"
-               + (" [sampled]" if res.pairs_sampled else ""))
+        lab = ("   " + _("wedge sliding: {n}/{total} intersections ({pct}%)").format(
+            n=len(res.wedge_pairs), total=res.n_pairs_tested,
+            pct=f"{100 * len(res.wedge_pairs) / max(1, res.n_pairs_tested):.1f}")
+               + (_(" [sampled]") if res.pairs_sampled else ""))
         (hh,) = ax.plot(X, Y, ls="none", marker="^", ms=st.size * 0.8, mfc=st.wedge_color, mec="none",
                         alpha=0.6, zorder=z + 0.4, clip_on=False, label=lab)
         h.append(hh)
@@ -95,7 +100,8 @@ def draw(renderer, item, layer, view, z, fs):
         X, Y = view.project_axes(d.vectors[crit]) if crit.any() else ([], [])
         (hh,) = ax.plot(X, Y, ls="none", marker="s", ms=st.size, mfc=st.toppling_color, mec="black",
                         mew=0.3, zorder=z + 120, clip_on=False,
-                        label=f"   flexural toppling: {crit.sum()}/{len(crit)} ({100 * crit.mean():.1f}%)")
+                        label="   " + _("flexural toppling: {n}/{total} ({pct}%)").format(
+                            n=crit.sum(), total=len(crit), pct=f"{100 * crit.mean():.1f}"))
         h.append(hh)
     if st.show_direct:
         h += _direct(ax, st, d, view, z)
@@ -126,9 +132,10 @@ def _direct(ax, st, d, view, z) -> list:
             ax.plot(X, Y, ls="none", marker="^", ms=st.size, mfc=colors[zn], mec="none", alpha=0.8,
                     zorder=z + 0.3, clip_on=False)
             handles.append(Line2D([], [], ls="none", marker="^", ms=st.size + 2, mfc=colors[zn], mec="none",
-                                  label=f"   direct toppling, intersections {SHORT[zn]}: {int(sel.sum())}/{k} "
-                                        f"({100 * sel.sum() / max(1, k):.1f}%)"
-                                        + (" [sampled]" if res.sampled else "")))
+                                  label="   " + _("direct toppling, intersections {zone}: {n}/{total} ({pct}%)").format(
+                                      zone=_(SHORT[zn]), n=int(sel.sum()), total=k,
+                                      pct=f"{100 * sel.sum() / max(1, k):.1f}")
+                                        + (_(" [sampled]") if res.sampled else "")))
     if st.base_planes:
         for zn in zones:
             sel = res.pole_zone == zn
@@ -136,13 +143,13 @@ def _direct(ax, st, d, view, z) -> list:
             # above the poles of the dataset (points are drawn at z ~300)
             ax.plot(X, Y, ls="none", marker="D", ms=st.size, mfc=colors[zn], mec="black", mew=0.4,
                     zorder=z + 120, clip_on=False)
-            kind = "sliding" if zn == 1 else "release only"
+            kind = _("sliding") if zn == 1 else _("release only")
             handles.append(Line2D([], [], ls="none", marker="D", ms=st.size + 1, mfc=colors[zn], mec="black",
-                                  label=f"   direct toppling, base planes {SHORT[zn]} ({kind}): "
-                                        f"{int(sel.sum())}/{res.n_planes} "
-                                        f"({100 * sel.sum() / max(1, res.n_planes):.1f}%)"))
+                                  label="   " + _("direct toppling, base planes {zone} ({kind}): {n}/{total} ({pct}%)").format(
+                                      zone=_(SHORT[zn]), kind=kind, n=int(sel.sum()), total=res.n_planes,
+                                      pct=f"{100 * sel.sum() / max(1, res.n_planes):.1f}")))
     return handles
 
 
 def draw3d(renderer, item, layer):
-    raise ValueError("the kinematic analysis is shown on the stereonet only")
+    raise ValueError(_("the kinematic analysis is shown on the stereonet only"))

@@ -10,6 +10,7 @@ from matplotlib.lines import Line2D
 
 from openstereo.core.geometry import project_direction_polylines, project_polylines, small_circle_points
 from openstereo.core.orientation import vector_to_line
+from openstereo.i18n import _
 from openstereo.plotting.markers import UNFILLED_MARKERS, edge_for
 from openstereo.plotting.view3d import TraceStyle
 
@@ -42,28 +43,29 @@ def draw_directions(r, item, layer, view, z, fs):
         for x, y, nm in zip(X, Y, d.names):
             ax.annotate(nm, (x, y), xytext=(3, 3), textcoords="offset points", fontsize=fs - 2,
                         color="#333333", zorder=z + 0.5)
-    what = "VGPs" if d.coords == "vgp" else "directions"
-    hemi = "upper" if view.hemisphere == "lower" else "lower"
+    what = _("VGPs") if d.coords == "vgp" else _("directions")
     handles = [Line2D([], [], ls="none", marker=st.marker, ms=st.size, mfc=st.color,
-                      mec=edge_for(st.marker, st.color, st.edgecolor), label=f"{item.name} ({what}, n = {len(d)})")]
+                      mec=edge_for(st.marker, st.color, st.edgecolor),
+                      label=_("{name} ({what}, n = {n})").format(name=item.name, what=what, n=len(d)))]
     if st.open_upper and (~shown).any():
-        sign = "negative latitude" if d.coords == "vgp" else f"{hemi} hemisphere"
+        sign = (_("negative latitude") if d.coords == "vgp" else
+                _("upper hemisphere") if view.hemisphere == "lower" else _("lower hemisphere"))
         if st.marker in UNFILLED_MARKERS:
             handles.append(Line2D([], [], ls="none", marker=st.marker, ms=st.size, mec=st.color, alpha=0.45,
-                                  label=f"   faded: {sign}"))
+                                  label="   " + _("faded: {what}").format(what=sign)))
         else:
             handles.append(Line2D([], [], ls="none", marker=st.marker, ms=st.size, mfc="white", mec=st.color,
-                                  label=f"   open: {sign}"))
+                                  label="   " + _("open: {what}").format(what=sign)))
     if st.color_by_polarity and len(d) >= 3 and d.coords != "vgp":
         handles.append(Line2D([], [], ls="none", marker=st.marker, ms=st.size, mfc=st.mode2_color,
-                              mec=edge_for(st.marker, st.mode2_color, st.edgecolor), label="   mode 2 (opposite polarity)"))
+                              mec=edge_for(st.marker, st.mode2_color, st.edgecolor), label="   " + _("mode 2 (opposite polarity)")))
     return handles
 
 def draw_mean(r, item, layer, view, z, fs):
     d, st, ax = item.data, layer.style, r.ax
     groups = d.fisher_groups(st.confidence, st.polarity)
     if not groups:
-        raise ValueError("Fisher statistics need at least 2 directions")
+        raise ValueError(_("Fisher statistics need at least 2 directions"))
     handles = []
     conf = f"{100 * st.confidence:g}"
     for lab, idx, f in groups:
@@ -72,10 +74,11 @@ def draw_mean(r, item, layer, view, z, fs):
                 mec=st.color if not shown[0] else edge_for(st.marker, st.color, "black"), mew=0.8 if shown[0] else 1.4,
                 zorder=z + 0.5, clip_on=False)
         if d.coords == "vgp":
-            txt = (f"{item.name} mean pole{'' if lab == 'all' else ' (' + lab + ')'}: "
-                   f"lat {f.inc:+.1f}°, lon {f.dec:.1f}°E, A{conf} = {_alpha_txt(f.alpha)}, K = {f.k:.1f}, N = {f.n}")
+            txt = (_("{name} mean pole").format(name=item.name) + ("" if lab == "all" else f" ({_(lab)})") + ": "
+                   + _("lat {lat}°, lon {lon}°E").format(lat=f"{f.inc:+.1f}", lon=f"{f.dec:.1f}")
+                   + f", A{conf} = {_alpha_txt(f.alpha)}, K = {f.k:.1f}, N = {f.n}")
         else:
-            txt = (f"{item.name} {lab}: D/I = {f.dec:05.1f}/{f.inc:+05.1f}, α{conf} = {_alpha_txt(f.alpha)}, "
+            txt = (f"{item.name} {_(lab)}: D/I = {f.dec:05.1f}/{f.inc:+05.1f}, α{conf} = {_alpha_txt(f.alpha)}, "
                    f"k = {f.k:.1f}, N = {f.n}")
         handles.append(Line2D([], [], ls="none", marker=st.marker, ms=st.size, mfc=st.color,
                               mec=edge_for(st.marker, st.color, "black"), label=txt))
@@ -86,7 +89,7 @@ def draw_mean(r, item, layer, view, z, fs):
     return handles
 
 def _alpha_txt(a: float) -> str:
-    return f"{a:.1f}°" if a <= 90 else "> 90° (undefined)"
+    return f"{a:.1f}°" if a <= 90 else _("> 90° (undefined)")
 
 def draw_ams_axes(r, item, layer, view, z, fs):
     d, st, ax = item.data, layer.style, r.ax
@@ -115,13 +118,14 @@ def draw_ams_mean(r, item, layer, view, z, fs):
             t, p = vector_to_line(V[i])
             s1, a1, s2, a2 = h.ellipse(i)
             handles.append(Line2D([], [], ls="none", marker="s", ms=8, mfc=cols[i], mec="black",
-                                  label=f"{item.name} mean k{i + 1} {float(t):05.1f}/{float(p):04.1f}, "
-                                        f"95 %: {s1:.1f}° × {s2:.1f}°"))
+                                  label=_("{name} mean k{i} {attitude}, 95 %: {a}° × {b}°").format(
+                                      name=item.name, i=i + 1, attitude=f"{float(t):05.1f}/{float(p):04.1f}",
+                                      a=f"{s1:.1f}", b=f"{s2:.1f}")))
             if st.ellipses:
                 X, Y = project_polylines(ellipse_points(V[i], s1, a1, s2, a2), view, axial=True)
                 ax.plot(X, Y, color=cols[i], lw=1.4, zorder=z, clip_on=False)
         handles.append(Line2D([], [], ls="none", label=f"   Hext: F {h.F:.1f} / {h.F_crit:.2f} "
-                              f"({'anisotropic' if h.anisotropic else 'isotropic'}); "
+                              f"({_('anisotropic') if h.anisotropic else _('isotropic')}); "
                               f"F12 {h.F12:.1f}, F23 {h.F23:.1f} / {h.F12_crit:.2f}"))
     else:
         b = d.bootstrap(st.n_boot, st.seed, 0.95)
@@ -139,7 +143,8 @@ def draw_ams_mean(r, item, layer, view, z, fs):
             handles.append(Line2D([], [], ls="none", marker="s", ms=8, mfc=cols[i], mec="black",
                                   label=f"{item.name} k{i + 1} {float(t):05.1f}/{float(p):04.1f}, "
                                         f"Kent 95 %: {e.zeta:.1f}° × {e.eta:.1f}°"))
-        handles.append(Line2D([], [], ls="none", label=f"   bootstrap: {b.n_boot} replicates, seed {b.seed}"))
+        handles.append(Line2D([], [], ls="none", label="   " + _("bootstrap: {n} replicates, seed {seed}").format(
+            n=b.n_boot, seed=b.seed)))
     for i in range(3):
         X, Y = view.project_axes(V[i])
         ax.plot([X], [Y], ls="none", marker="s", ms=st.size, mfc=cols[i], mec="black", mew=1.0,
@@ -152,15 +157,16 @@ def draw_ams_mean(r, item, layer, view, z, fs):
 # ------------------------------------------------------------------ 3-D view
 def draw3d_directions(r, item, layer):
     d, st = item.data, layer.style
-    return r.directions(d.vectors, st, f"{item.name} ({'VGPs' if d.coords == 'vgp' else 'directions'})")
+    return r.directions(d.vectors, st, _("{name} ({what}, n = {n})").format(
+        name=item.name, what=_("VGPs") if d.coords == "vgp" else _("directions"), n=len(d)))
 
 
 def draw3d_mean(r, item, layer):
     d, st = item.data, layer.style
     out = []
-    for lab, _, f in d.fisher_groups(st.confidence, st.polarity):
+    for lab, _idx, f in d.fisher_groups(st.confidence, st.polarity):
         out += r.directions(f.mean[None, :], TraceStyle(st.color, 1.0, "-", 1.0, marker=st.marker, size=st.size),
-                            f"{item.name} mean ({lab})")
+                            _("{name} mean ({group})").format(name=item.name, group=_(lab)))
     return out
 
 
@@ -186,4 +192,4 @@ def draw3d_ams_mean(r, item, layer):
     V = d.hext.V if st.method == "hext" else np.array([e.mean for e in d.bootstrap(st.n_boot, st.seed,
                                                                                   0.95).ellipses])
     return r.arrows(V, [st.k1_color, st.k2_color, st.k3_color], ["k1", "k2", "k3"], lw=2.5,
-                    name=f"{item.name} mean")
+                    name=_("{name} mean").format(name=item.name))

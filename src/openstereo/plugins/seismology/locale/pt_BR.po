@@ -1,0 +1,593 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: OpenStereo seismology\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: pt_BR\n"
+"X-Language-Name: Português (Brasil)\n"
+
+#: __init__.py
+msgid "Seismology"
+msgstr "Sismologia"
+
+#: __init__.py
+msgid "Earthquake focal mechanisms: GCMT NDK and ISC import, beach balls, Kaverina and Hudson diagrams, Kagan clusters, first-motion polarity fit, GMT meca export."
+msgstr "Mecanismos focais de terremotos: importação GCMT NDK e ISC, bolas de praia, diagramas de Kaverina e de Hudson, agrupamentos de Kagan, ajuste de polaridades do primeiro movimento, exportação para o meca do GMT."
+
+#: __init__.py
+msgid "dips must be between 0 and 90 degrees (strike with the plane dipping to its right)"
+msgstr "os mergulhos devem estar entre 0 e 90 graus (direção com o plano mergulhando para a direita)"
+
+#: __init__.py
+msgid "rakes must be between -180 and 180 (or 0-360) degrees"
+msgstr "os rakes devem estar entre -180 e 180 (ou 0-360) graus"
+
+#: __init__.py
+msgid "Focal mechanisms"
+msgstr "Mecanismos focais"
+
+#: __init__.py
+#, python-brace-format
+msgid "{n} events; fault planes used: nodal plane 1 for {n1}, plane 2 for {n2}"
+msgstr "{n} eventos; planos de falha usados: plano nodal 1 em {n1}, plano 2 em {n2}"
+
+#: __init__.py
+msgid "Authors"
+msgstr "Autores"
+
+#: __init__.py
+#, python-brace-format
+msgid "{lo} – {hi} (median {median})"
+msgstr "{lo} – {hi} (mediana {median})"
+
+#: __init__.py
+msgid "Centroid depth (km)"
+msgstr "Profundidade do centroide (km)"
+
+#: __init__.py
+msgid "Rupture classes (Álvarez-Gómez 2019)"
+msgstr "Classes de ruptura (Álvarez-Gómez 2019)"
+
+#: __init__.py
+msgid "Stress regimes (Zoback 1992, WSM)"
+msgstr "Regimes de tensão (Zoback 1992, WSM)"
+
+#: __init__.py
+#, python-brace-format
+msgid "median {median}, max {max} (0 = pure double couple, 0.5 = pure CLVD)"
+msgstr "mediana {median}, máx. {max} (0 = duplo binário puro, 0,5 = CLVD puro)"
+
+#: __init__.py
+msgid "Focal mechanisms - strike / dip / rake (Aki & Richards)"
+msgstr "Mecanismos focais - direção / mergulho / rake (Aki & Richards)"
+
+#: __init__.py
+msgid "Strike"
+msgstr "Direção"
+
+#: __init__.py
+msgid "Dip"
+msgstr "Mergulho"
+
+#: __init__.py
+msgid "Rake"
+msgstr "Rake"
+
+#: __init__.py
+msgid "Focal mechanisms - strike / dip / rake / magnitude"
+msgstr "Mecanismos focais - direção / mergulho / rake / magnitude"
+
+#: __init__.py
+msgid "Magnitude"
+msgstr "Magnitude"
+
+#: __init__.py
+msgid "Focal mechanisms, GCMT NDK (*.ndk)"
+msgstr "Mecanismos focais, GCMT NDK (*.ndk)"
+
+#: __init__.py
+msgid "File"
+msgstr "Arquivo"
+
+#: __init__.py
+msgid "Import &focal mechanisms (GCMT NDK, ISC CSV)…"
+msgstr "Importar mecanismos &focais (GCMT NDK, ISC CSV)…"
+
+#: __init__.py
+msgid "Fit focal mechanism to first-motion &polarities…"
+msgstr "Ajustar mecanismo focal às &polaridades do primeiro movimento…"
+
+#: __init__.py
+msgid "Swap nodal planes (fault <-> auxiliary)"
+msgstr "Trocar os planos nodais (falha <-> auxiliar)"
+
+#: __init__.py
+msgid "Datasets from Kagan clusters…"
+msgstr "Conjuntos a partir dos agrupamentos de Kagan…"
+
+#: __init__.py
+msgid "Export for GMT (meca)…"
+msgstr "Exportar para o GMT (meca)…"
+
+#: __init__.py
+msgid "Use the nodal planes chosen by this inversion as fault planes"
+msgstr "Usar os planos nodais escolhidos por esta inversão como planos de falha"
+
+#: focal.py
+msgid "normal"
+msgstr "normal"
+
+#: focal.py
+msgid "strike-slip"
+msgstr "transcorrente"
+
+#: focal.py
+msgid "reverse"
+msgstr "reversa"
+
+#: focal.py
+msgid "normal - strike-slip"
+msgstr "normal - transcorrente"
+
+#: focal.py
+msgid "strike-slip - normal"
+msgstr "transcorrente - normal"
+
+#: focal.py
+msgid "strike-slip - reverse"
+msgstr "transcorrente - reversa"
+
+#: focal.py
+msgid "reverse - strike-slip"
+msgstr "reversa - transcorrente"
+
+#: focal.py
+msgid "normal faulting"
+msgstr "falhamento normal"
+
+#: focal.py
+msgid "thrust - strike-slip"
+msgstr "empurrão - transcorrente"
+
+#: focal.py
+msgid "thrust faulting"
+msgstr "falhamento de empurrão"
+
+#: focal.py
+msgid "unknown"
+msgstr "desconhecido"
+
+#: gui.py
+msgid "Import focal mechanisms"
+msgstr "Importar mecanismos focais"
+
+#: gui.py
+msgid "Focal mechanisms (*.ndk *.csv *.txt);;All files (*)"
+msgstr "Mecanismos focais (*.ndk *.csv *.txt);;Todos os arquivos (*)"
+
+#: gui.py
+#, python-brace-format
+msgid "Format: {format}"
+msgstr "Formato: {format}"
+
+#: gui.py
+msgid "ISC Bulletin (CSV)"
+msgstr "Boletim do ISC (CSV)"
+
+#: gui.py
+msgid "nodal plane 1"
+msgstr "plano nodal 1"
+
+#: gui.py
+msgid "nodal plane 2"
+msgstr "plano nodal 2"
+
+#: gui.py
+msgid "Used by the fault tools (P/T, dihedra, paleostress); can be changed later"
+msgstr "Usado pelas ferramentas de falhas (P/T, diedros, paleotensão); pode ser mudado depois"
+
+#: gui.py
+msgid "Fault plane"
+msgstr "Plano de falha"
+
+#: gui.py
+#, python-brace-format
+msgid "one per event, preferred author: {authors}"
+msgstr "uma por evento, autor preferido: {authors}"
+
+#: gui.py
+msgid "all solutions (several per event)"
+msgstr "todas as soluções (várias por evento)"
+
+#: gui.py
+msgid "Solutions"
+msgstr "Soluções"
+
+#: gui.py
+#, python-brace-format
+msgid "{n} row(s) could not be read and were left out:"
+msgstr "{n} linha(s) não puderam ser lidas e ficaram de fora:"
+
+#: gui.py
+#, python-brace-format
+msgid "line {i}: {why}"
+msgstr "linha {i}: {why}"
+
+#: gui.py
+#, python-brace-format
+msgid "{name}: nodal planes swapped"
+msgstr "{name}: planos nodais trocados"
+
+#: gui.py
+msgid "First-motion polarities"
+msgstr "Polaridades do primeiro movimento"
+
+#: gui.py
+msgid "Text (*.txt *.csv *.dat);;All files (*)"
+msgstr "Texto (*.txt *.csv *.dat);;Todos os arquivos (*)"
+
+#: gui.py
+msgid "Fit focal mechanism to first-motion polarities"
+msgstr "Ajustar mecanismo focal às polaridades do primeiro movimento"
+
+#: gui.py
+msgid "Azimuth"
+msgstr "Azimute"
+
+#: gui.py
+msgid "Takeoff angle (from downward vertical)"
+msgstr "Ângulo de saída (a partir da vertical para baixo)"
+
+#: gui.py
+msgid "Polarity (C/U/+ or D/-)"
+msgstr "Polaridade (C/U/+ ou D/-)"
+
+#: gui.py
+msgid "Strike step (°)"
+msgstr "Passo da direção (°)"
+
+#: gui.py
+msgid "Dip step (°)"
+msgstr "Passo do mergulho (°)"
+
+#: gui.py
+msgid "Rake step (°)"
+msgstr "Passo do rake (°)"
+
+#: gui.py
+msgid "Acceptable: misfits up to best +"
+msgstr "Aceitáveis: erros até o melhor +"
+
+#: gui.py
+msgid ""
+"Grid search over double couples (as FPFIT); the best of the solutions with the\n"
+"fewest wrong polarities keeps the stations farthest from the nodal planes."
+msgstr ""
+"Busca em grade de duplos binários (como o FPFIT); entre as soluções com menos\n"
+"polaridades erradas, a melhor deixa as estações mais longe dos planos nodais."
+
+#: gui.py
+#, python-brace-format
+msgid "{name} best fit"
+msgstr "{name} melhor ajuste"
+
+#: gui.py
+#, python-brace-format
+msgid "{name} acceptable solutions ({n})"
+msgstr "{name} soluções aceitáveis ({n})"
+
+#: gui.py
+#, python-brace-format
+msgid "{name} compressions"
+msgstr "{name} compressões"
+
+#: gui.py
+#, python-brace-format
+msgid "{name} dilatations"
+msgstr "{name} dilatações"
+
+#: gui.py
+#, python-brace-format
+msgid "Best double couple {sdr}: {wrong} of {n} polarities wrong; {acc} acceptable solutions within {kagan}° (Kagan)"
+msgstr "Melhor duplo binário {sdr}: {wrong} de {n} polaridades erradas; {acc} soluções aceitáveis a menos de {kagan}° (Kagan)"
+
+#: gui.py
+msgid "Aki & Richards (meca -Sa)"
+msgstr "Aki & Richards (meca -Sa)"
+
+#: gui.py
+msgid "Moment tensor (meca -Sm)"
+msgstr "Tensor momento (meca -Sm)"
+
+#: gui.py
+msgid "Export for GMT"
+msgstr "Exportar para o GMT"
+
+#: gui.py
+msgid "Format:"
+msgstr "Formato:"
+
+#: gui.py
+msgid "Text (*.txt *.dat)"
+msgstr "Texto (*.txt *.dat)"
+
+#: gui.py
+#, python-brace-format
+msgid "{n} mechanisms written for gmt meca -S{fmt}: {path}"
+msgstr "{n} mecanismos gravados para o gmt meca -S{fmt}: {path}"
+
+#: gui.py
+msgid "Kagan clusters"
+msgstr "Agrupamentos de Kagan"
+
+#: gui.py
+msgid "Maximum mean Kagan angle in a cluster (°):"
+msgstr "Ângulo de Kagan médio máximo num agrupamento (°):"
+
+#: gui.py
+msgid "Smallest cluster to keep as a dataset:"
+msgstr "Menor agrupamento mantido como conjunto:"
+
+#: gui.py
+#, python-brace-format
+msgid "Kagan cluster {i} ({n})"
+msgstr "Agrupamento de Kagan {i} ({n})"
+
+#: gui.py
+#, python-brace-format
+msgid "other clusters ({n})"
+msgstr "outros agrupamentos ({n})"
+
+#: gui.py
+#, python-brace-format
+msgid "{n} datasets from the Kagan clusters of {name}"
+msgstr "{n} conjuntos a partir dos agrupamentos de Kagan de {name}"
+
+#: gui.py
+#, python-brace-format
+msgid "{name}: {n} fault planes changed to the more unstable nodal plane"
+msgstr "{name}: {n} planos de falha trocados pelo plano nodal mais instável"
+
+#: panel.py
+msgid "Beach balls"
+msgstr "Bolas de praia"
+
+#: panel.py
+msgid "Classification (Kaverina diagram)"
+msgstr "Classificação (diagrama de Kaverina)"
+
+#: panel.py
+msgid "Source type (Hudson diagram)"
+msgstr "Tipo de fonte (diagrama de Hudson)"
+
+#: panel.py
+msgid "Compare solutions (Kagan angle)"
+msgstr "Comparar soluções (ângulo de Kagan)"
+
+#: panel.py
+msgid "Moment tensor"
+msgstr "Tensor momento"
+
+#: panel.py
+msgid "Double couple"
+msgstr "Duplo binário"
+
+#: panel.py
+msgid "Colour by class"
+msgstr "Cor pela classe"
+
+#: panel.py
+msgid "Colour by stress regime (WSM)"
+msgstr "Cor pelo regime de tensão (WSM)"
+
+#: panel.py
+msgid "Colour by Kagan cluster"
+msgstr "Cor pelo agrupamento de Kagan"
+
+#: panel.py
+msgid "Single colour"
+msgstr "Cor única"
+
+#: panel.py
+msgid "cluster ≤ "
+msgstr "agrupamento ≤ "
+
+#: panel.py
+msgid "Average-linkage clustering: clusters merge while their mean Kagan angle is below this value"
+msgstr "Agrupamento por ligação média: os grupos se unem enquanto o ângulo de Kagan médio fica abaixo deste valor"
+
+#: panel.py
+msgid "by time"
+msgstr "por data"
+
+#: panel.py
+msgid "by magnitude"
+msgstr "por magnitude"
+
+#: panel.py
+msgid "by depth"
+msgstr "por profundidade"
+
+#: panel.py
+msgid "columns "
+msgstr "colunas "
+
+#: panel.py
+msgid "page "
+msgstr "página "
+
+#: panel.py
+msgid " Dataset: "
+msgstr " Conjunto: "
+
+#: panel.py
+msgid "Nodal planes"
+msgstr "Planos nodais"
+
+#: panel.py
+msgid "Draw the nodal planes on the beach balls"
+msgstr "Desenhar os planos nodais nas bolas de praia"
+
+#: panel.py
+msgid "Lasso"
+msgstr "Laço"
+
+#: panel.py
+msgid "Lasso selection in the Kaverina / Hudson diagrams (Shift: add, Ctrl: remove)"
+msgstr "Seleção por laço nos diagramas de Kaverina / Hudson (Shift: acrescenta, Ctrl: remove)"
+
+#: panel.py
+msgid "Subset"
+msgstr "Subconjunto"
+
+#: panel.py
+msgid "Subset: new dataset from the selected events"
+msgstr "Subconjunto: novo conjunto com os eventos selecionados"
+
+#: panel.py
+msgid "Export…"
+msgstr "Exportar…"
+
+#: panel.py
+msgid "Draw around the events to select (Shift: add, Ctrl: remove)"
+msgstr "Desenhe em volta dos eventos a selecionar (Shift: acrescenta, Ctrl: remove)"
+
+#: plot.py
+msgid ""
+"No focal mechanisms to show.\n"
+"\n"
+"File → Import focal mechanisms (GCMT NDK)…"
+msgstr ""
+"Nenhum mecanismo focal para mostrar.\n"
+"\n"
+"Arquivo → Importar mecanismos focais (GCMT NDK)…"
+
+#: plot.py
+msgid "moment tensor"
+msgstr "tensor momento"
+
+#: plot.py
+msgid "double couple of nodal plane 1"
+msgstr "duplo binário do plano nodal 1"
+
+#: plot.py
+#, python-brace-format
+msgid "{n} without tensor drawn as double couple"
+msgstr "{n} sem tensor desenhados como duplo binário"
+
+#: plot.py
+#, python-brace-format
+msgid "{name}: events {first}-{last} of {n} ({what}; shaded = compression / T quadrants)"
+msgstr "{name}: eventos {first}-{last} de {n} ({what}; sombreado = compressão / quadrantes T)"
+
+#: plot.py
+msgid "Normal"
+msgstr "Normal"
+
+#: plot.py
+msgid "Reverse"
+msgstr "Reversa"
+
+#: plot.py
+msgid "Strike-slip"
+msgstr "Transcorrente"
+
+#: plot.py
+#, python-brace-format
+msgid "{name}: Kaverina et al. (1996) diagram, classes of Álvarez-Gómez (2019)"
+msgstr "{name}: diagrama de Kaverina et al. (1996), classes de Álvarez-Gómez (2019)"
+
+#: plot.py
+msgid "Álvarez-Gómez (2019) classes:"
+msgstr "Classes de Álvarez-Gómez (2019):"
+
+#: plot.py
+msgid "World Stress Map regimes (Zoback 1992):"
+msgstr "Regimes do World Stress Map (Zoback 1992):"
+
+#: plot.py
+msgid "CLVD ratio fclvd (Frohlich & Davis 1999):"
+msgstr "Razão CLVD fclvd (Frohlich & Davis 1999):"
+
+#: plot.py
+#, python-brace-format
+msgid "median {median} (|fclvd|), max {max}"
+msgstr "mediana {median} (|fclvd|), máx. {max}"
+
+#: plot.py
+msgid "+ISO (explosion)"
+msgstr "+ISO (explosão)"
+
+#: plot.py
+msgid "−ISO (implosion)"
+msgstr "−ISO (implosão)"
+
+#: plot.py
+msgid "no moment tensors in this dataset"
+msgstr "este conjunto não tem tensores momento"
+
+#: plot.py
+#, python-brace-format
+msgid "{name}: source-type plot (Hudson et al. 1989), {n} moment tensors"
+msgstr "{name}: diagrama de tipo de fonte (Hudson et al. 1989), {n} tensores momento"
+
+#: plot.py
+msgid "to"
+msgstr "a"
+
+#: plot.py
+msgid "Decomposition (median, 5-95 %):"
+msgstr "Decomposição (mediana, 5-95 %):"
+
+#: plot.py
+msgid ""
+"ISO = k (Hudson et al. 1989); deviatoric part\n"
+"split as CLVD = 2|ε|, DC = 1 − 2|ε|\n"
+"(ε = fclvd, Frohlich & Davis 1999).\n"
+"Catalogues that constrain the trace to zero\n"
+"(e.g. GCMT) have ISO = 0."
+msgstr ""
+"ISO = k (Hudson et al. 1989); parte desviatória\n"
+"dividida em CLVD = 2|ε|, DC = 1 − 2|ε|\n"
+"(ε = fclvd, Frohlich & Davis 1999).\n"
+"Catálogos que fixam o traço em zero\n"
+"(p. ex. GCMT) têm ISO = 0."
+
+#: plot.py
+msgid ""
+"This dataset has one solution per event.\n"
+"Import an ISC file with 'all solutions' to compare agencies."
+msgstr ""
+"Este conjunto tem uma solução por evento.\n"
+"Importe um arquivo do ISC com 'todas as soluções' para comparar agências."
+
+#: plot.py
+msgid "No event has more than one solution."
+msgstr "Nenhum evento tem mais de uma solução."
+
+#: plot.py
+msgid "Kagan angle (°)"
+msgstr "Ângulo de Kagan (°)"
+
+#: plot.py
+msgid "pairs of solutions"
+msgstr "pares de soluções"
+
+#: plot.py
+#, python-brace-format
+msgid "Same event, different solutions ({n} pairs)"
+msgstr "Mesmo evento, soluções diferentes ({n} pares)"
+
+#: plot.py
+msgid "author pair            n  median  max"
+msgstr "par de autores        n  mediana máx."
+
+#: plot.py
+msgid "largest differences:"
+msgstr "maiores diferenças:"
+
+#: plot.py
+#, python-brace-format
+msgid "{name}: Kagan (1991) angles between agencies"
+msgstr "{name}: ângulos de Kagan (1991) entre agências"

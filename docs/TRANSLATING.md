@@ -74,7 +74,12 @@ original has one, no texts that are not in the template.
   choice labels) and translated by the Properties panel. Choice dicts defined
   elsewhere (`choices=MARKERS`) need `N_()` on their labels.
 * Do not translate what is saved in projects or settings (keys, method
-  names, layer kinds): only what appears on screen.
+  names, layer kinds): only what appears on screen. Figures and the
+  Statistics report are translated too (they are drawn after the language is
+  chosen); labels stored as data (stress regimes, rose quantities, Fisher
+  groups) are marked with `N_()` where they are defined and shown with `_()`.
+* The cardinal letters of the plots (`N`, `E`, `S`, `W`) are entries of
+  their own (`CARDINAL_LABELS` in `plotting/stereonet.py`).
 * Do not name a variable `_` (e.g. `path, _ = QFileDialog...`): it hides the
   translation function in the whole function. Use `_filter` or similar.
 * After adding or changing texts, run

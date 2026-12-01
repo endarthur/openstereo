@@ -22,10 +22,12 @@ import zipfile
 import zlib
 from pathlib import Path
 
-NAME = "OpenStereo 2 projects"
+from openstereo.i18n import N_, _
+
+NAME = N_("OpenStereo 2 projects")
 VERSION = "1.0"
 API_VERSION = 1
-DESCRIPTION = "Opens OpenStereo 2 (.openstereo) projects: datasets, faults, single elements and plot settings."
+DESCRIPTION = N_("Opens OpenStereo 2 (.openstereo) projects: datasets, faults, single elements and plot settings.")
 
 
 def _extra_dirs() -> list[Path]:
@@ -108,7 +110,7 @@ def open_project(window, path):
     try:
         lp = read_project(path)
     except LegacyProjectError as exc:
-        QMessageBox.warning(window, "Import OpenStereo 2 project", str(exc))
+        QMessageBox.warning(window, _("Import OpenStereo 2 project"), str(exc))
         return
     files, missing = locate_files(lp, path, _extra_dirs())
     if missing:
@@ -126,7 +128,7 @@ def open_project(window, path):
 
     project, report = convert(lp, files)
     if not project.items:
-        ReportDialog("Nothing imported", report.text(), window).exec()
+        ReportDialog(_("Nothing imported"), report.text(), window).exec()
         return
     ctl = window.ctl
     mode = "replace"
@@ -135,7 +137,7 @@ def open_project(window, path):
         if mode is None:
             return
         if mode == "replace" and hasattr(window, "_confirm_discard") and \
-                not window._confirm_discard("importing another project"):
+                not window._confirm_discard(_("importing another project")):
             return
     if mode == "replace":  # as Controller.load_project; unsaved, so Save asks for an .osproj name
         ctl.project = project
@@ -146,21 +148,22 @@ def open_project(window, path):
         ctl.notify(modified=True)
     else:
         ctl.project.items.extend(project.items)
-        report.note("Project", "added to the current project: its view settings (projection, hemisphere, "
-                               "grid, rotation) were not applied")
+        report.note(_("Project"), _("added to the current project: its view settings (projection, hemisphere, "
+                                    "grid, rotation) were not applied"))
         ctl.notify_structure()
     if hasattr(window, "_update_title"):
         window._update_title()
     if report.notes or report.skipped:
-        ReportDialog(f"Imported {path.name}", report.text(), window).exec()
+        ReportDialog(_("Imported {file}").format(file=path.name), report.text(), window).exec()
     elif hasattr(window, "statusBar"):
-        window.statusBar().showMessage(f"Imported {path.name}: {len(report.imported)} item(s)", 8000)
+        window.statusBar().showMessage(_("Imported {file}: {n} item(s)").format(file=path.name, n=len(report.imported)),
+                                       8000)
 
 
 def import_dialog(window):
     from PySide6.QtWidgets import QFileDialog
-    p, _f = QFileDialog.getOpenFileName(window, "Import OpenStereo 2 project", "",
-                                        "OpenStereo 2 projects (*.openstereo);;All files (*)")
+    p, _f = QFileDialog.getOpenFileName(window, _("Import OpenStereo 2 project"), "",
+                                        _("OpenStereo 2 projects (*.openstereo);;All files (*)"))
     if p:
         open_project(window, p)
 
@@ -168,5 +171,5 @@ def import_dialog(window):
 def register(api):
     # priority above the shipped readers: this sniff is cheap and only claims .openstereo files
     api.file_reader("OpenStereo 2 project", sniff, open_project,
-                    filter="OpenStereo 2 projects (*.openstereo)", priority=30)
-    api.menu_action("File", "Import OpenStereo &2 project…", import_dialog, order=20)
+                    filter=N_("OpenStereo 2 projects (*.openstereo)"), priority=30)
+    api.menu_action(N_("File"), N_("Import OpenStereo &2 project…"), import_dialog, order=20)

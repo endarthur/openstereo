@@ -45,6 +45,7 @@ import functools
 
 import numpy as np
 
+from ..i18n import N_  # labels translated where shown
 from .orientation import normalize
 
 __all__ = [
@@ -96,8 +97,8 @@ def _power(m: float):
     return lambda c: c ** m
 
 K_RULES = {
-    "diggle_fisher": "Diggle & Fisher (1985) cross-validation",
-    "robin_jowett": "Robin & Jowett (1986), k = 2(1 + n/σ²)",
+    "diggle_fisher": N_("Diggle & Fisher (1985) cross-validation"),
+    "robin_jowett": N_("Robin & Jowett (1986), k = 2(1 + n/σ²)"),
 }
 DIGGLE_FISHER_MAX_N = 3000  # the n x n matrix of |cos| is kept in memory (72 MB)
 _DF_CACHE: dict = {}

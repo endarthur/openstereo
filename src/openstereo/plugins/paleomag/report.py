@@ -5,6 +5,7 @@ import html
 
 import numpy as np
 
+from openstereo.i18n import _
 from openstereo.report import att
 
 
@@ -12,83 +13,99 @@ def directions_rows(item) -> list:
     from .datasets import PMAG_COORDS
     from .paleomag import deenen_envelope, paleolatitude, pole_statistics, vandamme_cutoff
     d = item.data
-    rows = [("Coordinates", PMAG_COORDS[d.coords]
-                 + ("; bedding given" if d.has_bedding else "")
-                 + ("; site locations given" if d.has_sites else ""))]
+    rows = [(_("Coordinates"), _(PMAG_COORDS[d.coords])
+             + (_("; bedding given") if d.has_bedding else "")
+             + (_("; site locations given") if d.has_sites else ""))]
     lyr = item.layer("pm_mean")
     conf = lyr.style.confidence if lyr is not None else 0.95
     c = f"{100 * conf:g}"
     vgp = d.coords == "vgp"
 
     def a_txt(a):
-        return f"{a:.1f}°" if a <= 90 else "> 90° (undefined)"
+        return f"{a:.1f}°" if a <= 90 else _("> 90° (undefined)")
 
     for polarity in (("all", "split") if vgp else ("all", "split", "common")):
         for lab, idx, f in d.fisher_groups(conf, polarity):
             if polarity == "split" and len(idx) == len(d):
                 continue
             if vgp:
-                rows.append((f"Mean pole ({lab})", f"lat {f.inc:+.1f}°, lon {f.dec:.1f}°E, A{c} = {a_txt(f.alpha)}, "
-                                 f"K = {f.k:.1f}, N = {f.n}"))
+                rows.append((_("Mean pole ({group})").format(group=_(lab)),
+                             _("lat {lat}°, lon {lon}°E").format(lat=f"{f.inc:+.1f}", lon=f"{f.dec:.1f}")
+                             + f", A{c} = {a_txt(f.alpha)}, K = {f.k:.1f}, N = {f.n}"))
             else:
-                rows.append((f"Fisher mean ({lab})", f"D/I = {f.dec:05.1f}/{f.inc:+05.1f}, α{c} = {a_txt(f.alpha)}, "
-                                 f"k = {f.k:.1f}, θ63 = {f.csd:.1f}°, R = {f.R:.3f}, N = {f.n}"))
+                rows.append((_("Fisher mean ({group})").format(group=_(lab)),
+                             f"D/I = {f.dec:05.1f}/{f.inc:+05.1f}, α{c} = {a_txt(f.alpha)}, "
+                             f"k = {f.k:.1f}, θ63 = {f.csd:.1f}°, R = {f.R:.3f}, N = {f.n}"))
     if not vgp and len(d) >= 2:
         com = d.fisher_groups(conf, "common")
         if com:
             f = com[0][2]
-            rows.append(("Paleolatitude (common-polarity mean)", f"{float(paleolatitude(f.inc)):+.1f}° "
-                             "(geocentric axial dipole, tan I = 2 tan λ)"))
+            rows.append((_("Paleolatitude (common-polarity mean)"),
+                         _("{lat}° (geocentric axial dipole, tan I = 2 tan λ)").format(
+                             lat=f"{float(paleolatitude(f.inc)):+.1f}")))
     if vgp and len(d) >= 3:
         p = pole_statistics(d.inc, d.dec, conf)
         lo, hi = deenen_envelope(p.n)
-        ok = "inside" if lo <= p.A95 <= hi else ("below A95min: secular variation possibly under-sampled" if p.A95 < lo
-                                                 else "above A95max: extra scatter beyond secular variation")
-        rows.append(("Paleopole (VGPs as north poles)",
-                         f"lat {p.lat:+.1f}°, lon {p.lon:.1f}°E, A{c} = {p.A95:.1f}°, K = {p.K:.1f}, "
-                         f"ASD = {p.asd:.1f}°, N = {p.n}"))
-        rows.append(("  Deenen et al. (2011) envelope", f"A95min {lo:.1f}°, A95max {hi:.1f}° - {ok}"))
+        ok = (_("inside") if lo <= p.A95 <= hi else
+              _("below A95min: secular variation possibly under-sampled") if p.A95 < lo else
+              _("above A95max: extra scatter beyond secular variation"))
+        rows.append((_("Paleopole (VGPs as north poles)"),
+                     _("lat {lat}°, lon {lon}°E").format(lat=f"{p.lat:+.1f}", lon=f"{p.lon:.1f}")
+                     + f", A{c} = {p.A95:.1f}°, K = {p.K:.1f}, ASD = {p.asd:.1f}°, N = {p.n}"))
+        rows.append(("  " + _("Deenen et al. (2011) envelope"),
+                     f"A95min {lo:.1f}°, A95max {hi:.1f}° - {ok}"))
         try:
             keep, A, asd = vandamme_cutoff(d.inc, d.dec)
-            rows.append(("  Vandamme (1994) cut-off", f"A = {A:.1f}° (ASD {asd:.1f}°): {int((~keep).sum())} of "
-                             f"{len(d)} VGPs beyond it"))
+            rows.append(("  " + _("Vandamme (1994) cut-off"),
+                         _("A = {A}° (ASD {asd}°): {n} of {total} VGPs beyond it").format(
+                             A=f"{A:.1f}", asd=f"{asd:.1f}", n=int((~keep).sum()), total=len(d))))
         except ValueError as exc:
-            rows.append(("  Vandamme (1994) cut-off", f"not computed: {exc}"))
+            rows.append(("  " + _("Vandamme (1994) cut-off"), _("not computed: {error}").format(error=exc)))
     if not vgp and d.has_sites and len(d) >= 3:
         r = d.vgp()
         p = pole_statistics(r.lat, r.lon, conf)
-        rows.append(("VGPs (from these directions)", f"mean pole lat {p.lat:+.1f}°, lon {p.lon:.1f}°E, "
-                         f"A{c} = {p.A95:.1f}°, K = {p.K:.1f}, ASD = {p.asd:.1f}°, N = {p.n} "
-                         "(use 'Virtual geomagnetic poles' in the Layers menu for the full analysis)"))
+        rows.append((_("VGPs (from these directions)"),
+                     _("mean pole lat {lat}°, lon {lon}°E").format(lat=f"{p.lat:+.1f}", lon=f"{p.lon:.1f}")
+                     + f", A{c} = {p.A95:.1f}°, K = {p.K:.1f}, ASD = {p.asd:.1f}°, N = {p.n} "
+                     + _("(use 'Virtual geomagnetic poles' in the Layers menu for the full analysis)")))
         if r.dp is not None and np.any(np.isfinite(r.dp)):
-            rows.append(("  dp / dm (from site α95)", f"dp {np.nanmin(r.dp):.1f}–{np.nanmax(r.dp):.1f}°, "
-                             f"dm {np.nanmin(r.dm):.1f}–{np.nanmax(r.dm):.1f}°"))
+            rows.append(("  " + _("dp / dm (from site α95)"),
+                         f"dp {np.nanmin(r.dp):.1f}–{np.nanmax(r.dp):.1f}°, "
+                         f"dm {np.nanmin(r.dm):.1f}–{np.nanmax(r.dm):.1f}°"))
     fold = item.layer("pm_fold")
     if fold is not None and fold.visible:
         ft = d.fold_test(**fold.style.test_kwargs())
-        rows.append(("Fold test (Tauxe & Watson 1994)",
-                         f"maximum τ1 at {ft.lower:g}–{ft.upper:g} % untilting ({100 * ft.confidence:g} %, "
-                         f"{ft.n_boot} pseudo-samples, seed {ft.seed}); data {ft.best:g} % - {ft.verdict}"))
+        rows.append((_("Fold test (Tauxe & Watson 1994)"),
+                     _("maximum τ1 at {lo}–{hi} % untilting ({conf} %, {n} pseudo-samples, seed {seed}); "
+                       "data {best} % - {verdict}").format(
+                         lo=f"{ft.lower:g}", hi=f"{ft.upper:g}", conf=f"{100 * ft.confidence:g}", n=ft.n_boot,
+                         seed=ft.seed, best=f"{ft.best:g}", verdict=ft.verdict)))
         if fold.style.mcelhinny:
             m = d.fold_test_mcelhinny()
-            rows.append(("  McElhinny (1964)", f"k {m.k_geo:.1f} (geographic) / {m.k_tilt:.1f} (tilt-corrected), "
-                             f"ratio {m.ratio:.2f}, F95 {m.f95:.2f}, F99 {m.f99:.2f} - {m.verdict}"))
+            rows.append(("  McElhinny (1964)",
+                         _("k {kg} (geographic) / {kt} (tilt-corrected), ratio {ratio}, F95 {f95}, F99 {f99} "
+                           "- {verdict}").format(
+                             kg=f"{m.k_geo:.1f}", kt=f"{m.k_tilt:.1f}", ratio=f"{m.ratio:.2f}",
+                             f95=f"{m.f95:.2f}", f99=f"{m.f99:.2f}", verdict=m.verdict)))
     rev = item.layer("pm_reversal")
     if rev is not None and rev.visible:
         rt = d.reversal_test(**rev.style.test_kwargs())
-        rows.append(("Reversal test", f"mode 1 N = {len(rt.mode1)}, mode 2 N = {len(rt.mode2)} (inverted)"))
+        rows.append((_("Reversal test"), _("mode 1 N = {n1}, mode 2 N = {n2} (inverted)").format(
+            n1=len(rt.mode1), n2=len(rt.mode2))))
         if rt.watson is not None:
             w = rt.watson
-            rows.append(("  Watson V_w (McFadden & McElhinny 1990)",
-                             f"V = {w.V:.2f}, critical {w.V_crit:.2f}; angle {w.angle:.1f}°, critical angle "
-                             f"{w.critical_angle:.1f}° - " + (f"positive, class {w.classification}" if w.passed
-                                                             else "negative") + f" ({w.n_sim} simulations, seed {w.seed})"))
+            res = _("positive, class {cls}").format(cls=w.classification) if w.passed else _("negative")
+            rows.append(("  " + _("Watson V_w (McFadden & McElhinny 1990)"),
+                         _("V = {V}, critical {Vc}; angle {a}°, critical angle {ac}° - {result} "
+                           "({n} simulations, seed {seed})").format(
+                             V=f"{w.V:.2f}", Vc=f"{w.V_crit:.2f}", a=f"{w.angle:.1f}", ac=f"{w.critical_angle:.1f}",
+                             result=res, n=w.n_sim, seed=w.seed)))
         if rt.bootstrap is not None:
             b = rt.bootstrap
-            rows.append(("  Bootstrap (Tauxe 2010)", ("positive" if b.passed else "negative")
-                             + " - 95 % intervals of x, y, z: "
-                             + ", ".join(f"{ax} {'overlap' if o else 'distinct'}" for ax, o in zip("xyz", b.overlap))
-                             + f" ({b.n_boot} replicates)"))
+            parts = ", ".join(f"{ax} {_('overlap') if o else _('distinct')}" for ax, o in zip("xyz", b.overlap))
+            rows.append(("  " + _("Bootstrap (Tauxe 2010)"),
+                         _("{result} - 95 % intervals of x, y, z: {parts} ({n} replicates)").format(
+                             result=_("positive") if b.passed else _("negative"), parts=parts, n=b.n_boot)))
     return rows
 
 
@@ -97,30 +114,43 @@ def ams_rows(item) -> list:
     from .datasets import AMS_COORDS
     d = item.data
     sp = d.shape
-    rows = [("Coordinates", AMS_COORDS[d.coords] + f"; type {html.escape(d.aniso_type)}"
-                 + (f"; {len(set(d.groups))} samples/sites" if d.groups else ""))]
-    rows.append(("Specimens: Pj", f"{np.min(sp.Pj):.3f} – {np.max(sp.Pj):.3f} (median {np.median(sp.Pj):.3f})"))
-    rows.append(("Specimens: T", f"{np.min(sp.T):+.2f} – {np.max(sp.T):+.2f} (median {np.median(sp.T):+.2f}); "
-                     f"{int((sp.T > 0).sum())} oblate, {int((sp.T <= 0).sum())} prolate"))
+    rows = [(_("Coordinates"), _(AMS_COORDS[d.coords])
+             + _("; type {type}").format(type=html.escape(d.aniso_type))
+             + (_("; {n} samples/sites").format(n=len(set(d.groups))) if d.groups else ""))]
+    rows.append((_("Specimens: Pj"), _("{lo} – {hi} (median {median})").format(
+        lo=f"{np.min(sp.Pj):.3f}", hi=f"{np.max(sp.Pj):.3f}", median=f"{np.median(sp.Pj):.3f}")))
+    rows.append((_("Specimens: T"), _("{lo} – {hi} (median {median}); {n_oblate} oblate, {n_prolate} prolate").format(
+        lo=f"{np.min(sp.T):+.2f}", hi=f"{np.max(sp.T):+.2f}", median=f"{np.median(sp.T):+.2f}",
+        n_oblate=int((sp.T > 0).sum()), n_prolate=int((sp.T <= 0).sum()))))
     if d.bulk is not None and np.any(np.isfinite(d.bulk)):
-        rows.append(("Bulk susceptibility", f"median {np.nanmedian(d.bulk):.3g}"))
+        rows.append((_("Bulk susceptibility"), _("median {median}").format(median=f"{np.nanmedian(d.bulk):.3g}")))
     if len(d) >= 2:
         h = d.hext
         ms = shape_parameters(h.tau[None, :])
         for i in range(3):
-            s1, _, s2, _ = h.ellipse(i)
-            rows.append((f"Mean k{i + 1}", f"{att(h.V[i])}, τ = {h.tau[i]:.5f}; Hext 95 %: {s1:.1f}° × {s2:.1f}°"))
-        rows.append(("  Mean tensor shape", f"Pj = {ms.Pj[0]:.3f}, T = {ms.T[0]:+.2f}, L = {ms.L[0]:.3f}, "
-                         f"F = {ms.F[0]:.3f}, P = {ms.P[0]:.3f}"))
-        rows.append(("  Hext / Jelinek tests", f"σ = {h.sigma:.2e}, nf = {h.nf}; F = {h.F:.1f} (crit {h.F_crit:.2f}: "
-                         f"{'anisotropic' if h.anisotropic else 'not distinguishable from isotropic'}), "
-                         f"F12 = {h.F12:.1f}, F23 = {h.F23:.1f} (crit {h.F12_crit:.2f}: "
-                         f"k1 {'≠' if h.F12 > h.F12_crit else '='} k2, k2 {'≠' if h.F23 > h.F12_crit else '='} k3)"))
+            s1, _a1, s2, _a2 = h.ellipse(i)
+            rows.append((_("Mean k{i}").format(i=i + 1),
+                         f"{att(h.V[i])}, τ = {h.tau[i]:.5f}; Hext 95 %: {s1:.1f}° × {s2:.1f}°"))
+        rows.append(("  " + _("Mean tensor shape"), f"Pj = {ms.Pj[0]:.3f}, T = {ms.T[0]:+.2f}, L = {ms.L[0]:.3f}, "
+                     f"F = {ms.F[0]:.3f}, P = {ms.P[0]:.3f}"))
+        rows.append(("  " + _("Hext / Jelinek tests"),
+                     f"σ = {h.sigma:.2e}, nf = {h.nf}; F = {h.F:.1f} ("
+                     + _("crit {crit}: {result}").format(
+                         crit=f"{h.F_crit:.2f}",
+                         result=_("anisotropic") if h.anisotropic else _("not distinguishable from isotropic"))
+                     + f"), F12 = {h.F12:.1f}, F23 = {h.F23:.1f} ("
+                     + _("crit {crit}: {result}").format(
+                         crit=f"{h.F12_crit:.2f}",
+                         result=f"k1 {'≠' if h.F12 > h.F12_crit else '='} k2, "
+                                f"k2 {'≠' if h.F23 > h.F12_crit else '='} k3") + ")"))
     lyr = item.layer("ams_mean")
     if lyr is not None and lyr.visible and lyr.style.method == "bootstrap" and len(d) >= 3:
         b = d.bootstrap(lyr.style.n_boot, lyr.style.seed, 0.95)
         for i, e in enumerate(b.ellipses):
-            rows.append((f"Bootstrap k{i + 1}", f"{att(e.mean)}; Kent 95 %: ζ = {e.zeta:.1f}° "
-                             f"(toward {att(e.zeta_axis)}), η = {e.eta:.1f}°; τ σ = {b.tau_sigma[i]:.5f}"))
-        rows.append(("  Bootstrap", f"{b.n_boot} replicates (specimens resampled), seed {b.seed}"))
+            rows.append((_("Bootstrap k{i}").format(i=i + 1),
+                         _("{axis}; Kent 95 %: ζ = {zeta}° (toward {zeta_axis}), η = {eta}°; τ σ = {tau_sigma}").format(
+                             axis=att(e.mean), zeta=f"{e.zeta:.1f}", zeta_axis=att(e.zeta_axis), eta=f"{e.eta:.1f}",
+                             tau_sigma=f"{b.tau_sigma[i]:.5f}")))
+        rows.append(("  " + _("Bootstrap"), _("{n} replicates (specimens resampled), seed {seed}").format(
+            n=b.n_boot, seed=b.seed)))
     return rows

@@ -109,6 +109,13 @@ dos diedros eram ocultados e agora aparecem como contornos na esfera que
 giram com a rede (`StereonetRenderer.draft`); eixos σ, nuvens do bootstrap,
 polos da tendência e pontos graduados dos diedros se movem.
 
+No 3.0.0a52: textos das figuras (rede, roseta, fábrica, 3D, paleotensão),
+do relatório da aba Estatística e dos quatro plug-ins traduzíveis, com pt_BR
+completo (catálogo de cada plug-in em `plugins/<nome>/locale/`). Letras cardeais
+das figuras traduzidas (pt_BR: N, L, S, O; `CARDINAL_LABELS`). Ficam em inglês as
+mensagens de erro do código científico (`core/`, `focal.py`, `analysis.py`…) e as
+notas gravadas na origem dos conjuntos (importação MagIC, divisões).
+
 ## Adiado por decisão do usuário
 
 * **S6** (sentido indefinido quando a estria não tem componente na direção do
@@ -125,7 +132,7 @@ polos da tendência e pontos graduados dos diedros se movem.
 
 P2: nenhum.
 
-P3: traduzir texto das figuras e dos plug-ins; figura escura no tema escuro; T-TECTO, TectonicsFP, vetores diferença, modelos
+P3: figura escura no tema escuro; T-TECTO, TectonicsFP, vetores diferença, modelos
 de estilo. Fora, por decisão do usuário: PLY → planos (ply2atti),
 talvez no futuro, mas não no OpenStereo.
 

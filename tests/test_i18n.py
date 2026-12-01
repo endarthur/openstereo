@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CATALOGS = sorted(ROOT.glob("src/openstereo/**/locale/*.po"))
 BRACE = re.compile(r"\{[^{}]*\}")
 FILTER = re.compile(r"\(\*[^)]*\)")  # file-dialog patterns such as (*.png), read by the program
+ACCEL = re.compile(r"&(?=[^&\s])")  # menu accelerator ("&File"), not a plain " & "
 
 
 @pytest.fixture
@@ -97,9 +98,10 @@ def test_catalogs_are_consistent(path):
     for msgid, msgstr in po.messages.items():
         assert msgid in pot, f"{path.name}: {msgid!r} is not in the template (run tools/update_translations.py)"
         assert sorted(BRACE.findall(msgid)) == sorted(BRACE.findall(msgstr)), f"{path.name}: placeholders of {msgid!r}"
-        assert msgstr.replace("&&", "").count("&") <= 1, f"{path.name}: more than one & in {msgstr!r}"
-        assert ("&" in msgid.replace("&&", "")) == ("&" in msgstr.replace("&&", "")), \
-            f"{path.name}: accelerator (&) of {msgid!r} lost or added"
+        # an accelerator is & before a letter ("&File"); "Goodman & Bray" is a plain ampersand
+        acc_id, acc_str = len(ACCEL.findall(msgid.replace("&&", ""))), len(ACCEL.findall(msgstr.replace("&&", "")))
+        assert acc_str <= 1, f"{path.name}: more than one & accelerator in {msgstr!r}"
+        assert (acc_id > 0) == (acc_str > 0), f"{path.name}: accelerator (&) of {msgid!r} lost or added"
         assert FILTER.findall(msgid) == FILTER.findall(msgstr), f"{path.name}: file patterns of {msgid!r}"
 
 
@@ -109,3 +111,59 @@ def test_templates_up_to_date():
     r = subprocess.run([sys.executable, str(ROOT / "tools" / "update_translations.py"), "--check"],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_figures_report_and_plugins_translated(english):
+    """Figure texts (legend, colour bar, cardinal points, diagnostics), the
+    Statistics report and the texts of the built-in plugins follow the
+    language: pt_BR here, English again afterwards."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import numpy as np
+    from matplotlib.figure import Figure
+
+    from openstereo import registry as R
+    from openstereo.core.datasets import FaultSet, PlaneSet
+    from openstereo.core.io import read_table
+    from openstereo.plotting.paleostress_plot import PaleostressRenderer
+    from openstereo.plotting.stereonet import StereonetRenderer
+    from openstereo.project import Project
+    from openstereo.report import project_report
+
+    t = read_table(ROOT / "tests" / "data" / "sg2ps_ST_INV.txt")
+    faults = FaultSet(t.float_column(0), t.float_column(1), t.float_column(2), t.float_column(3), t.str_column(4))
+
+    def texts(fig):
+        return " ".join(x.get_text() for x in fig.findobj(matplotlib.text.Text))
+
+    def draw(lang):
+        i18n.install(lang)
+        p = Project()
+        item = p.add("f", faults)
+        ps = item.layer("paleostress")
+        ps.visible = True
+        ps.style.tendency = True
+        ps.style.colorbar = True
+        planes = p.add("p", PlaneSet(np.array([120.0, 300.0, 125.0]), np.array([40.0, 50.0, 45.0])))
+        slope = R.LAYER_TYPES["slope"]
+        from openstereo.project import Layer
+        planes.layers.append(Layer("slope", slope.style(), True))
+        p.view.rotation = [[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]  # E-W visible
+        fig = Figure()
+        r = StereonetRenderer(fig)
+        r.draw(p)
+        assert r.errors == []
+        legend = " ".join(h.get_text() for h in r.ax.get_legend().get_texts())
+        fig2 = Figure()
+        PaleostressRenderer(fig2).draw(p, (item, ps))
+        return texts(fig) + " " + legend, texts(fig2), project_report(p)
+
+    stereo, mohr, report = draw("pt_BR")
+    assert "Tendência de dilatação" in stereo and "polos das falhas" in stereo  # base legend
+    assert "talude" in stereo  # kinematics plugin legend
+    assert "L" in stereo.split() or "O" in stereo.split()  # cardinal letters
+    assert "Diagrama de Mohr" in mohr and "tensão normal" in mohr
+    assert "Inversão de paleotensão" in report and "Análise cinemática" in report
+    stereo, mohr, report = draw("en")
+    assert "Dilation tendency" in stereo and "slope" in stereo and "Mohr diagram" in mohr
+    assert "Paleostress inversion" in report and "Kinematic analysis" in report

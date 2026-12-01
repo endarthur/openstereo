@@ -19,6 +19,8 @@ import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path, PureWindowsPath
 
+from openstereo.i18n import _
+
 _DEFAULTS = None
 
 
@@ -159,20 +161,23 @@ def read_project(path) -> LegacyProject:
     try:
         z = zipfile.ZipFile(path)
     except FileNotFoundError:
-        raise LegacyProjectError(f"{path.name}: file not found") from None
+        raise LegacyProjectError(_("{file}: file not found").format(file=path.name)) from None
     except (zipfile.BadZipFile, OSError) as exc:
-        raise LegacyProjectError(f"{path.name} is not an OpenStereo 2 project: the file is damaged or is not a "
-                                 f"zip archive ({exc})") from None
+        raise LegacyProjectError(_("{file} is not an OpenStereo 2 project: the file is damaged or is not a "
+                                   "zip archive ({error})").format(file=path.name, error=exc)) from None
     with z:
         members = set(z.namelist())
         if "project_data.json" not in members:
-            raise LegacyProjectError(f"{path.name} is not an OpenStereo 2 project: it has no project_data.json")
+            raise LegacyProjectError(_("{file} is not an OpenStereo 2 project: it has no project_data.json").format(
+                file=path.name))
         try:
             data = _load_json(z, "project_data.json")
         except (ValueError, zipfile.BadZipFile, OSError, EOFError) as exc:
-            raise LegacyProjectError(f"{path.name}: project_data.json cannot be read ({exc})") from None
+            raise LegacyProjectError(_("{file}: project_data.json cannot be read ({error})").format(
+                file=path.name, error=exc)) from None
         if not isinstance(data, dict) or not isinstance(data.get("items", []), list):
-            raise LegacyProjectError(f"{path.name}: project_data.json is not an OpenStereo 2 project description")
+            raise LegacyProjectError(_("{file}: project_data.json is not an OpenStereo 2 project description").format(
+                file=path.name))
         gs = merge_global(data.get("global_settings") if isinstance(data.get("global_settings"), dict) else {})
         packed = str(gs.get("general_settings", {}).get("packeddata", "no")).lower() == "yes"
         items: list[LegacyItem] = []

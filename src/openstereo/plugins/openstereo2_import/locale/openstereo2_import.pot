@@ -1,0 +1,404 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: OpenStereo openstereo2_import\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: __init__.py
+msgid "OpenStereo 2 projects"
+msgstr ""
+
+#: __init__.py
+msgid "Opens OpenStereo 2 (.openstereo) projects: datasets, faults, single elements and plot settings."
+msgstr ""
+
+#: __init__.py dialogs.py
+msgid "Import OpenStereo 2 project"
+msgstr ""
+
+#: __init__.py
+msgid "Nothing imported"
+msgstr ""
+
+#: __init__.py
+msgid "importing another project"
+msgstr ""
+
+#: __init__.py convert.py
+msgid "Project"
+msgstr ""
+
+#: __init__.py
+msgid "added to the current project: its view settings (projection, hemisphere, grid, rotation) were not applied"
+msgstr ""
+
+#: __init__.py
+#, python-brace-format
+msgid "Imported {file}"
+msgstr ""
+
+#: __init__.py
+#, python-brace-format
+msgid "Imported {file}: {n} item(s)"
+msgstr ""
+
+#: __init__.py
+msgid "OpenStereo 2 projects (*.openstereo);;All files (*)"
+msgstr ""
+
+#: __init__.py
+msgid "OpenStereo 2 projects (*.openstereo)"
+msgstr ""
+
+#: __init__.py
+msgid "File"
+msgstr ""
+
+#: __init__.py
+msgid "Import OpenStereo &2 project…"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "Imported {n} of {total} item(s) from {project}:"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "Imported {n} of {total} item(s):"
+msgstr ""
+
+#: convert.py
+msgid "nothing"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "Not imported ({n}):"
+msgstr ""
+
+#: convert.py
+msgid "Changed, approximated or not carried over:"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "marker {old!r} is not available in 3.0, replaced by {new!r}"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "{bad} of {n} row(s) could not be read and were skipped (OpenStereo 2 skipped them too)"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "{n} value(s) with dip/plunge outside 0-90° turned to the equivalent lower-hemisphere attitude, as OpenStereo 2 plotted them"
+msgstr ""
+
+#: convert.py
+msgid "imported with 'strike' set: OpenStereo 2 added 90° to the trends of these lines, and so does the import"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "custom contour intervals {levels!r} were in percent of the data in OpenStereo 2; 3.0 contours are in multiples of a uniform distribution, so minimum-to-maximum levels are used"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "colour map {old} not available, using {new} (not reversed)"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "colour map {old} not available in 3.0, using {new}"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "automatic k (Diggle & Fisher) not computed for {n} measurements; Robin & Jowett's k = {k} used"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "automatic Fisher k (Diggle & Fisher, as OpenStereo 2): k = {k}"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "Fisher k = {old} outside the 3.0 range; {new} used"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "OpenStereo 2's {pct} % counting cone was a {angle}° cone, which covers {area} % of the hemisphere; imported as such"
+msgstr ""
+
+#: convert.py
+msgid "contour lines coloured by level (gradient) are drawn in one colour in 3.0"
+msgstr ""
+
+#: convert.py
+msgid "great circles of the eigenvectors are drawn in the colour of their eigenvector in 3.0"
+msgstr ""
+
+#: convert.py
+msgid "OpenStereo 2's mean was the mean of the data concentrated around the first eigenvector; 3.0 draws the Fisher mean"
+msgstr ""
+
+#: convert.py
+msgid "the fitted small circle (cone fit) has no counterpart in 3.0"
+msgstr ""
+
+#: convert.py
+msgid "custom legend texts are not carried over: "
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "rose bin width {old}° not available, {new}° used"
+msgstr ""
+
+#: convert.py
+msgid "continuous (moving-window) rose drawn as a standard rose in 3.0"
+msgstr ""
+
+#: convert.py
+msgid "kite/line rose styles are drawn as petals in 3.0"
+msgstr ""
+
+#: convert.py
+msgid "rose restricted to an azimuth interval: drawn full in 3.0"
+msgstr ""
+
+#: convert.py
+msgid "rose weighted by a data column: unweighted in 3.0"
+msgstr ""
+
+#: convert.py
+msgid "only the axes were shown in OpenStereo 2; 3.0 draws the circles too"
+msgstr ""
+
+#: convert.py
+msgid "small circles were filled in OpenStereo 2; 3.0 draws their outlines"
+msgstr ""
+
+#: convert.py
+msgid "3.0 has no great-circle arcs: imported as the whole great circle through both ends"
+msgstr ""
+
+#: convert.py
+msgid "slope imported as a plane: the Kinematic analysis plugin is not loaded"
+msgstr ""
+
+#: convert.py
+msgid "slope imported as a plane with a kinematic-analysis layer (slope face, friction cones and lateral limits drawn the 3.0 way, on poles); to test your joints, right-click their dataset > Add kinematic analysis (slope)"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "the sense-of-slip column is not stored in this project (saved by OpenStereo 2 before 2019); column {col} holds sense codes and was used. (Current OpenStereo 2 would read column 1, its default, which holds the dip directions.)"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "unrecognised sense codes {codes}: taken as measured (normal), as OpenStereo 2 did"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "codes {codes} mean reverse (R) and sinistral (L) in 3.0; OpenStereo 2 took them as measured"
+msgstr ""
+
+#: convert.py
+msgid "strike-slip faults: OpenStereo 2 resolved dextral/sinistral slip the opposite way (os_math.resolve_sense); 3.0 uses the standard convention, so P/T, dihedra and inversions of these faults differ from OpenStereo 2 figures"
+msgstr ""
+
+#: convert.py
+msgid "its plane or line dataset was not imported"
+msgstr ""
+
+#: convert.py
+msgid "its plane/line datasets are not planes and lines"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "planes ({np}) and lines ({nl}) differ in number; paired by position as OpenStereo 2 did"
+msgstr ""
+
+#: convert.py
+msgid "no row has both a valid plane and a valid line"
+msgstr ""
+
+#: convert.py
+msgid "faults without sense of slip: unknown sense in 3.0 (plotted, excluded from P/T, dihedra and inversions)"
+msgstr ""
+
+#: convert.py
+msgid "no sense-of-slip column: the slickenlines are taken as measured (hanging-wall slip, i.e. normal faults), as OpenStereo 2 did"
+msgstr ""
+
+#: convert.py
+msgid "'invert sense' of OpenStereo 2 applied to the sense codes"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "{n} of {total} fault(s) with the slickenline more than {angle}° off the plane excluded, as OpenStereo 2 did (its 'filter angle' option)"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "{n} fault(s) with the slickenline perpendicular to the plane excluded"
+msgstr ""
+
+#: convert.py
+msgid "no fault left after excluding slickenlines off their planes"
+msgstr ""
+
+#: convert.py
+msgid "right dihedra in 3.0 are in percent of compressional dihedra (0-100); OpenStereo 2 plotted a centred count, so the colour scale differs"
+msgstr ""
+
+#: convert.py
+msgid "OpenStereo 2 showed only some stress axes; 3.0 shows all three"
+msgstr ""
+
+#: convert.py
+msgid "title/author/description have no place in 3.0 projects — "
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "data file not found ({path})"
+msgstr ""
+
+#: convert.py
+msgid "no data file"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "{file}: no data rows"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "{file}: none of its {n} row(s) could be read"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "unknown OpenStereo 2 item type {type!r}"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "{n} group(s): 3.0 has no groups, so their items are listed as 'group / item' (hidden if the group was unchecked)"
+msgstr ""
+
+#: convert.py
+#, python-brace-format
+msgid "{n} item(s) were unchecked in OpenStereo 2 and are hidden here"
+msgstr ""
+
+#: dialogs.py
+msgid "OpenStereo 2 project — missing data files"
+msgstr ""
+
+#: dialogs.py
+msgid "Some data files of this project were not found. Point to them (Browse…, or double-click a row), search a folder, or import without them: their datasets (and faults built on them) are skipped and listed in the report."
+msgstr ""
+
+#: dialogs.py
+msgid "Items"
+msgstr ""
+
+#: dialogs.py
+msgid "Stored path"
+msgstr ""
+
+#: dialogs.py
+msgid "Found at"
+msgstr ""
+
+#: dialogs.py
+msgid "— skip —"
+msgstr ""
+
+#: dialogs.py
+msgid "Browse…"
+msgstr ""
+
+#: dialogs.py
+msgid "Search folder…"
+msgstr ""
+
+#: dialogs.py
+msgid "Skip selected"
+msgstr ""
+
+#: dialogs.py
+msgid "Import"
+msgstr ""
+
+#: dialogs.py
+#, python-brace-format
+msgid "Data file for {items} ({file})"
+msgstr ""
+
+#: dialogs.py
+msgid "Search for the missing files in"
+msgstr ""
+
+#: dialogs.py
+msgid "Search"
+msgstr ""
+
+#: dialogs.py
+msgid "None of the missing files are in that folder."
+msgstr ""
+
+#: dialogs.py
+msgid "Replace the current project with the imported one, or add its datasets to it?"
+msgstr ""
+
+#: dialogs.py
+msgid "Replace"
+msgstr ""
+
+#: dialogs.py
+msgid "Add to current"
+msgstr ""
+
+#: dialogs.py
+msgid "Copy"
+msgstr ""
+
+#: legacy.py
+#, python-brace-format
+msgid "{file}: file not found"
+msgstr ""
+
+#: legacy.py
+#, python-brace-format
+msgid "{file} is not an OpenStereo 2 project: the file is damaged or is not a zip archive ({error})"
+msgstr ""
+
+#: legacy.py
+#, python-brace-format
+msgid "{file} is not an OpenStereo 2 project: it has no project_data.json"
+msgstr ""
+
+#: legacy.py
+#, python-brace-format
+msgid "{file}: project_data.json cannot be read ({error})"
+msgstr ""
+
+#: legacy.py
+#, python-brace-format
+msgid "{file}: project_data.json is not an OpenStereo 2 project description"
+msgstr ""

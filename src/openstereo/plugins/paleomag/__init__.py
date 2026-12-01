@@ -16,12 +16,14 @@ from pathlib import Path
 
 import numpy as np
 
-NAME = "Paleomagnetism"
+from openstereo.i18n import N_, _
+
+NAME = N_("Paleomagnetism")
 VERSION = "1.0"
 API_VERSION = 1
-DESCRIPTION = ("Paleomagnetic directions and anisotropy tensors (AMS): MagIC import, Fisher statistics, "
-               "tilt correction, VGPs, fold and reversal tests, Hext/Jelinek and bootstrap ellipses, Pj-T and "
-               "Flinn diagrams.")
+DESCRIPTION = N_("Paleomagnetic directions and anisotropy tensors (AMS): MagIC import, Fisher statistics, "
+                 "tilt correction, VGPs, fold and reversal tests, Hext/Jelinek and bootstrap ellipses, Pj-T and "
+                 "Flinn diagrams.")
 
 
 # ---------------------------------------------------------------- data
@@ -67,7 +69,7 @@ def _directions_xy(d, view, index):
 
 def _describe_direction(d, i) -> str:
     if d.coords == "vgp":
-        return f"{d.names[i]}: pole {d.inc[i]:+.1f}°N {d.dec[i]:.1f}°E"
+        return _("{name}: pole {lat}°N {lon}°E").format(name=d.names[i], lat=f"{d.inc[i]:+.1f}", lon=f"{d.dec[i]:.1f}")
     return f"{d.names[i]}: D/I {d.dec[i]:05.1f}/{d.inc[i]:+05.1f}"
 
 
@@ -112,9 +114,11 @@ def _declination_directions(data, dlt: float):
     # compass-oriented samples: the declination and the bedding dip
     # direction rotate together about the vertical
     from openstereo.core.datasets import replace_data
+
+    from .datasets import PMAG_COORDS
     if data.coords != "geographic":
-        raise ValueError("the declination correction applies to geographic (in situ) directions; "
-                         f"these are {data.coords}")
+        raise ValueError(_("the declination correction applies to geographic (in situ) directions; "
+                           "these are {coords}").format(coords=_(PMAG_COORDS[data.coords])))
     return replace_data(data, dec=(data.dec + dlt) % 360.0, parent_index=None,
                         bed_dipdir=None if data.bed_dipdir is None else (data.bed_dipdir + dlt) % 360.0)
 
@@ -124,7 +128,7 @@ def _declination_ams(data, dlt: float):
 
     from .ams import tensor_to_s6
     if data.coords != "geographic":
-        raise ValueError("the declination correction applies to tensors in geographic coordinates")
+        raise ValueError(_("the declination correction applies to tensors in geographic coordinates"))
     a = np.radians(dlt)
     # clockwise (seen from above) rotation by dlt about the vertical, x = E, y = N, z = up
     R = np.array([[np.cos(a), np.sin(a), 0.0], [-np.sin(a), np.cos(a), 0.0], [0.0, 0.0, 1.0]])
@@ -245,7 +249,7 @@ def register(api):
                          ReversalStyle)
 
     geographic = lambda d: d.coords == "geographic"  # noqa: E731
-    api.dataset_type(DirectionSet, "directions", "Paleomagnetic directions",
+    api.dataset_type(DirectionSet, "directions", N_("Paleomagnetic directions"),
                      to_dict=_directions_to_dict, from_dict=_directions_from_dict,
                      selection_vectors=lambda d: d.display_vectors,  # where they plot (upward ones mirrored)
                      plot_xy=_directions_xy, describe=_describe_direction, export_columns=_export_directions,
@@ -253,44 +257,44 @@ def register(api):
                      setup_item=_setup_directions,
                      default_layers=[("pm_directions", True), ("pm_mean", True), ("pm_fold", False),
                                      ("pm_reversal", False)])
-    api.dataset_type(AMSSet, "ams", "Anisotropy tensors",
+    api.dataset_type(AMSSet, "ams", N_("Anisotropy tensors"),
                      to_dict=_ams_to_dict, from_dict=_ams_from_dict, selection_vectors=lambda d: d.vectors,
                      describe=_describe_ams, export_columns=_export_ams, export_float_format=".8g",
                      correct_declination=_declination_ams, can_correct_declination=geographic,
                      default_layers=[("ams_axes", True), ("ams_mean", True), ("ams_shape", True)])
 
-    api.layer_type("pm_directions", "Directions", DirectionStyle, zbase=300, draw=draw.draw_directions,
+    api.layer_type("pm_directions", N_("Directions"), DirectionStyle, zbase=300, draw=draw.draw_directions,
                    draw3d=draw.draw3d_directions)
-    api.layer_type("pm_mean", "Fisher mean (α95)", PmagMeanStyle, zbase=420, draw=draw.draw_mean,
+    api.layer_type("pm_mean", N_("Fisher mean (α95)"), PmagMeanStyle, zbase=420, draw=draw.draw_mean,
                    draw3d=draw.draw3d_mean)
-    api.layer_type("pm_fold", "Fold test", FoldTestStyle, target="paleomag")
-    api.layer_type("pm_reversal", "Reversal test", ReversalStyle, target="paleomag")
-    api.layer_type("ams_axes", "Principal axes k1/k2/k3", AMSAxesStyle, zbase=300, draw=draw.draw_ams_axes,
+    api.layer_type("pm_fold", N_("Fold test"), FoldTestStyle, target="paleomag")
+    api.layer_type("pm_reversal", N_("Reversal test"), ReversalStyle, target="paleomag")
+    api.layer_type("ams_axes", N_("Principal axes k1/k2/k3"), AMSAxesStyle, zbase=300, draw=draw.draw_ams_axes,
                    draw3d=draw.draw3d_ams_axes)
-    api.layer_type("ams_mean", "Mean tensor and confidence", AMSMeanStyle, zbase=420, draw=draw.draw_ams_mean,
+    api.layer_type("ams_mean", N_("Mean tensor and confidence"), AMSMeanStyle, zbase=420, draw=draw.draw_ams_mean,
                    draw3d=draw.draw3d_ams_mean)
-    api.layer_type("ams_shape", "Shape diagrams (Pj-T, Flinn)", AMSShapeStyle, target="paleomag")
+    api.layer_type("ams_shape", N_("Shape diagrams (Pj-T, Flinn)"), AMSShapeStyle, target="paleomag")
 
-    api.import_type("pmag_di", "Paleomag directions - declination / inclination (geographic)",
-                    ["Declination", "Inclination"], _build_di("geographic"))
-    api.import_type("pmag_di_bed", "Paleomag directions - dec / inc / bedding dip direction / bedding dip",
-                    ["Declination", "Inclination", "Bedding dip direction", "Bedding dip"], _build_di_bed,
+    api.import_type("pmag_di", N_("Paleomag directions - declination / inclination (geographic)"),
+                    [N_("Declination"), N_("Inclination")], _build_di("geographic"))
+    api.import_type("pmag_di_bed", N_("Paleomag directions - dec / inc / bedding dip direction / bedding dip"),
+                    [N_("Declination"), N_("Inclination"), N_("Bedding dip direction"), N_("Bedding dip")], _build_di_bed,
                     guess=_guess_di_bed)
-    api.import_type("pmag_di_site", "Paleomag directions - dec / inc / site latitude / site longitude",
-                    ["Declination", "Inclination", "Site latitude", "Site longitude"], _build_di_site)
-    api.import_type("pmag_di_tc", "Paleomag directions - declination / inclination (tilt-corrected)",
-                    ["Declination", "Inclination"], _build_di("tilt-corrected"))
-    api.import_type("ams_s", "Anisotropy tensors (.s) - x11 x22 x33 x12 x23 x13, x1 = N, x2 = E, x3 = down",
+    api.import_type("pmag_di_site", N_("Paleomag directions - dec / inc / site latitude / site longitude"),
+                    [N_("Declination"), N_("Inclination"), N_("Site latitude"), N_("Site longitude")], _build_di_site)
+    api.import_type("pmag_di_tc", N_("Paleomag directions - declination / inclination (tilt-corrected)"),
+                    [N_("Declination"), N_("Inclination")], _build_di("tilt-corrected"))
+    api.import_type("ams_s", N_("Anisotropy tensors (.s) - x11 x22 x33 x12 x23 x13, x1 = N, x2 = E, x3 = down"),
                     ["x11", "x22", "x33", "x12", "x23", "x13"], _build_s(False), guess=_guess_s, priority=10)
-    api.import_type("ams_s_sigma", "Anisotropy tensors (.s) with sigma - x11 x22 x33 x12 x23 x13 sigma",
+    api.import_type("ams_s_sigma", N_("Anisotropy tensors (.s) with sigma - x11 x22 x33 x12 x23 x13 sigma"),
                     ["x11", "x22", "x33", "x12", "x23", "x13", "sigma"], _build_s(True), guess=_guess_s_sigma,
                     priority=10)
     api.file_reader("MagIC table", _sniff_magic, lambda w, p: _gui("import_magic")(w, str(p)),
-                    filter="Paleomagnetism: MagIC tables, anisotropy .s (*.txt *.s *.magic)", priority=20)
+                    filter=N_("Paleomagnetism: MagIC tables, anisotropy .s (*.txt *.s *.magic)"), priority=20)
     api.report_section(_report_directions, classes=[DirectionSet])
     api.report_section(_report_ams, classes=[AMSSet])
-    api.panel("paleomag", "Paleomagnetism", _panel, order=70)
-    api.menu_action("File", "Import paleomagnetic &MagIC table (sites, specimens…)…", _gui("import_magic"),
+    api.panel("paleomag", N_("Paleomagnetism"), _panel, order=70)
+    api.menu_action(N_("File"), N_("Import paleomagnetic &MagIC table (sites, specimens…)…"), _gui("import_magic"),
                     order=20)
 
     def on_dirs(cond):
@@ -300,20 +304,20 @@ def register(api):
         return lambda item, layer: layer is None and item.kind == "ams" and cond(item.data)
 
     ctx = api.context_action
-    ctx("pm_bedding", "Set bedding for all directions…", on_dirs(geographic), _action("pm_bedding"), order=20)
-    ctx("pm_tilt", "Tilt correction (new dataset)", on_dirs(lambda d: geographic(d) and d.has_bedding),
+    ctx("pm_bedding", N_("Set bedding for all directions…"), on_dirs(geographic), _action("pm_bedding"), order=20)
+    ctx("pm_tilt", N_("Tilt correction (new dataset)"), on_dirs(lambda d: geographic(d) and d.has_bedding),
         _action("pm_tilt"), order=21)
-    ctx("pm_add_fold", "Fold test", on_dirs(lambda d: geographic(d) and d.has_bedding), _action("pm_add_fold"),
+    ctx("pm_add_fold", N_("Fold test"), on_dirs(lambda d: geographic(d) and d.has_bedding), _action("pm_add_fold"),
         order=22)
     not_vgp = lambda d: d.coords != "vgp"  # noqa: E731
-    ctx("pm_site", "Set site location for all directions…", on_dirs(not_vgp), _action("pm_site"), order=23)
-    ctx("pm_vgp", "Virtual geomagnetic poles (new dataset)…", on_dirs(not_vgp), _action("pm_vgp"), order=24)
-    ctx("pm_add_reversal", "Reversal test", on_dirs(not_vgp), _action("pm_add_reversal"), order=25)
-    ctx("pm_split", "Split by polarity (two datasets)", on_dirs(not_vgp), _action("pm_split"), order=26)
-    ctx("pm_vandamme", "Vandamme (1994) cut-off (new dataset)", on_dirs(lambda d: d.coords == "vgp"),
+    ctx("pm_site", N_("Set site location for all directions…"), on_dirs(not_vgp), _action("pm_site"), order=23)
+    ctx("pm_vgp", N_("Virtual geomagnetic poles (new dataset)…"), on_dirs(not_vgp), _action("pm_vgp"), order=24)
+    ctx("pm_add_reversal", N_("Reversal test"), on_dirs(not_vgp), _action("pm_add_reversal"), order=25)
+    ctx("pm_split", N_("Split by polarity (two datasets)"), on_dirs(not_vgp), _action("pm_split"), order=26)
+    ctx("pm_vandamme", N_("Vandamme (1994) cut-off (new dataset)"), on_dirs(lambda d: d.coords == "vgp"),
         _action("pm_vandamme"), order=27)
-    ctx("ams_tilt", "Tilt correction (new dataset)", on_ams(lambda d: geographic(d) and d.has_bedding),
+    ctx("ams_tilt", N_("Tilt correction (new dataset)"), on_ams(lambda d: geographic(d) and d.has_bedding),
         _action("ams_tilt"), order=30)
-    ctx("ams_groups", "Datasets by sample / site", on_ams(lambda d: bool(d.groups)), _action("ams_groups"),
+    ctx("ams_groups", N_("Datasets by sample / site"), on_ams(lambda d: bool(d.groups)), _action("ams_groups"),
         order=31)
-    api.sample_folder("Paleomagnetism", api.folder / "sample_data")
+    api.sample_folder(N_("Paleomagnetism"), api.folder / "sample_data")

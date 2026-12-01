@@ -130,16 +130,17 @@ def shmax_azimuth(T: np.ndarray) -> float:
     return float(np.degrees(np.arctan2(h[0], h[1])) % 180.0)
 
 
-REGIMES = [(0.25, "radial extension"), (0.75, "pure extension"), (1.25, "transtension"),
-           (1.75, "pure strike-slip"), (2.25, "transpression"), (2.75, "pure compression"),
-           (3.01, "radial compression")]
+# names are data (English); translated where shown: _(regime)
+REGIMES = [(0.25, N_("radial extension")), (0.75, N_("pure extension")), (1.25, N_("transtension")),
+           (1.75, N_("pure strike-slip")), (2.25, N_("transpression")), (2.75, N_("pure compression")),
+           (3.01, N_("radial compression"))]
 
 
 def stress_regime(axes: np.ndarray, phi: float) -> tuple[float, str]:
     """Delvaux et al. (1997) index R': R if sigma1 is the most vertical axis,
     2 - R if sigma2, 2 + R if sigma3 (R = phi)."""
     if not np.isfinite(phi):
-        return float("nan"), "undetermined (no stress ratio)"
+        return float("nan"), N_("undetermined (no stress ratio)")
     vertical = int(np.argmax(np.abs(axes[:, 2])))
     rp = (phi, 2.0 - phi, 2.0 + phi)[vertical]
     for lim, name in REGIMES:

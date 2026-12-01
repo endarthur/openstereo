@@ -27,12 +27,14 @@ from dataclasses import dataclass
 import numpy as np
 
 from openstereo.core.orientation import normalize, to_lower_hemisphere, vector_to_line
+from openstereo.i18n import N_  # labels translated where shown
 
 __all__ = ["NdkEvent", "parse_ndk", "sdr_vectors", "auxiliary_plane", "fault_columns", "mt_use_to_enu",
            "dc_tensor", "pbt_axes", "kaverina_xy", "fmc_class", "FMC_CLASSES", "kagan_angle", "fclvd"]
 
-FMC_CLASSES = {"N": "normal", "SS": "strike-slip", "R": "reverse", "N-SS": "normal - strike-slip",
-               "SS-N": "strike-slip - normal", "SS-R": "strike-slip - reverse", "R-SS": "reverse - strike-slip"}
+FMC_CLASSES = {"N": N_("normal"), "SS": N_("strike-slip"), "R": N_("reverse"), "N-SS": N_("normal - strike-slip"),
+               "SS-N": N_("strike-slip - normal"), "SS-R": N_("strike-slip - reverse"),
+               "R-SS": N_("reverse - strike-slip")}
 
 
 @dataclass(frozen=True)
@@ -442,8 +444,8 @@ def kagan_clusters(D: np.ndarray, threshold_deg: float) -> np.ndarray:
     return labels
 
 
-WSM_REGIMES = {"NF": "normal faulting", "NS": "normal - strike-slip", "SS": "strike-slip",
-               "TS": "thrust - strike-slip", "TF": "thrust faulting", "U": "unknown"}
+WSM_REGIMES = {"NF": N_("normal faulting"), "NS": N_("normal - strike-slip"), "SS": N_("strike-slip"),
+               "TS": N_("thrust - strike-slip"), "TF": N_("thrust faulting"), "U": N_("unknown")}
 
 
 def wsm_regime(p_plunge: float, p_azimuth: float, b_plunge: float, b_azimuth: float,

@@ -6,6 +6,8 @@ import numpy as np
 from ..project import Project
 from .markers import edge_for
 
+from ..i18n import _
+
 __all__ = ["FabricRenderer", "vollmer_xy"]
 
 _SQ3 = np.sqrt(3.0)
@@ -65,10 +67,10 @@ class FabricRenderer:
                 (vollmer_xy(0, 1 - f, f), vollmer_xy(1 - f, 0, f)),
             ):
                 ax.plot([a[0], b[0]], [a[1], b[1]], color="#d9d9d9", lw=0.6, zorder=0)
-        ax.text(0.5, _SQ3 / 2 + 0.03, "P (point)", ha="center", va="bottom", fontsize=fs)
-        ax.text(-0.02, -0.03, "G (girdle)", ha="left", va="top", fontsize=fs)
-        ax.text(1.02, -0.03, "R (random)", ha="right", va="top", fontsize=fs)
-        ax.set_title("Vollmer (1990) PGR diagram", fontsize=fs + 1)
+        ax.text(0.5, _SQ3 / 2 + 0.03, _("P (point)"), ha="center", va="bottom", fontsize=fs)
+        ax.text(-0.02, -0.03, _("G (girdle)"), ha="left", va="top", fontsize=fs)
+        ax.text(1.02, -0.03, _("R (random)"), ha="right", va="top", fontsize=fs)
+        ax.set_title(_("Vollmer (1990) PGR diagram"), fontsize=fs + 1)
         ax.set_xlim(-0.08, 1.08)
         ax.set_ylim(-0.1, 0.95)
 
@@ -87,6 +89,6 @@ class FabricRenderer:
         ax.set_xlabel("ln(S2/S3)", fontsize=fs)
         ax.set_ylabel("ln(S1/S2)", fontsize=fs)
         ax.tick_params(labelsize=fs - 1)
-        ax.text(0.04 * lim, 0.95 * lim, "clusters\n(K > 1)", fontsize=fs - 1, va="top")
-        ax.text(0.95 * lim, 0.2 * lim, "girdles\n(K < 1)", fontsize=fs - 1, ha="right")
-        ax.set_title("Woodcock (1977) diagram", fontsize=fs + 1)
+        ax.text(0.04 * lim, 0.95 * lim, _("clusters\n(K > 1)"), fontsize=fs - 1, va="top")
+        ax.text(0.95 * lim, 0.2 * lim, _("girdles\n(K < 1)"), fontsize=fs - 1, ha="right")
+        ax.set_title(_("Woodcock (1977) diagram"), fontsize=fs + 1)

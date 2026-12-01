@@ -33,9 +33,10 @@ from mpl_toolkits.mplot3d.art3d import Line3DCollection, Poly3DCollection
 from ..core.geometry import small_circle_points
 from ..core.orientation import normalize, to_lower_hemisphere
 from ..core.projection import View
+from ..i18n import _
 from ..project import GRID_DETAIL, Project
 from .markers import UNFILLED_MARKERS, edge_for
-from .stereonet import SIGMA_LABELS, contour_levels
+from .stereonet import CARDINAL_LABELS, SIGMA_LABELS, contour_levels
 
 __all__ = ["Sphere3DRenderer"]
 
@@ -136,7 +137,7 @@ class Sphere3DRenderer:
                         h = self._layer(item, layer, project)
                     except ValueError as exc:
                         if self.first_pass:
-                            self.errors.append(f"{item.name} / {layer.label}: {exc}")
+                            self.errors.append(f"{item.name} / {_(layer.label)}: {exc}")
                         continue
                     if self.first_pass:
                         handles += h
@@ -183,10 +184,10 @@ class Sphere3DRenderer:
             ax.add_collection3d(Line3DCollection(segs, colors="#7f7f7f", linewidths=0.4, alpha=0.6,
                                                  zorder=self.z("sphere")))
         if s.labels and self.half == "lower":
-            ax.text(0, 0, -1.08, "down", fontsize=self.fs - 1, color="#555555", ha="center",
+            ax.text(0, 0, -1.08, _("down"), fontsize=self.fs - 1, color="#555555", ha="center",
                     zorder=self.z("vectors") + 2)
         if s.labels and self.half == "upper":
-            ax.text(0, 0, 1.05, "up", fontsize=self.fs - 1, color="#555555", ha="center",
+            ax.text(0, 0, 1.05, _("up"), fontsize=self.fs - 1, color="#555555", ha="center",
                     zorder=self.z("vectors") + 2)
 
     def _equator(self):
@@ -205,7 +206,7 @@ class Sphere3DRenderer:
         if s.labels:
             r = 1.22  # outside the rim so the letters do not cover it
             for name, (x, y) in {"N": (0, r), "E": (r, 0), "S": (0, -r), "W": (-r, 0)}.items():
-                ax.text(x, y, 0, name, fontsize=self.fs + 2, fontweight="bold", ha="center", va="center",
+                ax.text(x, y, 0, _(CARDINAL_LABELS[name]), fontsize=self.fs + 2, fontweight="bold", ha="center", va="center",
                         zorder=Z_LABELS)
 
     def set_wheel_zoom(self, factor: float):
@@ -338,27 +339,27 @@ class Sphere3DRenderer:
         if t.draw3d is not None:  # layer of a plugin
             return t.draw3d(self, item, layer)
         if t.plugin != "OpenStereo":
-            raise ValueError(f"{layer.label} has no 3-D representation")
+            raise ValueError(_("{layer} has no 3-D representation").format(layer=_(layer.label)))
         if k in ("poles", "points"):
             return self._points(d.vectors, st, f"{name} ({layer.legend_label})")
         if k == "fault_poles":
-            return self._points(d.planes.vectors, st, f"{name} (fault poles)")
+            return self._points(d.planes.vectors, st, _("{name} (fault poles)").format(name=name))
         if k == "slickenlines":
-            return self._points(d.lines.vectors, st, f"{name} (slickenlines)")
+            return self._points(d.lines.vectors, st, _("{name} (slickenlines)").format(name=name))
         if k == "great_circles":
-            return self._planes(d.vectors, st, f"{name} (planes)")
+            return self._planes(d.vectors, st, _("{name} (planes)").format(name=name))
         if k == "fault_planes":
-            return self._planes(d.planes.vectors, st, f"{name} (fault planes)")
+            return self._planes(d.planes.vectors, st, _("{name} (fault planes)").format(name=name))
         if k == "contours":
             res = d.density(st.method, GRID_DETAIL[st.grid], weights=item.terzaghi_weights(), **st.density_kwargs())
-            return self._density(res.nodes, res.values, st, res.units, f"{name} density")
+            return self._density(res.nodes, res.values, st, res.units, _("{name} density").format(name=name))
         if k == "dihedra":
             res = d.dihedra(st.method, GRID_DETAIL[st.grid], **st.analysis_kwargs())
-            out = self._density(res.nodes, res.values, st, "% P", f"{name} right dihedra")
+            out = self._density(res.nodes, res.values, st, "% P", _("{name} right dihedra").format(name=name))
             if res.axes is not None and st.show_axes:
                 labs = [f"σ{i + 1} {t:05.1f}/{p:04.1f}" for i, (t, p) in enumerate(res.attitudes)]
                 out += self._arrows(res.axes, ["#d62728", "#2ca02c", "#1f77b4"], labs, lw=2.0,
-                                    name=f"{name} [dihedra]")
+                                    name=_("{name} [dihedra]").format(name=name))
             return out
         if k == "eigen":
             e = d.eigen
@@ -369,14 +370,15 @@ class Sphere3DRenderer:
             out = self._arrows(e.eigenvectors[idx], [st.colors[i] for i in idx], labs, name=name) if idx else []
             for i in st.shown("plane"):
                 out += self._planes(e.eigenvectors[i][None], _Tmp(st.colors[i], st.plane_width, st.plane_linestyle, 1.0),
-                                    f"{name} plane ⊥ V{i + 1}" + (" (best-fit girdle)" if i == 2 else ""))
+                                    _("{name} plane ⊥ V{i}").format(name=name, i=i + 1)
+                                    + (_(" (best-fit girdle)") if i == 2 else ""))
             return out
         if k == "fisher":
             f = d.fisher(st.confidence)
             if f is None:
                 raise ValueError("Fisher statistics need at least 2 measurements")
             t, p = f.mean_attitude
-            out = self._arrows([f.mean], [st.color], [f"mean {t:05.1f}/{p:04.1f}"], lw=2.0, name=name)
+            out = self._arrows([f.mean], [st.color], [_("mean {attitude}").format(attitude=f"{t:05.1f}/{p:04.1f}")], lw=2.0, name=name)
             if st.cone and 0 < f.alpha < 90:
                 circle = small_circle_points(self._ends(f.mean)[0], f.alpha)[0]
                 self.ax.plot(*circle.T, color=st.cone_color, lw=st.cone_width, zorder=self.z("traces"))
@@ -388,9 +390,9 @@ class Sphere3DRenderer:
                     segs += self._visible_part(small_circle_points(e, alpha)[0])
             self.ax.add_collection3d(Line3DCollection(segs, colors=st.color, linewidths=st.width,
                                                       linestyles=st.linestyle, zorder=self.z("traces")))
-            return [Line2D([], [], color=st.color, lw=st.width, label=f"{name} (small circles)")]
+            return [Line2D([], [], color=st.color, lw=st.width, label=_("{name} (small circles)").format(name=name))]
         if k in ("angelier", "slip_linear"):
-            n, s_, known, _ = d.kinematics
+            n, s_, known, _known = d.kinematics
             ax = self.ax
             if st.planes and self.s.planes_as != "discs":
                 self._planes(d.planes.vectors, _Tmp(st.color, 0.6 * st.width, "-", 0.5), "")
@@ -399,19 +401,19 @@ class Sphere3DRenderer:
             if self.s.hemisphere == "both":
                 sv = sv[sv[:, 2] <= 0] if self.half == "lower" else sv[sv[:, 2] > 0]
             if len(sv) == 0:
-                return [Line2D([], [], color=st.color, lw=st.width, label=f"{name} (hanging-wall slip vectors)")]
+                return [Line2D([], [], color=st.color, lw=st.width, label=_("{name} (hanging-wall slip vectors)").format(name=name))]
             ax.quiver(np.zeros(len(sv)), np.zeros(len(sv)), np.zeros(len(sv)), sv[:, 0], sv[:, 1], sv[:, 2],
                       color=st.color, linewidth=st.width, arrow_length_ratio=0.15, zorder=self.z("vectors"))
-            return [Line2D([], [], color=st.color, lw=st.width, label=f"{name} (hanging-wall slip vectors)")]
+            return [Line2D([], [], color=st.color, lw=st.width, label=_("{name} (hanging-wall slip vectors)").format(name=name))]
         if k == "pt_axes":
-            P, T, _ = d.pt
+            P, T, _B = d.pt
             out = []
             for vecs, mk, col, lab in ((P, st.p_marker, st.p_color, "P"), (T, st.t_marker, st.t_color, "T")):
                 p = self._ends(vecs)
                 self.ax.scatter(p[:, 0], p[:, 1], p[:, 2], s=st.size ** 2, c=col, edgecolors="black",
                                 marker=mk, depthshade=False, zorder=self.z("points"))
                 out.append(Line2D([], [], ls="none", marker=mk, ms=st.size, mfc=col, mec="black",
-                                  label=f"{name} {lab} axes"))
+                                  label=_("{name} {P_or_T} axes").format(name=name, P_or_T=lab)))
             return out
         if k == "paleostress":
             res = d.paleostress(st.method, **st.inversion_kwargs())

@@ -41,6 +41,7 @@ import numpy as np
 from openstereo.core.distributions import f_ppf
 from openstereo.core.orientation import normalize, plane_upward_normal
 from openstereo.core.stats import eigen_stats, fisher_stats
+from openstereo.i18n import _
 
 __all__ = [
     "di_to_vector", "vector_to_di", "PmagFisher", "fisher_mean", "angle_deg", "tilt_correct",
@@ -302,7 +303,7 @@ def vandamme_cutoff(lat, lon, max_iter: int = 1000) -> tuple[np.ndarray, float, 
     """
     v = common_pole_polarity(lat, lon)
     keep = np.ones(len(v), bool)
-    for _ in range(max_iter):
+    for _it in range(max_iter):
         idx = np.flatnonzero(keep)
         if idx.size < 3:
             raise ValueError("the Vandamme cut-off needs at least 3 VGPs")
@@ -344,17 +345,18 @@ class FoldTestResult:
     def verdict(self) -> str:
         v = self._verdict()
         if self.at_range_edge:
-            v += f" [a bound reaches the end of the {self.percents[0]:g}–{self.percents[-1]:g} % range: widen it]"
+            v += _(" [a bound reaches the end of the {lo}–{hi} % range: widen it]").format(
+                lo=f"{self.percents[0]:g}", hi=f"{self.percents[-1]:g}")
         return v
 
     def _verdict(self) -> str:
         if self.lower <= 100.0 <= self.upper and self.lower > 0.0:
-            return "positive (100 % unfolding inside the bounds, 0 % outside): magnetisation pre-folding"
+            return _("positive (100 % unfolding inside the bounds, 0 % outside): magnetisation pre-folding")
         if self.lower <= 0.0 <= self.upper and self.upper < 100.0:
-            return "negative (0 % inside, 100 % outside): magnetisation post-folding"
+            return _("negative (0 % inside, 100 % outside): magnetisation post-folding")
         if self.lower <= 0.0 and self.upper >= 100.0:
-            return "inconclusive (both 0 % and 100 % inside the bounds)"
-        return "syn-folding or inconclusive (neither 0 % nor 100 % inside the bounds)"
+            return _("inconclusive (both 0 % and 100 % inside the bounds)")
+        return _("syn-folding or inconclusive (neither 0 % nor 100 % inside the bounds)")
 
 
 def _max_eigenvalue(T: np.ndarray) -> np.ndarray:
@@ -425,12 +427,11 @@ class McElhinnyResult:
 
     @property
     def verdict(self) -> str:
-        better = "tilt-corrected" if self.k_tilt > self.k_geo else "geographic"
-        if self.ratio > self.f99:
-            return f"significant at 99 % ({better} coordinates group better)"
         if self.ratio > self.f95:
-            return f"significant at 95 % ({better} coordinates group better)"
-        return "not significant at 95 %"
+            level = 99 if self.ratio > self.f99 else 95
+            return (_("significant at {level} % (tilt-corrected coordinates group better)") if self.k_tilt > self.k_geo
+                    else _("significant at {level} % (geographic coordinates group better)")).format(level=level)
+        return _("not significant at 95 %")
 
 
 def fold_test_mcelhinny(v, bed_dipdir, bed_dip) -> McElhinnyResult:
@@ -473,7 +474,7 @@ class WatsonResult:
         if not self.passed:
             return "-"
         g = self.critical_angle
-        return "A" if g < 5 else "B" if g < 10 else "C" if g < 20 else "indeterminate"
+        return "A" if g < 5 else "B" if g < 10 else "C" if g < 20 else _("indeterminate")
 
 
 def _fisher_kR(v: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -513,8 +514,8 @@ def watson_common_mean(v1, v2, *, n_sim: int, seed: int) -> WatsonResult:
     rng = np.random.default_rng(seed)
     a = fisher_deviates(float(k1), (n_sim, n1), rng)
     b = fisher_deviates(float(k2), (n_sim, n2), rng)
-    ka, _, sa = _fisher_kR(a)
-    kb, _, sb = _fisher_kR(b)
+    ka, _ra, sa = _fisher_kR(a)
+    kb, _rb, sb = _fisher_kR(b)
     Vs = np.sort(_vw(ka, sa, kb, sb))
     V_crit = float(Vs[int(0.95 * n_sim)])
     Sr = k1 * R1 + k2 * R2

@@ -156,7 +156,9 @@ own translations in `name/locale/<code>.po`: the folder is found and merged
 with the program's translations when the plugin loads. Texts the plugin
 passes to `api.menu_action`, `api.context_action`, `api.panel` and
 `api.sample_folder` are translated when shown, so mark them with `_()` or
-`N_()` too. For the built-in plugins, `python tools/update_translations.py`
+`N_()` too; the same goes for `NAME` and `DESCRIPTION` (`N_()`), layer and
+dataset type labels, import-type field names and file filters. Texts drawn
+on figures and report rows are built with `_()` at drawing time. For the built-in plugins, `python tools/update_translations.py`
 writes the template `name/locale/name.pot` once the `locale/` folder exists.
 
 ## Projects and missing plugins

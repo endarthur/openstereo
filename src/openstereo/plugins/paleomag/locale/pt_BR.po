@@ -1,0 +1,1047 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: OpenStereo paleomag\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: pt_BR\n"
+"X-Language-Name: Português (Brasil)\n"
+
+#: __init__.py gui.py
+msgid "Paleomagnetism"
+msgstr "Paleomagnetismo"
+
+#: __init__.py
+msgid "Paleomagnetic directions and anisotropy tensors (AMS): MagIC import, Fisher statistics, tilt correction, VGPs, fold and reversal tests, Hext/Jelinek and bootstrap ellipses, Pj-T and Flinn diagrams."
+msgstr "Direções paleomagnéticas e tensores de anisotropia (ASM): importação MagIC, estatística de Fisher, correção estrutural, VGPs, testes de dobra e de reversão, elipses de Hext/Jelinek e de bootstrap, diagramas Pj-T e de Flinn."
+
+#: __init__.py
+#, python-brace-format
+msgid "{name}: pole {lat}°N {lon}°E"
+msgstr "{name}: polo {lat}°N {lon}°L"
+
+#: __init__.py
+#, python-brace-format
+msgid "the declination correction applies to geographic (in situ) directions; these are {coords}"
+msgstr "a correção de declinação vale para direções geográficas (in situ); estas são {coords}"
+
+#: __init__.py
+msgid "the declination correction applies to tensors in geographic coordinates"
+msgstr "a correção de declinação vale para tensores em coordenadas geográficas"
+
+#: __init__.py gui.py
+msgid "Paleomagnetic directions"
+msgstr "Direções paleomagnéticas"
+
+#: __init__.py
+msgid "Anisotropy tensors"
+msgstr "Tensores de anisotropia"
+
+#: __init__.py
+msgid "Directions"
+msgstr "Direções"
+
+#: __init__.py
+msgid "Fisher mean (α95)"
+msgstr "Média de Fisher (α95)"
+
+#: __init__.py
+msgid "Fold test"
+msgstr "Teste de dobra"
+
+#: __init__.py report.py
+msgid "Reversal test"
+msgstr "Teste de reversão"
+
+#: __init__.py
+msgid "Principal axes k1/k2/k3"
+msgstr "Eixos principais k1/k2/k3"
+
+#: __init__.py
+msgid "Mean tensor and confidence"
+msgstr "Tensor médio e confiança"
+
+#: __init__.py
+msgid "Shape diagrams (Pj-T, Flinn)"
+msgstr "Diagramas de forma (Pj-T, Flinn)"
+
+#: __init__.py
+msgid "Paleomag directions - declination / inclination (geographic)"
+msgstr "Direções paleomagnéticas - declinação / inclinação (geográficas)"
+
+#: __init__.py
+msgid "Declination"
+msgstr "Declinação"
+
+#: __init__.py
+msgid "Inclination"
+msgstr "Inclinação"
+
+#: __init__.py
+msgid "Paleomag directions - dec / inc / bedding dip direction / bedding dip"
+msgstr "Direções paleomagnéticas - dec / inc / direção de mergulho do acamamento / mergulho do acamamento"
+
+#: __init__.py gui.py
+msgid "Bedding dip direction"
+msgstr "Direção de mergulho do acamamento"
+
+#: __init__.py gui.py
+msgid "Bedding dip"
+msgstr "Mergulho do acamamento"
+
+#: __init__.py
+msgid "Paleomag directions - dec / inc / site latitude / site longitude"
+msgstr "Direções paleomagnéticas - dec / inc / latitude do sítio / longitude do sítio"
+
+#: __init__.py
+msgid "Site latitude"
+msgstr "Latitude do sítio"
+
+#: __init__.py
+msgid "Site longitude"
+msgstr "Longitude do sítio"
+
+#: __init__.py
+msgid "Paleomag directions - declination / inclination (tilt-corrected)"
+msgstr "Direções paleomagnéticas - declinação / inclinação (com correção estrutural)"
+
+#: __init__.py
+msgid "Anisotropy tensors (.s) - x11 x22 x33 x12 x23 x13, x1 = N, x2 = E, x3 = down"
+msgstr "Tensores de anisotropia (.s) - x11 x22 x33 x12 x23 x13, x1 = N, x2 = L, x3 = para baixo"
+
+#: __init__.py
+msgid "Anisotropy tensors (.s) with sigma - x11 x22 x33 x12 x23 x13 sigma"
+msgstr "Tensores de anisotropia (.s) com sigma - x11 x22 x33 x12 x23 x13 sigma"
+
+#: __init__.py
+msgid "Paleomagnetism: MagIC tables, anisotropy .s (*.txt *.s *.magic)"
+msgstr "Paleomagnetismo: tabelas MagIC, anisotropia .s (*.txt *.s *.magic)"
+
+#: __init__.py
+msgid "File"
+msgstr "Arquivo"
+
+#: __init__.py
+msgid "Import paleomagnetic &MagIC table (sites, specimens…)…"
+msgstr "Importar tabela paleomagnética &MagIC (sítios, espécimes…)…"
+
+#: __init__.py
+msgid "Set bedding for all directions…"
+msgstr "Definir o acamamento de todas as direções…"
+
+#: __init__.py
+msgid "Tilt correction (new dataset)"
+msgstr "Correção estrutural (novo conjunto)"
+
+#: __init__.py
+msgid "Set site location for all directions…"
+msgstr "Definir a localização do sítio de todas as direções…"
+
+#: __init__.py
+msgid "Virtual geomagnetic poles (new dataset)…"
+msgstr "Polos geomagnéticos virtuais (novo conjunto)…"
+
+#: __init__.py
+msgid "Split by polarity (two datasets)"
+msgstr "Separar por polaridade (dois conjuntos)"
+
+#: __init__.py
+msgid "Vandamme (1994) cut-off (new dataset)"
+msgstr "Corte de Vandamme (1994) (novo conjunto)"
+
+#: __init__.py
+msgid "Datasets by sample / site"
+msgstr "Conjuntos por amostra / sítio"
+
+#: datasets.py
+msgid "geographic"
+msgstr "geográficas"
+
+#: datasets.py
+msgid "tilt-corrected (stratigraphic)"
+msgstr "com correção estrutural (estratigráficas)"
+
+#: datasets.py
+msgid "specimen"
+msgstr "do espécime"
+
+#: datasets.py
+msgid "VGPs (longitude / latitude)"
+msgstr "VGPs (longitude / latitude)"
+
+#: datasets.py
+msgid "all"
+msgstr "todas"
+
+#: datasets.py gui.py
+msgid "mode 1"
+msgstr "modo 1"
+
+#: datasets.py gui.py
+msgid "mode 2"
+msgstr "modo 2"
+
+#: datasets.py
+msgid "common polarity"
+msgstr "polaridade comum"
+
+#: draw.py
+msgid "VGPs"
+msgstr "VGPs"
+
+#: draw.py
+msgid "directions"
+msgstr "direções"
+
+#: draw.py
+#, python-brace-format
+msgid "{name} ({what}, n = {n})"
+msgstr "{name} ({what}, n = {n})"
+
+#: draw.py
+msgid "negative latitude"
+msgstr "latitude negativa"
+
+#: draw.py
+msgid "upper hemisphere"
+msgstr "hemisfério superior"
+
+#: draw.py
+msgid "lower hemisphere"
+msgstr "hemisfério inferior"
+
+#: draw.py
+#, python-brace-format
+msgid "faded: {what}"
+msgstr "esmaecido: {what}"
+
+#: draw.py
+#, python-brace-format
+msgid "open: {what}"
+msgstr "vazado: {what}"
+
+#: draw.py
+msgid "mode 2 (opposite polarity)"
+msgstr "modo 2 (polaridade oposta)"
+
+#: draw.py
+msgid "Fisher statistics need at least 2 directions"
+msgstr "a estatística de Fisher precisa de pelo menos 2 direções"
+
+#: draw.py
+#, python-brace-format
+msgid "{name} mean pole"
+msgstr "{name} polo médio"
+
+#: draw.py report.py
+#, python-brace-format
+msgid "lat {lat}°, lon {lon}°E"
+msgstr "lat {lat}°, lon {lon}°L"
+
+#: draw.py report.py
+msgid "> 90° (undefined)"
+msgstr "> 90° (indefinido)"
+
+#: draw.py
+#, python-brace-format
+msgid "{name} mean k{i} {attitude}, 95 %: {a}° × {b}°"
+msgstr "{name} k{i} médio {attitude}, 95 %: {a}° × {b}°"
+
+#: draw.py report.py
+msgid "anisotropic"
+msgstr "anisotrópico"
+
+#: draw.py
+msgid "isotropic"
+msgstr "isotrópico"
+
+#: draw.py
+#, python-brace-format
+msgid "bootstrap: {n} replicates, seed {seed}"
+msgstr "bootstrap: {n} réplicas, semente {seed}"
+
+#: draw.py
+#, python-brace-format
+msgid "{name} mean ({group})"
+msgstr "{name} média ({group})"
+
+#: draw.py
+#, python-brace-format
+msgid "{name} mean"
+msgstr "{name} média"
+
+#: gui.py
+msgid "Import MagIC table"
+msgstr "Importar tabela MagIC"
+
+#: gui.py
+msgid "MagIC tables (*.txt *.tsv *.magic);;All files (*)"
+msgstr "Tabelas MagIC (*.txt *.tsv *.magic);;Todos os arquivos (*)"
+
+#: gui.py
+#, python-brace-format
+msgid "{file}: no table {table!r}"
+msgstr "{file}: não há a tabela {table!r}"
+
+#: gui.py
+#, python-brace-format
+msgid "{table} ({n} records)"
+msgstr "{table} ({n} registros)"
+
+#: gui.py
+msgid "This file has several tables. Import:"
+msgstr "Este arquivo tem várias tabelas. Importar:"
+
+#: gui.py
+#, python-brace-format
+msgid "{file}: no directions (dir_dec/dir_inc) or anisotropy tensors (aniso_s) in this table."
+msgstr "{file}: esta tabela não tem direções (dir_dec/dir_inc) nem tensores de anisotropia (aniso_s)."
+
+#: gui.py
+#, python-brace-format
+msgid "Import MagIC {table}"
+msgstr "Importar MagIC {table}"
+
+#: gui.py
+msgid "Anisotropy tensors (AMS, AARM, ATRM)"
+msgstr "Tensores de anisotropia (ASM, AARM, ATRM)"
+
+#: gui.py
+msgid "not declared"
+msgstr "não declarado"
+
+#: gui.py
+#, python-brace-format
+msgid "{pct} % unfolding"
+msgstr "{pct} % de desdobramento"
+
+#: gui.py
+msgid "Skip records flagged bad (result_quality = b)"
+msgstr "Pular registros marcados como ruins (result_quality = b)"
+
+#: gui.py
+#, python-brace-format
+msgid "{n} records, level: {level}"
+msgstr "{n} registros, nível: {level}"
+
+#: gui.py
+msgid "Import"
+msgstr "Importar"
+
+#: gui.py
+msgid "Coordinate system"
+msgstr "Sistema de coordenadas"
+
+#: gui.py
+msgid "Anisotropy type"
+msgstr "Tipo de anisotropia"
+
+#: gui.py
+#, python-brace-format
+msgid "{n} directions from {file}"
+msgstr "{n} direções de {file}"
+
+#: gui.py
+#, python-brace-format
+msgid "{n} tensors from {file}"
+msgstr "{n} tensores de {file}"
+
+#: gui.py
+#, python-brace-format
+msgid "Bedding of all of {name}"
+msgstr "Acamamento de todo o {name}"
+
+#: gui.py
+#, python-brace-format
+msgid "Site of all of {name}"
+msgstr "Sítio de todo o {name}"
+
+#: gui.py
+msgid "Site latitude (N +)"
+msgstr "Latitude do sítio (N +)"
+
+#: gui.py
+msgid "Site longitude (E +)"
+msgstr "Longitude do sítio (L +)"
+
+#: gui.py
+#, python-brace-format
+msgid "{name} [tilt-corrected]"
+msgstr "{name} [correção estrutural]"
+
+#: gui.py
+#, python-brace-format
+msgid "Site of {name} (VGPs)"
+msgstr "Sítio de {name} (VGPs)"
+
+#: gui.py
+#, python-brace-format
+msgid "{name} [VGPs]"
+msgstr "{name} [VGPs]"
+
+#: gui.py
+#, python-brace-format
+msgid "Vandamme cut-off {A}° (ASD {asd}°): {n} of {total} VGPs rejected"
+msgstr "Corte de Vandamme {A}° (ASD {asd}°): {n} de {total} VGPs rejeitados"
+
+#: gui.py
+msgid "these specimens have no sample/site names"
+msgstr "estes espécimes não têm nomes de amostra/sítio"
+
+#: paleomag.py
+#, python-brace-format
+msgid " [a bound reaches the end of the {lo}–{hi} % range: widen it]"
+msgstr " [um limite chega ao fim do intervalo {lo}–{hi} %: amplie-o]"
+
+#: paleomag.py
+msgid "positive (100 % unfolding inside the bounds, 0 % outside): magnetisation pre-folding"
+msgstr "positivo (100 % de desdobramento dentro dos limites, 0 % fora): magnetização pré-dobramento"
+
+#: paleomag.py
+msgid "negative (0 % inside, 100 % outside): magnetisation post-folding"
+msgstr "negativo (0 % dentro, 100 % fora): magnetização pós-dobramento"
+
+#: paleomag.py
+msgid "inconclusive (both 0 % and 100 % inside the bounds)"
+msgstr "inconclusivo (0 % e 100 % dentro dos limites)"
+
+#: paleomag.py
+msgid "syn-folding or inconclusive (neither 0 % nor 100 % inside the bounds)"
+msgstr "sin-dobramento ou inconclusivo (nem 0 % nem 100 % dentro dos limites)"
+
+#: paleomag.py
+#, python-brace-format
+msgid "significant at {level} % (tilt-corrected coordinates group better)"
+msgstr "significativo a {level} % (as coordenadas com correção estrutural agrupam melhor)"
+
+#: paleomag.py
+#, python-brace-format
+msgid "significant at {level} % (geographic coordinates group better)"
+msgstr "significativo a {level} % (as coordenadas geográficas agrupam melhor)"
+
+#: paleomag.py
+msgid "not significant at 95 %"
+msgstr "não significativo a 95 %"
+
+#: paleomag.py
+msgid "indeterminate"
+msgstr "indeterminada"
+
+#: panel.py
+msgid " Dataset / analysis: "
+msgstr " Conjunto / análise: "
+
+#: panel.py
+msgid "Export…"
+msgstr "Exportar…"
+
+#: plot.py
+msgid ""
+"No paleomagnetic analysis.\n"
+"Import directions (dec/inc, MagIC sites) or anisotropy tensors (MagIC specimens, .s files);\n"
+"the fold test, reversal test and AMS shape diagrams of each dataset are listed above."
+msgstr ""
+"Nenhuma análise paleomagnética.\n"
+"Importe direções (dec/inc, sítios MagIC) ou tensores de anisotropia (espécimes MagIC, arquivos .s);\n"
+"o teste de dobra, o teste de reversão e os diagramas de forma de ASM de cada conjunto aparecem na lista acima."
+
+#: plot.py
+msgid "Geographic"
+msgstr "Geográficas"
+
+#: plot.py
+msgid "Tilt-corrected (100 %)"
+msgstr "Com correção estrutural (100 %)"
+
+#: plot.py
+msgid "% untilting"
+msgstr "% de desdobramento"
+
+#: plot.py
+msgid "τ1 (largest eigenvalue)"
+msgstr "τ1 (maior autovalor)"
+
+#: plot.py
+msgid "cumulative distribution of the maxima"
+msgstr "distribuição acumulada dos máximos"
+
+#: plot.py
+#, python-brace-format
+msgid ""
+"{name}: bootstrap fold test (Tauxe & Watson 1994)\n"
+"maximum τ1 at {lo}–{hi} % untilting ({conf} %), data {best} %; {n} pseudo-samples, seed {seed}"
+msgstr ""
+"{name}: teste de dobra por bootstrap (Tauxe & Watson 1994)\n"
+"τ1 máximo em {lo}–{hi} % de desdobramento ({conf} %), dados {best} %; {n} pseudoamostras, semente {seed}"
+
+#: plot.py
+#, python-brace-format
+msgid "Result: {verdict}"
+msgstr "Resultado: {verdict}"
+
+#: plot.py
+#, python-brace-format
+msgid "a bound reaches the end of the {lo}–{hi} % range: widen the untilting range in Properties"
+msgstr "um limite chega ao fim do intervalo {lo}–{hi} %: amplie o intervalo de desdobramento em Propriedades"
+
+#: plot.py
+#, python-brace-format
+msgid "McElhinny (1964): k geographic {kg}, k tilt-corrected {kt}, ratio {ratio} (F95 {f95}, F99 {f99})"
+msgstr "McElhinny (1964): k geográfico {kg}, k com correção estrutural {kt}, razão {ratio} (F95 {f95}, F99 {f99})"
+
+#: plot.py
+msgid "data"
+msgstr "dados"
+
+#: plot.py
+msgid "pseudo-samples"
+msgstr "pseudoamostras"
+
+#: plot.py
+msgid "CDF of the maxima"
+msgstr "distribuição acumulada dos máximos"
+
+#: plot.py
+#, python-brace-format
+msgid "{conf} % bounds"
+msgstr "limites de {conf} %"
+
+#: plot.py
+msgid "Mode 1 and mode 2 (inverted)"
+msgstr "Modo 1 e modo 2 (invertido)"
+
+#: plot.py
+msgid "Mode 1"
+msgstr "Modo 1"
+
+#: plot.py
+msgid "Mode 2 inverted"
+msgstr "Modo 2 invertido"
+
+#: plot.py report.py
+#, python-brace-format
+msgid "positive, class {cls}"
+msgstr "positivo, classe {cls}"
+
+#: plot.py
+msgid "negative (means differ at 95 %)"
+msgstr "negativo (as médias diferem a 95 %)"
+
+#: plot.py
+#, python-brace-format
+msgid "Watson V_w = {V}, critical {Vc} ({n} simulations, seed {seed})"
+msgstr "Watson V_w = {V}, crítico {Vc} ({n} simulações, semente {seed})"
+
+#: plot.py
+#, python-brace-format
+msgid "angle between means {a}°, critical angle {ac}° - {result}"
+msgstr "ângulo entre as médias {a}°, ângulo crítico {ac}° - {result}"
+
+#: plot.py
+msgid "(McFadden & McElhinny 1990 classes: A ≤ 5°, B ≤ 10°, C ≤ 20°)"
+msgstr "(classes de McFadden & McElhinny 1990: A ≤ 5°, B ≤ 10°, C ≤ 20°)"
+
+#: plot.py
+msgid "x (north)"
+msgstr "x (norte)"
+
+#: plot.py
+msgid "y (east)"
+msgstr "y (leste)"
+
+#: plot.py
+msgid "z (down)"
+msgstr "z (para baixo)"
+
+#: plot.py report.py
+msgid "overlap"
+msgstr "sobrepostos"
+
+#: plot.py report.py
+msgid "distinct"
+msgstr "distintos"
+
+#: plot.py
+msgid "cumulative fraction"
+msgstr "fração acumulada"
+
+#: plot.py
+#, python-brace-format
+msgid "Bootstrap (Tauxe 2010): positive - 95 % intervals of the mean components overlap in x, y and z ({n} replicates)"
+msgstr "Bootstrap (Tauxe 2010): positivo - os intervalos de 95 % das componentes médias se sobrepõem em x, y e z ({n} réplicas)"
+
+#: plot.py
+#, python-brace-format
+msgid "Bootstrap (Tauxe 2010): negative - 95 % intervals of the mean components do not overlap in every component ({n} replicates)"
+msgstr "Bootstrap (Tauxe 2010): negativo - os intervalos de 95 % das componentes médias não se sobrepõem em todas as componentes ({n} réplicas)"
+
+#: plot.py
+#, python-brace-format
+msgid "{name}: reversal test"
+msgstr "{name}: teste de reversão"
+
+#: plot.py
+msgid "mean tensor"
+msgstr "tensor médio"
+
+#: plot.py
+msgid "Pj (corrected anisotropy degree)"
+msgstr "Pj (grau de anisotropia corrigido)"
+
+#: plot.py
+msgid "T (shape)"
+msgstr "T (forma)"
+
+#: plot.py
+msgid "oblate"
+msgstr "oblato"
+
+#: plot.py
+msgid "prolate"
+msgstr "prolato"
+
+#: plot.py
+msgid "F = k2/k3 (foliation)"
+msgstr "F = k2/k3 (foliação)"
+
+#: plot.py
+msgid "L = k1/k2 (lineation)"
+msgstr "L = k1/k2 (lineação)"
+
+#: plot.py
+msgid "Flinn diagram"
+msgstr "Diagrama de Flinn"
+
+#: plot.py
+#, python-brace-format
+msgid "{name}: {type} shape, n = {n}"
+msgstr "{name}: forma de {type}, n = {n}"
+
+#: pmag_io.py
+msgid "specimen coordinates"
+msgstr "coordenadas do espécime"
+
+#: pmag_io.py
+msgid "geographic (in situ)"
+msgstr "geográficas (in situ)"
+
+#: pmag_io.py
+msgid "tilt-corrected"
+msgstr "com correção estrutural"
+
+#: report.py
+msgid "Coordinates"
+msgstr "Coordenadas"
+
+#: report.py
+msgid "; bedding given"
+msgstr "; acamamento informado"
+
+#: report.py
+msgid "; site locations given"
+msgstr "; localização dos sítios informada"
+
+#: report.py
+#, python-brace-format
+msgid "Mean pole ({group})"
+msgstr "Polo médio ({group})"
+
+#: report.py
+#, python-brace-format
+msgid "Fisher mean ({group})"
+msgstr "Média de Fisher ({group})"
+
+#: report.py
+msgid "Paleolatitude (common-polarity mean)"
+msgstr "Paleolatitude (média de polaridade comum)"
+
+#: report.py
+#, python-brace-format
+msgid "{lat}° (geocentric axial dipole, tan I = 2 tan λ)"
+msgstr "{lat}° (dipolo axial geocêntrico, tan I = 2 tan λ)"
+
+#: report.py
+msgid "inside"
+msgstr "dentro"
+
+#: report.py
+msgid "below A95min: secular variation possibly under-sampled"
+msgstr "abaixo de A95min: variação secular possivelmente subamostrada"
+
+#: report.py
+msgid "above A95max: extra scatter beyond secular variation"
+msgstr "acima de A95max: dispersão além da variação secular"
+
+#: report.py
+msgid "Paleopole (VGPs as north poles)"
+msgstr "Paleopolo (VGPs como polos norte)"
+
+#: report.py
+msgid "Deenen et al. (2011) envelope"
+msgstr "Envoltória de Deenen et al. (2011)"
+
+#: report.py
+msgid "Vandamme (1994) cut-off"
+msgstr "Corte de Vandamme (1994)"
+
+#: report.py
+#, python-brace-format
+msgid "A = {A}° (ASD {asd}°): {n} of {total} VGPs beyond it"
+msgstr "A = {A}° (ASD {asd}°): {n} de {total} VGPs além dele"
+
+#: report.py
+#, python-brace-format
+msgid "not computed: {error}"
+msgstr "não calculado: {error}"
+
+#: report.py
+msgid "VGPs (from these directions)"
+msgstr "VGPs (a partir destas direções)"
+
+#: report.py
+#, python-brace-format
+msgid "mean pole lat {lat}°, lon {lon}°E"
+msgstr "polo médio lat {lat}°, lon {lon}°L"
+
+#: report.py
+msgid "(use 'Virtual geomagnetic poles' in the Layers menu for the full analysis)"
+msgstr "(use 'Polos geomagnéticos virtuais' no menu de Camadas para a análise completa)"
+
+#: report.py
+msgid "dp / dm (from site α95)"
+msgstr "dp / dm (a partir do α95 do sítio)"
+
+#: report.py
+msgid "Fold test (Tauxe & Watson 1994)"
+msgstr "Teste de dobra (Tauxe & Watson 1994)"
+
+#: report.py
+#, python-brace-format
+msgid "maximum τ1 at {lo}–{hi} % untilting ({conf} %, {n} pseudo-samples, seed {seed}); data {best} % - {verdict}"
+msgstr "τ1 máximo em {lo}–{hi} % de desdobramento ({conf} %, {n} pseudoamostras, semente {seed}); dados {best} % - {verdict}"
+
+#: report.py
+#, python-brace-format
+msgid "k {kg} (geographic) / {kt} (tilt-corrected), ratio {ratio}, F95 {f95}, F99 {f99} - {verdict}"
+msgstr "k {kg} (geográficas) / {kt} (com correção estrutural), razão {ratio}, F95 {f95}, F99 {f99} - {verdict}"
+
+#: report.py
+#, python-brace-format
+msgid "mode 1 N = {n1}, mode 2 N = {n2} (inverted)"
+msgstr "modo 1 N = {n1}, modo 2 N = {n2} (invertido)"
+
+#: report.py
+msgid "negative"
+msgstr "negativo"
+
+#: report.py styles.py
+msgid "Watson V_w (McFadden & McElhinny 1990)"
+msgstr "Watson V_w (McFadden & McElhinny 1990)"
+
+#: report.py
+#, python-brace-format
+msgid "V = {V}, critical {Vc}; angle {a}°, critical angle {ac}° - {result} ({n} simulations, seed {seed})"
+msgstr "V = {V}, crítico {Vc}; ângulo {a}°, ângulo crítico {ac}° - {result} ({n} simulações, semente {seed})"
+
+#: report.py
+msgid "Bootstrap (Tauxe 2010)"
+msgstr "Bootstrap (Tauxe 2010)"
+
+#: report.py
+#, python-brace-format
+msgid "{result} - 95 % intervals of x, y, z: {parts} ({n} replicates)"
+msgstr "{result} - intervalos de 95 % de x, y, z: {parts} ({n} réplicas)"
+
+#: report.py
+msgid "positive"
+msgstr "positivo"
+
+#: report.py
+#, python-brace-format
+msgid "; type {type}"
+msgstr "; tipo {type}"
+
+#: report.py
+#, python-brace-format
+msgid "; {n} samples/sites"
+msgstr "; {n} amostras/sítios"
+
+#: report.py
+msgid "Specimens: Pj"
+msgstr "Espécimes: Pj"
+
+#: report.py
+#, python-brace-format
+msgid "{lo} – {hi} (median {median})"
+msgstr "{lo} – {hi} (mediana {median})"
+
+#: report.py
+msgid "Specimens: T"
+msgstr "Espécimes: T"
+
+#: report.py
+#, python-brace-format
+msgid "{lo} – {hi} (median {median}); {n_oblate} oblate, {n_prolate} prolate"
+msgstr "{lo} – {hi} (mediana {median}); {n_oblate} oblatos, {n_prolate} prolatos"
+
+#: report.py
+msgid "Bulk susceptibility"
+msgstr "Susceptibilidade média"
+
+#: report.py
+#, python-brace-format
+msgid "median {median}"
+msgstr "mediana {median}"
+
+#: report.py
+#, python-brace-format
+msgid "Mean k{i}"
+msgstr "k{i} médio"
+
+#: report.py
+msgid "Mean tensor shape"
+msgstr "Forma do tensor médio"
+
+#: report.py
+msgid "Hext / Jelinek tests"
+msgstr "Testes de Hext / Jelinek"
+
+#: report.py
+#, python-brace-format
+msgid "crit {crit}: {result}"
+msgstr "crít. {crit}: {result}"
+
+#: report.py
+msgid "not distinguishable from isotropic"
+msgstr "indistinguível de isotrópico"
+
+#: report.py
+#, python-brace-format
+msgid "Bootstrap k{i}"
+msgstr "Bootstrap k{i}"
+
+#: report.py
+#, python-brace-format
+msgid "{axis}; Kent 95 %: ζ = {zeta}° (toward {zeta_axis}), η = {eta}°; τ σ = {tau_sigma}"
+msgstr "{axis}; Kent 95 %: ζ = {zeta}° (na direção {zeta_axis}), η = {eta}°; τ σ = {tau_sigma}"
+
+#: report.py
+msgid "Bootstrap"
+msgstr "Bootstrap"
+
+#: report.py
+#, python-brace-format
+msgid "{n} replicates (specimens resampled), seed {seed}"
+msgstr "{n} réplicas (espécimes reamostrados), semente {seed}"
+
+#: styles.py
+msgid "Marker"
+msgstr "Símbolo"
+
+#: styles.py
+msgid "Size"
+msgstr "Tamanho"
+
+#: styles.py
+msgid "Colour"
+msgstr "Cor"
+
+#: styles.py
+msgid "Edge colour"
+msgstr "Cor da borda"
+
+#: styles.py
+msgid "Edge width"
+msgstr "Espessura da borda"
+
+#: styles.py
+msgid "Upward (negative inclination) as open symbols (faded for + and x)"
+msgstr "Para cima (inclinação negativa) com símbolos vazados (esmaecidos para + e x)"
+
+#: styles.py
+msgid "Colour by polarity mode"
+msgstr "Cor pelo modo de polaridade"
+
+#: styles.py
+msgid "Mode 2 colour"
+msgstr "Cor do modo 2"
+
+#: styles.py
+msgid "Site / specimen names"
+msgstr "Nomes de sítio / espécime"
+
+#: styles.py
+msgid "Polarity"
+msgstr "Polaridade"
+
+#: styles.py
+msgid "one mean of all directions"
+msgstr "uma média de todas as direções"
+
+#: styles.py
+msgid "one mean per polarity mode"
+msgstr "uma média por modo de polaridade"
+
+#: styles.py
+msgid "common polarity (mode 2 inverted)"
+msgstr "polaridade comum (modo 2 invertido)"
+
+#: styles.py
+msgid "Confidence level"
+msgstr "Nível de confiança"
+
+#: styles.py
+msgid "Cone of confidence (α95)"
+msgstr "Cone de confiança (α95)"
+
+#: styles.py
+msgid "Cone width"
+msgstr "Espessura do cone"
+
+#: styles.py
+msgid "Bootstrap pseudo-samples"
+msgstr "Pseudoamostras do bootstrap"
+
+#: styles.py
+msgid "Random seed"
+msgstr "Semente aleatória"
+
+#: styles.py
+msgid "Minimum untilting (%)"
+msgstr "Desdobramento mínimo (%)"
+
+#: styles.py
+msgid "Maximum untilting (%)"
+msgstr "Desdobramento máximo (%)"
+
+#: styles.py
+msgid "Untilting step (%)"
+msgstr "Passo do desdobramento (%)"
+
+#: styles.py
+msgid "Pseudo-sample curves drawn"
+msgstr "Curvas de pseudoamostras desenhadas"
+
+#: styles.py
+msgid "Also McElhinny (1964) precision-ratio test"
+msgstr "Também o teste da razão de precisão de McElhinny (1964)"
+
+#: styles.py
+msgid "Test"
+msgstr "Teste"
+
+#: styles.py
+msgid "Watson V_w (McFadden & McElhinny 1990) and bootstrap (Tauxe)"
+msgstr "Watson V_w (McFadden & McElhinny 1990) e bootstrap (Tauxe)"
+
+#: styles.py
+msgid "bootstrap (Tauxe 2010)"
+msgstr "bootstrap (Tauxe 2010)"
+
+#: styles.py
+msgid "Simulations / bootstrap replicates"
+msgstr "Simulações / réplicas do bootstrap"
+
+#: styles.py
+msgid "Confidence of the mode means (α)"
+msgstr "Confiança das médias dos modos (α)"
+
+#: styles.py
+msgid "Mode 1 colour"
+msgstr "Cor do modo 1"
+
+#: styles.py
+msgid "Mode 2 colour (inverted)"
+msgstr "Cor do modo 2 (invertido)"
+
+#: styles.py
+msgid "k1 (maximum)"
+msgstr "k1 (máximo)"
+
+#: styles.py
+msgid "k2 (intermediate)"
+msgstr "k2 (intermediário)"
+
+#: styles.py
+msgid "k3 (minimum)"
+msgstr "k3 (mínimo)"
+
+#: styles.py
+msgid "k1 marker"
+msgstr "Símbolo de k1"
+
+#: styles.py
+msgid "k2 marker"
+msgstr "Símbolo de k2"
+
+#: styles.py
+msgid "k3 marker"
+msgstr "Símbolo de k3"
+
+#: styles.py
+msgid "k1 colour"
+msgstr "Cor de k1"
+
+#: styles.py
+msgid "k2 colour"
+msgstr "Cor de k2"
+
+#: styles.py
+msgid "k3 colour"
+msgstr "Cor de k3"
+
+#: styles.py
+msgid "Confidence regions"
+msgstr "Regiões de confiança"
+
+#: styles.py
+msgid "Hext (1963) / Jelinek (1978) ellipses"
+msgstr "Elipses de Hext (1963) / Jelinek (1978)"
+
+#: styles.py
+msgid "bootstrap (Constable & Tauxe 1990), Kent ellipses"
+msgstr "bootstrap (Constable & Tauxe 1990), elipses de Kent"
+
+#: styles.py
+msgid "Bootstrap replicates"
+msgstr "Réplicas do bootstrap"
+
+#: styles.py
+msgid "95 % confidence ellipses"
+msgstr "Elipses de confiança de 95 %"
+
+#: styles.py
+msgid "Bootstrap eigenvector clouds"
+msgstr "Nuvens de autovetores do bootstrap"
+
+#: styles.py
+msgid "Cloud point size"
+msgstr "Tamanho dos pontos da nuvem"
+
+#: styles.py
+msgid "Mean axis size"
+msgstr "Tamanho do eixo médio"
+
+#: styles.py
+msgid "Labels"
+msgstr "Rótulos"
+
+#: styles.py
+msgid "Diagram"
+msgstr "Diagrama"
+
+#: styles.py
+msgid "Pj - T (Jelinek 1981)"
+msgstr "Pj - T (Jelinek 1981)"
+
+#: styles.py
+msgid "Flinn (L - F)"
+msgstr "Flinn (L - F)"
+
+#: styles.py
+msgid "both"
+msgstr "ambos"
+
+#: styles.py
+msgid "Mean tensor"
+msgstr "Tensor médio"

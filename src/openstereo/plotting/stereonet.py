@@ -29,9 +29,13 @@ from ..core.geometry import (
 from ..core.orientation import to_lower_hemisphere, vector_to_line
 from ..core.density import fibonacci_hemisphere
 from ..core.projection import View
+from ..i18n import N_, _
 from ..project import GRID_DETAIL, Project, grid_warning
 
-__all__ = ["StereonetRenderer", "view_from_settings", "contour_levels", "tendency_levels"]
+__all__ = ["StereonetRenderer", "view_from_settings", "contour_levels", "tendency_levels", "CARDINAL_LABELS"]
+
+# letters of the cardinal points drawn on the plots (keys: core.geometry.cardinal_points)
+CARDINAL_LABELS = {"N": N_("N"), "E": N_("E"), "S": N_("S"), "W": N_("W")}
 
 SIGMA_LABELS = ("σ1", "σ2", "σ3")
 
@@ -241,7 +245,7 @@ class StereonetRenderer:
                 try:
                     h, cs = self._draw_layer(item, layer, view, z, fs)
                 except ValueError as exc:  # parameter problems are shown, not hidden
-                    self.errors.append(f"{item.name} / {layer.label}: {exc}")
+                    self.errors.append(f"{item.name} / {_(layer.label)}: {exc}")
                     continue
                 finally:
                     moved = {id(a) for a, _ in self.movers[n_movers:]}
@@ -301,7 +305,7 @@ class StereonetRenderer:
                 for name, pos in cardinal_points(view).items():
                     if pos is None:
                         continue
-                    t = ax.text(pos[0], pos[1], name, ha="center", va="center", fontsize=fs,
+                    t = ax.text(pos[0], pos[1], _(CARDINAL_LABELS[name]), ha="center", va="center", fontsize=fs,
                                 fontweight="bold", color="#404040", zorder=600)
                     t.set_path_effects([patheffects.withStroke(linewidth=3, foreground="white")])
             return
@@ -314,9 +318,9 @@ class StereonetRenderer:
             ax.add_collection(LineCollection(segs, colors="black", linewidths=0.8, zorder=501))
         if vs.cardinal:
             sign = -1.0 if vs.hemisphere == "upper" else 1.0
-            ax.text(0, 1.06, "N", ha="center", va="bottom", fontsize=fs + 1, fontweight="bold")
+            ax.text(0, 1.06, _(CARDINAL_LABELS["N"]), ha="center", va="bottom", fontsize=fs + 1, fontweight="bold")
             if sign < 0:
-                ax.text(0, -1.06, "(upper hemisphere)", ha="center", va="top", fontsize=fs - 1)
+                ax.text(0, -1.06, _("(upper hemisphere)"), ha="center", va="top", fontsize=fs - 1)
 
     # ------------------------------------------------------------------ layers
     def _draw_layer(self, item, layer, view: View, z: int, fs: float):
@@ -348,26 +352,29 @@ class StereonetRenderer:
             handles.append(h)
         elif k == "contours":
             if len(d) < 1:
-                raise ValueError("no data")
+                raise ValueError(_("no data"))
             tw = item.terzaghi_weights()
             n_nodes, kw = GRID_DETAIL[st.grid], st.density_kwargs()
             res = d.density(st.method, n_nodes, weights=tw, compute=not self._defer(d, n_nodes, kw), **kw)
             if res is None:  # large: computed in the background, drawn when ready
                 self.pending_density.append((item, st.method, n_nodes, tw, kw))
-                handles.append(Line2D([], [], ls="none", label=f"{name} density: computing…"))
+                handles.append(Line2D([], [], ls="none", label=_("{name} density: computing…").format(name=name)))
                 return handles, None
             cs = self._contour(res.nodes, res.values, st, view, z)
             if res.method == "fisher" and len(res.params) == 2:  # automatic k
                 from ..core.density import K_RULES
-                handles.append(Line2D([], [], ls="none", label=f"{name} contours: k = {res.params[0]:.1f}\n"
-                                                               f"({K_RULES[res.params[1]]})"))
+                handles.append(Line2D([], [], ls="none", label=_("{name} contours: k = {k}\n({rule})").format(
+                    name=name, k=f"{res.params[0]:.1f}", rule=_(K_RULES[res.params[1]]))))
             warn = grid_warning(res, len(d), st.grid)
             if warn:  # a36 report: narrow kernels on a coarse grid lose their peaks
-                handles.append(Line2D([], [], ls="none", label=f"{name} contours: " + warn.replace(": ", ":\n", 1).replace("; ", ";\n")))
+                handles.append(Line2D([], [], ls="none", label=_("{name} contours: {warning}").format(
+                    name=name, warning=warn.replace(": ", ":\n", 1).replace("; ", ";\n"))))
             if tw is not None:
                 tv = item.traverse
-                handles.append(Line2D([], [], ls="none", label=f"{name} contours Terzaghi-weighted "
-                                                               f"({tv.kind} traverse, min. angle {tv.min_angle:g}°)"))
+                handles.append(Line2D([], [], ls="none", label=(
+                    _("{name} contours Terzaghi-weighted (linear traverse, min. angle {angle}°)") if tv.kind == "linear"
+                    else _("{name} contours Terzaghi-weighted (planar traverse, min. angle {angle}°)")).format(
+                    name=name, angle=f"{tv.min_angle:g}")))
             if st.show_max:
                 self._mark_max(res, view, z, fs)
         elif k == "dihedra":
@@ -376,7 +383,7 @@ class StereonetRenderer:
         elif k == "eigen":
             e = d.eigen
             if e is None:
-                raise ValueError("eigenvectors need at least 3 measurements")
+                raise ValueError(_("eigenvectors need at least 3 measurements"))
             for i in st.shown("pole"):
                 c = st.colors[i]
                 X, Y = view.project_axes(e.eigenvectors[i])
@@ -391,21 +398,22 @@ class StereonetRenderer:
             for i in st.shown("plane"):
                 v = e.eigenvectors[i][None]
                 t, p = e.attitudes[i]
-                what = " (best-fit girdle)" if i == 2 else ""
+                what = _(" (best-fit girdle)") if i == 2 else ""
                 X, Y = lower_great_circles(v, view)
                 (h,) = ax.plot(X, Y, color=st.colors[i], lw=st.plane_width, ls=st.plane_linestyle, zorder=z,
-                               label=f"{name} plane ⊥ V{i + 1} {(t + 180) % 360:05.1f}/{90 - p:04.1f}{what}")
+                               label=_("{name} plane ⊥ V{i} {attitude}").format(
+                                   name=name, i=i + 1, attitude=f"{(t + 180) % 360:05.1f}/{90 - p:04.1f}") + what)
                 self._move_great_circles(h, v)
                 handles.append(h)
         elif k == "fisher":
             f = d.fisher(st.confidence)
             if f is None:
-                raise ValueError("Fisher statistics need at least 2 measurements")
+                raise ValueError(_("Fisher statistics need at least 2 measurements"))
             X, Y = view.project_axes(f.mean)
             t, p = f.mean_attitude
             (h,) = ax.plot([X], [Y], ls="none", marker=st.marker, ms=st.size, mfc=st.color,
                            mec=edge_for(st.marker, st.color, "black"), mew=0.6, zorder=z + 0.5, clip_on=False,
-                           label=f"{name} mean {t:05.1f}/{p:04.1f}")
+                           label=_("{name} mean {attitude}").format(name=name, attitude=f"{t:05.1f}/{p:04.1f}"))
             self._move_axes(h, f.mean)
             handles.append(h)
             if st.cone and 0 < f.alpha < 90:
@@ -419,7 +427,7 @@ class StereonetRenderer:
             pts = small_circle_points(d.vectors, d.alpha)
             X, Y = project_polylines(pts, view, axial=True)
             (h,) = ax.plot(X, Y, color=st.color, lw=st.width, ls=st.linestyle, zorder=z,
-                           label=f"{name} (small circles)")
+                           label=_("{name} (small circles)").format(name=name))
             self._move_polylines(h, pts)
             handles.append(h)
             if st.axes:
@@ -433,7 +441,7 @@ class StereonetRenderer:
             for vecs, mk, col, lab in ((P, st.p_marker, st.p_color, "P"), (T, st.t_marker, st.t_color, "T")):
                 X, Y = view.project_axes(vecs)
                 (h,) = ax.plot(X, Y, ls="none", marker=mk, ms=st.size, mfc=col, mec="black", mew=0.6,
-                               zorder=z, label=f"{name} {lab} axes", clip_on=False)
+                               zorder=z, label=_("{name} {P_or_T} axes").format(name=name, P_or_T=lab), clip_on=False)
                 self._move_axes(h, vecs)
                 handles.append(h)
         elif k == "paleostress":
@@ -454,7 +462,7 @@ class StereonetRenderer:
         if st.display == "dots":
             # graduated symbols on a coarse grid (as TENSOR / Win-Tensor): dot area ~ P %
             from ..core.dihedra import compressional, continuous_tensor
-            n_all, s_all, _, _ = d.kinematics
+            n_all, s_all, _known, _sense = d.kinematics
             coarse = fibonacci_hemisphere(400)
             if st.method == "continuous":
                 S = continuous_tensor(n_all[res.used], s_all[res.used])
@@ -478,7 +486,7 @@ class StereonetRenderer:
             dots = ax.scatter(X, Y, s=sizes, c=st.dot_color, edgecolors="none", zorder=z, clip_on=False)
             self.mover(dots, lambda vw, a=dots: place(vw, a))
             handles.append(Line2D([], [], ls="none", marker="o", mfc=st.dot_color, mec="none",
-                                  label=f"{item.name} % compressional (dot area)"))
+                                  label=_("{name} % compressional (dot area)").format(name=item.name)))
             cs = None
         else:
             cs = self._contour(res.nodes, res.values, st, view, z)
@@ -487,14 +495,15 @@ class StereonetRenderer:
         red, blue = "#d62728", "#1f77b4"
         if st.method == "delvaux" and st.show_fields:
             # regions whose mean orientations give sigma1 (100 % P) and sigma3 (0 % P)
-            for mask, col, lab in ((res.values >= 100.0 - 1e-9, red, "100 % P region → σ1"),
-                                   (res.values <= 1e-9, blue, "0 % P region → σ3")):
+            for mask, col, lab in ((res.values >= 100.0 - 1e-9, red, _("100 % P region → σ1")),
+                                   (res.values <= 1e-9, blue, _("0 % P region → σ3"))):
                 self._region(res.nodes, mask, view, z, col, fill_alpha=0.35)
                 handles.append(Patch(facecolor=col, alpha=0.35, edgecolor=col, label=lab))
             if len(res.rejected):
                 X, Y = lower_great_circles(d.planes.vectors[res.rejected], view)
                 (h,) = ax.plot(X, Y, color="#ff7f0e", lw=1.8, ls="--", zorder=z + 0.4,
-                               label="rejected (CD), rows\n" + ", ".join(str(i + 1) for i in res.rejected))
+                               label=_("rejected (CD), rows\n{rows}").format(
+                                   rows=", ".join(str(i + 1) for i in res.rejected)))
                 handles.append(h)
         if st.method == "lisle" and st.show_fields and res.sigma1_field is not None:
             th = st.field_threshold
@@ -503,16 +512,18 @@ class StereonetRenderer:
                 # right-dihedra field (dashed outline) and what survives the trihedra test (filled)
                 self._region(res.nodes, rd, view, z, col, fill_alpha=0.0, ls="--", lw=1.2)
                 self._region(res.nodes, tri_f, view, z, col, fill_alpha=0.55)
-                handles.append(Line2D([], [], color=col, ls="--", label=f"{lab} field, right dihedra ({int(rd.sum())})"))
+                handles.append(Line2D([], [], color=col, ls="--", label=_("{sigma} field, right dihedra ({n})").format(
+                    sigma=lab, n=int(rd.sum()))))
                 handles.append(Patch(facecolor=col, alpha=0.55, edgecolor=col,
-                                     label=f"{lab} field, trihedra ({int(tri_f.sum())})"))
+                                     label=_("{sigma} field, trihedra ({n})").format(sigma=lab, n=int(tri_f.sum()))))
         if res.axes is not None and st.show_axes:
             for i, c in enumerate(("#d62728", "#2ca02c", "#1f77b4")):
                 X, Y = view.project_axes(res.axes[i])
                 t, p = res.attitudes[i]
                 (h,) = ax.plot([X], [Y], ls="none", marker="s", ms=9, mfc=c, mec="black", mew=0.8,
                                zorder=z + 0.6, clip_on=False,
-                               label=f"{item.name} {SIGMA_LABELS[i]} {t:05.1f}/{p:04.1f} (dihedra)")
+                               label=_("{name} {sigma} {attitude} (dihedra)").format(
+                                   name=item.name, sigma=SIGMA_LABELS[i], attitude=f"{t:05.1f}/{p:04.1f}"))
                 self._move_axes(h, res.axes[i])
                 handles.append(h)
                 self._label(X, Y, SIGMA_LABELS[i], fs, z)
@@ -521,14 +532,14 @@ class StereonetRenderer:
                 handles += self._shmax_arrows(res.regime()[2], view, z)
             if st.stress_symbol:
                 self._stress_symbol(res.tensor(), np.array([-1.0, -res.ratio, 0.0]), res.axes)
-        note = DMETHODS[st.method]
+        note = _(DMETHODS[st.method])
         if st.method == "delvaux":
-            note += f"\nR = {res.ratio:.2f}, {len(res.used)} faults" + (
-                f", {len(res.rejected)} rejected" if len(res.rejected) else "")
+            note += "\n" + _("R = {R}, {n} faults").format(R=f"{res.ratio:.2f}", n=len(res.used)) + (
+                _(", {n} rejected").format(n=len(res.rejected)) if len(res.rejected) else "")
         if st.method == "continuous":
-            note += f"\nP % = 50 (1 + mean of -2 (u·n)(u·s)), {len(res.used)} faults"
+            note += "\n" + _("P % = 50 (1 + mean of -2 (u·n)(u·s)), {n} faults").format(n=len(res.used))
         if res.info.get("heterogeneous"):
-            note += "\nσ1 or σ3 field fully eliminated:\nlower the field threshold"
+            note += "\n" + _("σ1 or σ3 field fully eliminated:\nlower the field threshold")
         handles.append(Line2D([], [], ls="none", label=note))
         return handles, cs
 
@@ -576,24 +587,24 @@ class StereonetRenderer:
                 n_all = d.kinematics[0]
                 Xp, Yp = view.project_axes(to_lower_hemisphere(n_all))
                 (h,) = ax.plot(Xp, Yp, ls="none", marker="o", ms=3.5, mfc="black", mec="white", mew=0.4,
-                               zorder=zt + 1, label=f"{item.name} fault poles")
+                               zorder=zt + 1, label=_("{name} fault poles").format(name=item.name))
                 self._move_axes(h, to_lower_hemisphere(n_all))
                 handles.append(h)
             td_f = tend(d.kinematics[0])
-            shown = "colours" if st.tendency_filled else ("contours" if st.tendency_lines else "not drawn")
-            handles.append(Line2D([], [], ls="none", label=f"{label} ({shown})\n"
-                                                           f"faults: median {np.median(td_f):.2f}"))
+            shown = _("colours") if st.tendency_filled else (_("contours") if st.tendency_lines else _("not drawn"))
+            handles.append(Line2D([], [], ls="none", label=_("{map} ({shown})\nfaults: median {median}").format(
+                map=label, shown=shown, median=f"{np.median(td_f):.2f}")))
         if st.bootstrap:
             try:
                 b = d.paleostress_bootstrap(st.method, compute=False, **st.bootstrap_kwargs())
             except ValueError as exc:
-                self.errors.append(f"{item.name}: bootstrap failed: {exc}")
+                self.errors.append(_("{name}: bootstrap failed: {error}").format(name=item.name, error=exc))
                 b = False
             if b is False:
                 pass
             elif b is None:
                 self.pending_bootstrap.append((item, layer))
-                handles.append(Line2D([], [], ls="none", label=f"bootstrap ({st.n_boot}): computing…"))
+                handles.append(Line2D([], [], ls="none", label=_("bootstrap ({n}): computing…").format(n=st.n_boot)))
             else:
                 cones = b.cone(res.axes, st.confidence)
                 for i, c in enumerate((st.color1, st.color2, st.color3)):
@@ -601,19 +612,21 @@ class StereonetRenderer:
                     (hb,) = ax.plot(Xb, Yb, ls="none", marker=".", ms=st.cloud_size, color=c, alpha=0.5,
                                     zorder=z + 0.1, clip_on=False, rasterized=len(Xb) > 2000)
                     self._move_axes(hb, b.axes[:, i, :])
-                note = (f"bootstrap {len(b.axes)}/{b.n_boot} (seed {b.seed})\n{st.confidence:g} % within "
-                        + ", ".join(f"{SIGMA_LABELS[i]} {cones[i]:.0f}°" for i in range(3)))
+                note = _("bootstrap {done}/{n} (seed {seed})\n{conf} % within {cones}").format(
+                    done=len(b.axes), n=b.n_boot, seed=b.seed, conf=f"{st.confidence:g}",
+                    cones=", ".join(f"{SIGMA_LABELS[i]} {cones[i]:.0f}°" for i in range(3)))
                 lo, hi = b.phi_interval(st.confidence)
                 if np.isfinite(lo):
                     note += f"\nφ {lo:.2f}–{hi:.2f}"
                 if b.failed:
-                    note += f"\n{b.failed} replicates failed"
+                    note += "\n" + _("{n} replicates failed").format(n=b.failed)
                 handles.append(Line2D([], [], ls="none", label=note))
-        short = METHODS[st.method].split(" (")[0] if "(" in METHODS[st.method] else METHODS[st.method]
+        method = _(METHODS[st.method])
+        short = method.split(" (")[0] if "(" in method else method
         if st.resolved_shear and res.tensor is not None:
             # predicted (resolved shear) slip of each fault, drawn like the
             # Angelier plot, to compare with the measured slickenlines
-            n_all, _, _, _ = d.kinematics
+            n_all, _s, _known, _sense = d.kinematics
             used = res.used
             T = res.tensor
             nu = res.info["normals"] if "normals" in res.info else n_all[used]  # Vavryčuk: chosen planes
@@ -631,21 +644,22 @@ class StereonetRenderer:
                       scale_units="xy", scale=1.0, color=st.shear_color, width=0.003, headwidth=4,
                       headlength=5, headaxislength=4.5, zorder=z + 0.2)
             handles.append(Line2D([], [], color=st.shear_color, marker=r"$\rightarrow$", ls="none", ms=10,
-                                  label=f"{item.name} resolved shear ({short})"))
+                                  label=_("{name} resolved shear ({method})").format(name=item.name, method=short)))
         for i, c in enumerate((st.color1, st.color2, st.color3)):
             X, Y = view.project_axes(res.axes[i])
             t, p = res.attitudes[i]
             (h,) = ax.plot([X], [Y], ls="none", marker="D", ms=st.size * 0.8, mfc=c, mec="black", mew=0.8,
                            zorder=z + 0.5, clip_on=False,
-                           label=f"{item.name} {SIGMA_LABELS[i]} {t:05.1f}/{p:04.1f} ({short})")
+                           label=f"{item.name} {SIGMA_LABELS[i]} {t:05.1f}/{p:04.1f} ({short})")  # no words
             self._move_axes(h, res.axes[i])
             handles.append(h)
             if st.labels:
                 self._label(X, Y, SIGMA_LABELS[i], fs, z)
         extra = f"φ = {res.phi:.2f}, " if np.isfinite(res.phi) else ""
-        mean_ang = f", mean ANG = {np.nanmean(res.ang):.1f}°" if np.isfinite(res.ang).any() else ""
-        handles.append(Line2D([], [], ls="none", label=f"{METHODS[st.method]} (n={res.n_faults}):\n"
-                                                       f"{extra}{res.regime}{mean_ang}"))
+        mean_ang = (_(", mean ANG = {ang}°").format(ang=f"{np.nanmean(res.ang):.1f}")
+                    if np.isfinite(res.ang).any() else "")
+        handles.append(Line2D([], [], ls="none", label=f"{method} (n={res.n_faults}):\n"
+                                                       f"{extra}{_(res.regime)}{mean_ang}"))
         if st.shmax and not view.is_rotated:
             handles += self._shmax_arrows(res.shmax, view, z)
         if st.stress_symbol and res.tensor is not None:
@@ -659,11 +673,11 @@ class StereonetRenderer:
         w = st.window_def()
         handles = []
         if item.selection_vectors() is None:
-            raise ValueError("set windows need planes, lines, faults or small circles")
+            raise ValueError(_("set windows need planes, lines, faults or small circles"))
         if st.window:
             X, Y = project_polylines(window_outline(w)[None], view, axial=True)
             (h,) = ax.plot(X, Y, color=st.color, lw=st.window_width, zorder=z + 0.2,
-                           label=f"{w.name} window" + (" (wrapped)" if w.wrapped else ""))
+                           label=(_("{name} window (wrapped)") if w.wrapped else _("{name} window")).format(name=w.name))
             handles.append(h)
         # members, mean and cones once per set: by its first window layer
         first = next(lyr for lyr in item.layers if lyr.kind == "set_window" and lyr.style.window_def().name == w.name)
@@ -682,8 +696,9 @@ class StereonetRenderer:
             planes = item.kind in ("planes", "faults")
             if st.mean:
                 X, Y = view.project_axes(f.mean)
-                what = f"mean pole {t:05.1f}/{p:04.1f} = plane {(t + 180) % 360:05.1f}/{90 - p:04.1f}" if planes \
-                    else f"mean {t:05.1f}/{p:04.1f}"
+                what = (_("mean pole {pole} = plane {plane}").format(
+                    pole=f"{t:05.1f}/{p:04.1f}", plane=f"{(t + 180) % 360:05.1f}/{90 - p:04.1f}") if planes
+                    else _("mean {attitude}").format(attitude=f"{t:05.1f}/{p:04.1f}"))
                 (h,) = ax.plot([X], [Y], ls="none", marker="s", ms=8, mfc=st.color, mec="black", mew=1.0,
                                zorder=z + 0.6, clip_on=False, label=f"{w.name} {what}, K = {f.kappa:.1f}")
                 handles.append(h)
@@ -694,7 +709,8 @@ class StereonetRenderer:
                 tw_, pw_ = fw.mean_attitude
                 (h,) = ax.plot([Xw], [Yw], ls="none", marker="D", ms=7, mfc="white", mec=st.color, mew=1.8,
                                zorder=z + 0.6, clip_on=False,
-                               label=f"{w.name} Terzaghi-weighted mean {tw_:05.1f}/{pw_:04.1f}, K = {fw.kappa:.1f}")
+                               label=_("{name} Terzaghi-weighted mean {attitude}, K = {K}").format(
+                                   name=w.name, attitude=f"{tw_:05.1f}/{pw_:04.1f}", K=f"{fw.kappa:.1f}"))
                 handles.append(h)
             if st.mean_plane and planes:
                 X, Y = project_polylines(great_circle_points(f.mean[None]), view, axial=False)
@@ -724,8 +740,8 @@ class StereonetRenderer:
                                                  ec="black", lw=1.0) if fc == "black" else
                                  dict(arrowstyle="<|-,head_width=0.35,head_length=0.6", fc=fc, ec="black", lw=1.0),
                                  zorder=z + 1, annotation_clip=False)
-        return [Line2D([], [], ls="none", label=f"SHmax {shmax:05.1f}° (black), "
-                                               f"SHmin {(shmax + 90) % 180:05.1f}° (white)")]
+        return [Line2D([], [], ls="none", label=_("SHmax {shmax}° (black), SHmin {shmin}° (white)").format(
+            shmax=f"{shmax:05.1f}", shmin=f"{(shmax + 90) % 180:05.1f}"))]
 
     def _stress_symbol(self, tensor, values, axes):
         """Horizontal stress symbol in the upper-left corner (first layer that asks for it)."""
@@ -832,7 +848,7 @@ class StereonetRenderer:
         t, p = vector_to_line(v)
         (h,) = self.ax.plot([X], [Y], marker="x", color="black", ms=8, mew=1.5, zorder=z + 1)
         self._move_axes(h, v)
-        self._label(X, Y, f"max {res.maximum:.3g} {res.units}\n{float(t):05.1f}/{float(p):04.1f}", fs - 1, z,
+        self._label(X, Y, f"{_('max')} {res.maximum:.3g} {res.units}\n{float(t):05.1f}/{float(p):04.1f}", fs - 1, z,
                     below_left=True, box=True)
 
     def _colorbar(self, cs, layer, item, fs):
@@ -840,11 +856,11 @@ class StereonetRenderer:
         cb = self.fig.colorbar(cs, cax=self.cax)
         cb.ax.tick_params(labelsize=fs - 1)
         if layer.kind == "dihedra":
-            units = "% compressional"
+            units = _("% compressional")
         elif layer.kind == "paleostress":
             st = layer.style
-            units = ("dilation tendency" if st.tendency_kind == "dilation" else
-                     "slip tendency / max" if st.slip_normalised else "slip tendency τ/σn")
+            units = (_("dilation tendency") if st.tendency_kind == "dilation" else
+                     _("slip tendency / max") if st.slip_normalised else _("slip tendency τ/σn"))
         elif layer.style.method == "kamb":
             units = "σ (Kamb)"
         else:
@@ -855,7 +871,7 @@ class StereonetRenderer:
         d = item.data
         st = layer.style
         ax = self.ax
-        n, s, known, _ = d.kinematics
+        n, s, known, _sense = d.kinematics
         sgn = -1.0 if view.hemisphere == "upper" else 1.0
         handles = []
         if layer.kind == "angelier":

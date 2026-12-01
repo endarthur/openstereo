@@ -10,6 +10,7 @@ from openstereo.core.datasets import compose_index as _compose
 from openstereo.core.datasets import frozen as _frozen
 from openstereo.core.datasets import replace_data
 from openstereo.core.stats import EigenStats, eigen_stats
+from openstereo.i18n import N_  # labels translated where shown
 
 __all__ = ["DirectionSet", "AMSSet", "PMAG_COORDS", "AMS_COORDS"]
 
@@ -28,8 +29,8 @@ def _subset_opt(a, index):
     return None if a is None else a[index]
 
 
-PMAG_COORDS = {"geographic": "geographic", "tilt-corrected": "tilt-corrected (stratigraphic)",
-               "specimen": "specimen", "vgp": "VGPs (longitude / latitude)"}
+PMAG_COORDS = {"geographic": N_("geographic"), "tilt-corrected": N_("tilt-corrected (stratigraphic)"),
+               "specimen": N_("specimen"), "vgp": N_("VGPs (longitude / latitude)")}
 
 
 @dataclass(frozen=True, eq=False)
@@ -133,14 +134,14 @@ class DirectionSet:
         def compute():
             v = self.vectors
             if polarity == "all":
-                groups = [("all", np.arange(len(self)), v)]
+                groups = [(N_("all"), np.arange(len(self)), v)]
             else:
                 m = self.polarity_mask() if len(self) >= 3 else np.ones(len(self), bool)
                 i1, i2 = np.flatnonzero(m), np.flatnonzero(~m)
                 if polarity == "split":
-                    groups = [("mode 1", i1, v[i1]), ("mode 2", i2, v[i2])]
+                    groups = [(N_("mode 1"), i1, v[i1]), (N_("mode 2"), i2, v[i2])]
                 elif polarity == "common":
-                    groups = [("common polarity", np.arange(len(self)), np.where(m[:, None], v, -v))]
+                    groups = [(N_("common polarity"), np.arange(len(self)), np.where(m[:, None], v, -v))]
                 else:
                     raise ValueError(f"unknown polarity option {polarity!r}")
             return [(lab, idx, fisher_mean(vv, confidence)) for lab, idx, vv in groups if len(idx) >= 2]
@@ -198,7 +199,7 @@ class DirectionSet:
                             self.coords, _compose(self.parent_index, idx))
 
 
-AMS_COORDS = {"geographic": "geographic", "tilt-corrected": "tilt-corrected (stratigraphic)"}
+AMS_COORDS = {"geographic": N_("geographic"), "tilt-corrected": N_("tilt-corrected (stratigraphic)")}
 
 
 @dataclass(frozen=True, eq=False)

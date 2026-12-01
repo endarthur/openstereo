@@ -17,10 +17,13 @@ from pathlib import Path
 
 import numpy as np
 
+from openstereo.i18n import N_
+
 __all__ = ["MagicTable", "read_magic", "read_magic_tables", "magic_table_has_data", "looks_like_magic", "magic_tilt_corrections", "directions_from_magic",
            "ams_from_magic", "MAGIC_TILT_LABELS"]
 
-MAGIC_TILT_LABELS = {-1.0: "specimen coordinates", 0.0: "geographic (in situ)", 100.0: "tilt-corrected"}
+# labels translated where shown
+MAGIC_TILT_LABELS = {-1.0: N_("specimen coordinates"), 0.0: N_("geographic (in situ)"), 100.0: N_("tilt-corrected")}
 
 # MagIC 2.5 column names -> 3.0
 _V25 = {"er_site_name": "site", "er_sample_name": "sample", "er_specimen_name": "specimen",
