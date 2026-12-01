@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openstereo"
-version = "3.0.0a53"
+version = "3.0.0a54"
 description = "Open-source, multiplatform stereonet analysis for structural geology"
 readme = "README.md"
 license = { text = "GPL-3.0-or-later" }
