@@ -96,7 +96,8 @@ dilation and slip tendency maps, Mohr diagram and ANG/RUP misfits.
   plot settings.
 
 New plugins are Python files dropped in a folder: see
-[docs/PLUGINS.md](docs/PLUGINS.md).
+[docs/PLUGINS.md](docs/PLUGINS.md) and the step-by-step tutorial in the
+[developer guide](https://spamlab-usp.github.io/openstereo/).
 
 **Output.** Projects saved as self-contained `.osproj` files (JSON);
 figures exported as PNG, SVG, PDF, EPS or TIFF; datasets exported as tables.
@@ -144,6 +145,12 @@ numerical method is covered by tests against the external references above,
 and the alpha versions were tested by users of OpenStereo 2. How the agent
 was used is described in the accompanying paper (in preparation).
 
+The **[developer guide](https://spamlab-usp.github.io/openstereo/)** describes the architecture, the
+graphical interface, the plugin API (with a tutorial) and the API reference;
+its source is in [docs/devguide](docs/devguide) (build locally with
+`pip install -e ".[docs]"` and `python -m sphinx -b html docs/devguide
+docs/devguide/_build/html`).
+
 Code layout:
 
 ```
@@ -155,7 +162,7 @@ src/openstereo/
   project.py     project model: datasets, layers, styles
   report.py      Statistics report (HTML)
   registry.py, plugin_loader.py   plugin interface
-docs/            conventions, plugins, translating, architecture (Portuguese)
+docs/            developer guide (devguide/), conventions, plugins, translating, architecture (Portuguese)
 packaging/       portable packages for Linux, Windows and macOS
 tests/           test suite and reference data
 ```
