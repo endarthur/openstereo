@@ -1207,10 +1207,6 @@ msgid "Open-source, multiplatform stereonet analysis for structural geology."
 msgstr ""
 
 #: gui/main_window.py
-msgid "Qt version"
-msgstr ""
-
-#: gui/main_window.py
 msgid "University of São Paulo, Brazil"
 msgstr ""
 

@@ -948,7 +948,7 @@ class MainWindow(QMainWindow):
     def about(self):
         QMessageBox.about(self, _("About OpenStereo"), f"""<h3>OpenStereo {__version__}</h3>
 <p>{_("Open-source, multiplatform stereonet analysis for structural geology.")}</p>
-<p>Carlos H. Grohmann, Ginaldo A. C. Campanha (2009–), Arthur D. Endlein ({_("Qt version")})<br>
+<p>Carlos H. Grohmann, Arthur Endlein, Camila D. Viana, Ginaldo A. C. Campanha<br>
 {_("University of São Paulo, Brazil")}</p>
 <p>{_("Released under the GNU General Public License v3 or later.")}</p>
 <p>{_("Coordinates: x = East, y = North, z = Up. Lower hemisphere unless stated.")}</p>""")

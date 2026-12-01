@@ -1224,10 +1224,6 @@ msgid "Open-source, multiplatform stereonet analysis for structural geology."
 msgstr "Análise estereográfica para geologia estrutural, de código aberto e multiplataforma."
 
 #: gui/main_window.py
-msgid "Qt version"
-msgstr "versão Qt"
-
-#: gui/main_window.py
 msgid "University of São Paulo, Brazil"
 msgstr "Universidade de São Paulo, Brasil"
 
@@ -3992,3 +3988,6 @@ msgstr "atitudes como rumo/caimento salvo indicação; ângulos em graus; MUD = 
 
 #~ msgid "Measurements closer to the background than to any set go to a separate dataset."
 #~ msgstr "Medidas mais próximas do fundo que de qualquer família vão para um conjunto separado."
+
+#~ msgid "Qt version"
+#~ msgstr "versão Qt"

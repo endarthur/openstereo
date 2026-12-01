@@ -11,6 +11,7 @@
 #   1. the version given is written to src/openstereo/__init__.py and
 #      pyproject.toml if they have another one (normally they already have it:
 #      the previous delivery moved the code to it);
+#      CITATION.cff gets this version and today's date;
 #   2. the whole test suite (python -m pytest -q) must pass;
 #   3. commit of all changes with the message given (skipped if nothing changed;
 #      if a later step fails, run the script again: the commit is not repeated);
@@ -80,6 +81,12 @@ echo "==> version $V (next: $NEXT)"
 if [ "$(current)" != "$V" ] || ! grep -q "^version = \"$V\"" pyproject.toml; then
   echo "    code had $(current): setting $V in $INIT and pyproject.toml"
   setversion "$V"
+fi
+
+# CITATION.cff cites the version being delivered (GitHub "Cite this repository")
+if [ -f CITATION.cff ]; then
+  sed -i -e "s/^version: .*/version: $V/" -e "s/^date-released: .*/date-released: $(date +%F)/" CITATION.cff
+  grep -q "^version: $V$" CITATION.cff || { echo "could not set the version in CITATION.cff" >&2; exit 1; }
 fi
 
 STEP="tests"; echo "==> tests"
