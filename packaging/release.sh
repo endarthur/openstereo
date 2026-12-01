@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Deliver a version: tests, commit, Linux package (and optionally Windows),
-# tag, source zip, then move on to the next version.
+# Deliver a version: tests, commit, Linux package (and optionally Windows and
+# macOS), tag, source zip, then move on to the next version.
 #
 #   bash packaging/release.sh 3.0.0a32 "Commit message of the changes"
 #   bash packaging/release.sh 3.0.0a32 "Commit message" --windows   # also the Windows .zip
+#   bash packaging/release.sh 3.0.0a32 "Commit message" --macos     # also the macOS .zip (arm64 and x86_64)
+#   bash packaging/release.sh 3.0.0a32 "Commit message" --all       # Linux, Windows and macOS
 #
 # Steps (stops at the first error; nothing is overwritten):
 #   1. the version given is written to src/openstereo/__init__.py and
@@ -12,7 +14,8 @@
 #   2. the whole test suite (python -m pytest -q) must pass;
 #   3. commit of all changes with the message given (skipped if nothing changed;
 #      if a later step fails, run the script again: the commit is not repeated);
-#   4. packaging/linux/build_bundle.sh (and packaging/windows/build_bundle.sh);
+#   4. packaging/linux/build_bundle.sh (and packaging/windows/build_bundle.sh,
+#      packaging/macos/build_bundle.sh arm64 and x86_64);
 #   5. tag v<version> (stops if it already exists);
 #   6. ../historico-zips/openstereo-<version>-src.zip from the tag and the
 #      package(s) moved to ../releases/;
@@ -20,14 +23,24 @@
 # No push: there is no remote (and push only when asked).
 set -euo pipefail
 
+USAGE="usage: bash packaging/release.sh <version, e.g. 3.0.0a32> \"<commit message>\" [--windows] [--macos] [--all]"
 if [ $# -lt 2 ]; then
-  echo "usage: bash packaging/release.sh <version, e.g. 3.0.0a32> \"<commit message>\" [--windows]" >&2
+  echo "$USAGE" >&2
   exit 2
 fi
 V="$1"
 MSG="$2"
 WINDOWS=0
-[ "${3:-}" = "--windows" ] && WINDOWS=1
+MACOS=0
+for opt in "${@:3}"; do
+  case "$opt" in
+    --windows) WINDOWS=1 ;;
+    --macos) MACOS=1 ;;
+    --all) WINDOWS=1; MACOS=1 ;;
+    *) echo "unknown option '$opt'"; echo "$USAGE" >&2; exit 2 ;;
+  esac
+done
+MAC_ARCHS=(arm64 x86_64)
 
 STEP="start"
 trap 'echo; echo "*** release.sh STOPPED at step: $STEP (see the messages above). Nothing after this step was done." >&2' ERR
@@ -48,6 +61,11 @@ fi
 [ -e "$RELEASES/OpenStereo-$V-linux-x86_64.tar.xz" ] && { echo "the Linux package of $V is already in releases/" >&2; exit 1; }
 if [ "$WINDOWS" = 1 ] && [ -e "$RELEASES/OpenStereo-$V-windows-x86_64.zip" ]; then
   echo "the Windows package of $V is already in releases/" >&2; exit 1
+fi
+if [ "$MACOS" = 1 ]; then
+  for a in "${MAC_ARCHS[@]}"; do
+    [ -e "$RELEASES/OpenStereo-$V-macos-$a.zip" ] && { echo "the macOS $a package of $V is already in releases/" >&2; exit 1; }
+  done
 fi
 
 current() { sed -n 's/^__version__ = "\(.*\)"/\1/p' "$INIT"; }
@@ -82,6 +100,12 @@ if [ "$WINDOWS" = 1 ]; then
   STEP="Windows package"; echo "==> Windows package"
   bash packaging/windows/build_bundle.sh
 fi
+if [ "$MACOS" = 1 ]; then
+  for a in "${MAC_ARCHS[@]}"; do
+    STEP="macOS $a package"; echo "==> macOS $a package"
+    bash packaging/macos/build_bundle.sh "$a"
+  done
+fi
 
 STEP="tag, source zip, releases"; echo "==> tag v$V, source zip, packages to releases/"
 git tag "v$V"
@@ -89,6 +113,11 @@ git archive --format=zip --prefix=openstereo/ -o "$ZIPS/openstereo-$V-src.zip" "
 mv -n "dist/OpenStereo-$V-linux-x86_64.tar.xz" "$RELEASES/"
 if [ "$WINDOWS" = 1 ]; then
   mv -n "dist/OpenStereo-$V-windows-x86_64.zip" "$RELEASES/"
+fi
+if [ "$MACOS" = 1 ]; then
+  for a in "${MAC_ARCHS[@]}"; do
+    mv -n "dist/OpenStereo-$V-macos-$a.zip" "$RELEASES/"
+  done
 fi
 
 STEP="next version"; echo "==> next version $NEXT"

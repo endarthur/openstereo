@@ -78,6 +78,11 @@ Portable Linux build: unpack `OpenStereo-<version>-linux-x86_64.tar.xz` and
 run `./openstereo`. Nothing else is needed (glibc >= 2.28). Portable Windows
 build: unzip `OpenStereo-<version>-windows-x86_64.zip` and run
 `OpenStereo.exe`. In both, the `plugins` folder holds the optional parts.
+macOS 12 or later: unzip `OpenStereo-<version>-macos-arm64.zip` (Apple
+Silicon) or `-macos-x86_64.zip` (Intel) and drag `OpenStereo.app` to
+Applications. The app is not signed by a paid Apple developer account, so the
+first time run `xattr -dr com.apple.quarantine /Applications/OpenStereo.app`
+in the Terminal (details in the README.txt of the download).
 
 From source (any OS with Python >= 3.10):
 
@@ -123,7 +128,7 @@ src/openstereo/
   plugins/       built-in plugins: seismology/, paleomag/, kinematics/
 docs/CONVENTIONS.md  conventions and units: density (MUD, Kamb), sense-of-slip codes, roses, slopes
 docs/PLUGINS.md  how to write a plugin (example: docs/plugin_example/beta_diagram.py)
-packaging/linux, packaging/windows  portable bundles (python-build-standalone + pinned wheels)
+packaging/linux, packaging/windows, packaging/macos  portable bundles (python-build-standalone + pinned wheels)
 ```
 
 ## Building the portable bundles
@@ -131,6 +136,8 @@ packaging/linux, packaging/windows  portable bundles (python-build-standalone + 
 ```bash
 bash packaging/linux/build_bundle.sh      # -> dist/OpenStereo-<v>-linux-x86_64.tar.xz
 bash packaging/windows/build_bundle.sh    # -> dist/OpenStereo-<v>-windows-x86_64.zip (cross-built on Linux)
+bash packaging/macos/build_bundle.sh arm64   # -> dist/OpenStereo-<v>-macos-arm64.zip (cross-built on Linux)
+bash packaging/macos/build_bundle.sh x86_64  # -> dist/OpenStereo-<v>-macos-x86_64.zip
 ```
 
 All downloads are pinned by version and SHA-256. Dependency versions are

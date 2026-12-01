@@ -49,7 +49,8 @@ python -m pytest                        # testes (a GUI roda offscreen sozinha)
 python -m pytest tests/test_gui.py      # só a interface
 bash packaging/linux/build_bundle.sh    # gera dist/OpenStereo-<versão>-linux-x86_64.tar.xz
 bash packaging/windows/build_bundle.sh  # gera dist/OpenStereo-<versão>-windows-x86_64.zip
-bash packaging/release.sh <versão> "<mensagem>" [--windows]   # entrega completa (ver Versões)
+bash packaging/macos/build_bundle.sh arm64|x86_64  # gera dist/OpenStereo-<versão>-macos-<arq>.zip
+bash packaging/release.sh <versão> "<mensagem>" [--windows] [--macos] [--all]   # entrega completa (ver Versões)
 ```
 
 ## Pacote Windows
@@ -71,6 +72,28 @@ Pasta portátil (sem instalador) com `OpenStereo.exe`, compilada no Linux
 
 Requisitos do build: curl, objdump, rsvg-convert, zip, python3 com Pillow e
 ziglang. Não dá para rodar o resultado aqui: o teste é o usuário no Windows.
+
+## Pacote macOS
+
+`OpenStereo.app` num .zip, um por arquitetura (arm64, x86_64), macOS 12+,
+também compilado no Linux:
+
+* Python 3.12 do python-build-standalone para macOS + wheels
+  `macosx_12_0_<arq>` (mesmas versões de `requirements-bundle.txt`);
+* `Contents/` é o prefixo do Python: o interpretador fica em
+  `Contents/MacOS/python3.12` (carrega `@executable_path/../lib/libpython3.12.dylib`
+  e acha `Contents/lib/python3.12` sozinho, com `-I`), então os subprocessos
+  (bootstrap, reinício) funcionam e o macOS vê o processo como o app;
+  `Contents/MacOS/OpenStereo` é o lançador (sh), plug-ins em
+  `Contents/Resources/plugins`;
+* `prune_bundle.py` lê Mach-O em Python (o binutils não lê), afina os
+  arquivos universal2 para a arquitetura, poda o Qt por fecho de dependências
+  e **falha** se alguma biblioteca referenciada não estiver no pacote nem for
+  do sistema, se um binário pedir macOS > 12 ou (arm64) não tiver assinatura;
+* sem Developer ID nem notarização: o usuário roda
+  `xattr -dr com.apple.quarantine` na primeira vez (README do pacote).
+
+Não dá para rodar o resultado aqui: o teste é num Mac.
 
 ## Testes
 
