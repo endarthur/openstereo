@@ -21,7 +21,7 @@
 #   6. ../historico-zips/openstereo-<version>-src.zip from the tag and the
 #      package(s) moved to ../releases/;
 #   7. version raised to the next alpha (aNN+1) in both files and committed.
-# No push: there is no remote (and push only when asked).
+# No push and no GitHub release: those are done separately, only when asked.
 set -euo pipefail
 
 USAGE="usage: bash packaging/release.sh <version, e.g. 3.0.0a32> \"<commit message>\" [--windows] [--macos] [--all]"

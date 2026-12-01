@@ -11,7 +11,7 @@ Os comandos abaixo rodam de dentro de `openstereo/` (o repositório).
 
 ```
 openstereo_claude/
-├── openstereo/      ← o repositório (git local, ainda sem remoto; contém este CLAUDE.md)
+├── openstereo/      ← o repositório (remoto: github.com/spamlab-usp/openstereo, ramo main; contém este CLAUDE.md)
 ├── releases/        ← pacotes testados pelo usuário: Linux .tar.xz, Windows .zip (fora do git)
 └── historico-zips/  ← zip do código de cada versão (openstereo-<versão>-src.zip)
 ```
@@ -39,8 +39,11 @@ e está tudo bem assim).
   não roda `release.sh` nem os `build_bundle.sh`; ao terminar uma mudança,
   sugere a mensagem de commit e o comando de release.
   Não incrementar a versão de novo antes do próximo pacote.
-* Commits pequenos e descritivos. Ainda não há remoto; quando houver, push
-  só quando o usuário pedir.
+* Commits pequenos e descritivos. Remoto `origin` = github.com/spamlab-usp/openstereo
+  (público, ramo `main`); push só quando o usuário pedir. Commits com o e-mail
+  noreply do GitHub (já no `git config` local). Releases no GitHub: pre-release
+  `vX` com os pacotes de `../releases/` anexados (`gh release create`), também só
+  quando o usuário pedir.
 
 ## Comandos
 
