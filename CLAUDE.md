@@ -27,11 +27,12 @@ e está tudo bem assim).
 * O código no repositório já está na versão do **próximo** pacote. A entrega é
   um comando só, que o usuário roda na máquina dele:
   ```bash
-  bash packaging/release.sh 3.0.0aNN "mensagem do commit" [--windows]
+  bash packaging/release.sh 3.0.0aNN "mensagem do commit" [--windows] [--macos] [--all]
   ```
   Ele: (1) acerta a versão nos dois arquivos se preciso; (2) roda a suíte
   inteira; (3) faz o commit das mudanças com a mensagem; (4) gera o pacote
-  Linux (e o Windows com `--windows`); (5) cria a tag `v3.0.0aNN`; (6) guarda
+  Linux (Windows com `--windows`, macOS arm64 e x86_64 com `--macos`, os três
+  com `--all`); grava versão e data no `CITATION.cff`; (5) cria a tag `v3.0.0aNN`; (6) guarda
   o zip do código da tag em `../historico-zips/` e move os pacotes para
   `../releases/`; (7) sobe a versão para aNN+1 e faz commit. Para no primeiro
   erro e não sobrescreve nada (recusa tag, zip ou pacote já existentes).
@@ -44,6 +45,10 @@ e está tudo bem assim).
   noreply do GitHub (já no `git config` local). Releases no GitHub: pre-release
   `vX` com os pacotes de `../releases/` anexados (`gh release create`), também só
   quando o usuário pedir.
+* Ritmo combinado (2026-12-01): depois de cada entrega, quando o usuário pedir,
+  `git push origin main --tags` (a CI roda); release no GitHub só para versões
+  entregues com `--all` (os três sistemas), com notas de mudança que o Claude
+  redige e o usuário revisa. Alphas intermediárias só de Linux ficam só como tag.
 
 ## Comandos
 
@@ -54,6 +59,7 @@ bash packaging/linux/build_bundle.sh    # gera dist/OpenStereo-<versão>-linux-x
 bash packaging/windows/build_bundle.sh  # gera dist/OpenStereo-<versão>-windows-x86_64.zip
 bash packaging/macos/build_bundle.sh arm64|x86_64  # gera dist/OpenStereo-<versão>-macos-<arq>.zip
 bash packaging/release.sh <versão> "<mensagem>" [--windows] [--macos] [--all]   # entrega completa (ver Versões)
+python -m sphinx -b html docs/devguide docs/devguide/_build/html   # manual do desenvolvedor (inglês; PDF: -M latexpdf ... docs/devguide/_build)
 ```
 
 ## Pacote Windows

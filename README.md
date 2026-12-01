@@ -191,7 +191,7 @@ repository* button gives the reference from [CITATION.cff](CITATION.cff)).
 * **OpenStereo 0.1** (2009–2011): Carlos H. Grohmann and Ginaldo A. C.
   Campanha, University of São Paulo; Python and wxPython.
 * **OpenStereo 2** (2017–2021): Arthur D. Endlein and contributors, PyQt5
-  ([spamlab-iee/os](https://github.com/spamlab-iee/os)).
+  ([spamlab-usp/os](https://github.com/spamlab-usp/os)).
 * **OpenStereo 3** (2026–): this repository.
 
 ## License
