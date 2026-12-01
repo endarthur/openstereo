@@ -122,7 +122,8 @@ class StereonetRenderer:
     While drawing, artists that follow the view rotation register an update
     function (:meth:`mover`); :mod:`.blit` uses them to rotate without
     redrawing the figure. Other view-dependent artists of a layer are hidden
-    during such a drag.
+    during such a drag; maps among them (tendency, dihedra fields) register a
+    draft (:meth:`draft`), a simplified stand-in built when the drag starts.
     """
 
     def __init__(self, figure, contour_engine: str = "sphere"):
@@ -138,6 +139,7 @@ class StereonetRenderer:
         self.movers: list[tuple] = []  # (artist, update(view)) of the last draw
         self.drag_hidden: list = []  # view-dependent artists that cannot be moved
         self.static_artists: list = []  # drawn once per view settings (net grid)
+        self.drafts: list = []  # factories of drag stand-ins for hidden artists
         self.vs = None
         # interactive use: large densities are left to the caller (pending_density)
         # instead of being computed while drawing
@@ -161,6 +163,34 @@ class StereonetRenderer:
         self.movers.append((artist, update))
         return artist
 
+    def draft(self, factory):
+        """Register a draft for view-dependent artists that cannot be moved
+        cheaply (maps contoured for one view): ``factory()`` adds simplified
+        artists to the axes and returns ``[(artist, update(view)), ...]``.
+        It is called only when a fast-rotation drag starts; while dragging,
+        the draft is shown in place of the hidden artists, and the full draw
+        after the release removes it. For plugin layers too."""
+        self.drafts.append(factory)
+
+    def _draft_contour(self, nodes, values, levels, *, cmap, filled, lines, line_color, line_width, zorder,
+                       alpha=1.0, linestyle="-", extend_max=False):
+        """Draft of a map contoured with triangulation: the same values and
+        levels contoured on the sphere (no labels)."""
+        ax = self.ax
+
+        def build():
+            from .spherecontour import contour_artist
+            art = contour_artist(ax, nodes, values, levels, cmap=cmap, filled=filled, lines=lines,
+                                 line_color=line_color, line_width=line_width, zorder=zorder,
+                                 extend_max=extend_max)
+            if art.fill is not None:
+                art.fill.set_alpha(alpha)
+            if art.line is not None:
+                art.line.set_linestyle(linestyle)
+            upd = lambda vw: art.update(vw.rotation, vw.projection, vw.hemisphere)  # noqa: E731
+            return [(a, upd if i == 0 else (lambda vw: None)) for i, a in enumerate(art.artists)]
+        self.draft(build)
+
     def _new_artists(self, before: set) -> list:
         return [a for a in self.ax.get_children() if id(a) not in before]
 
@@ -181,7 +211,7 @@ class StereonetRenderer:
         self.pending_bootstrap = []  # (item, layer) whose bootstrap is not computed yet
         self.pending_density = []  # (item, method, n_nodes, weights, params) not computed yet
         self._symbol_drawn = False
-        self.movers, self.drag_hidden, self.static_artists = [], [], []
+        self.movers, self.drag_hidden, self.static_artists, self.drafts = [], [], [], []
         self.vs = vs
         self.setup_axes(vs)
         ax = self.ax
@@ -431,13 +461,22 @@ class StereonetRenderer:
                 pv = 50.0 * (1.0 + np.einsum("ki,ij,kj->k", coarse, S, coarse))
             else:
                 pv = 100.0 * compressional(n_all[res.used], s_all[res.used], coarse).mean(axis=1)
-            dsp = view.to_display(np.vstack((coarse, -coarse)))
+            pts = np.vstack((coarse, -coarse))
             vals2 = np.concatenate((pv, pv))
-            keep = dsp[:, 2] <= 1e-9
-            X, Y = view.project_display_lower(dsp[keep])
-            v = vals2[keep]
-            cs = ax.scatter(X, Y, s=(v / 100.0) * st.dot_size ** 2, c=st.dot_color, edgecolors="none",
-                            zorder=z, clip_on=False)
+
+            def place(vw, a=None):
+                dsp = vw.to_display(pts)
+                keep = dsp[:, 2] <= 1e-9
+                X, Y = vw.project_display_lower(dsp[keep])
+                sizes = (vals2[keep] / 100.0) * st.dot_size ** 2
+                if a is not None:
+                    a.set_offsets(np.column_stack((X, Y)))
+                    a.set_sizes(sizes)
+                return X, Y, sizes
+
+            X, Y, sizes = place(view)
+            dots = ax.scatter(X, Y, s=sizes, c=st.dot_color, edgecolors="none", zorder=z, clip_on=False)
+            self.mover(dots, lambda vw, a=dots: place(vw, a))
             handles.append(Line2D([], [], ls="none", marker="o", mfc=st.dot_color, mec="none",
                                   label=f"{item.name} % compressional (dot area)"))
             cs = None
@@ -474,6 +513,7 @@ class StereonetRenderer:
                 (h,) = ax.plot([X], [Y], ls="none", marker="s", ms=9, mfc=c, mec="black", mew=0.8,
                                zorder=z + 0.6, clip_on=False,
                                label=f"{item.name} {SIGMA_LABELS[i]} {t:05.1f}/{p:04.1f} (dihedra)")
+                self._move_axes(h, res.axes[i])
                 handles.append(h)
                 self._label(X, Y, SIGMA_LABELS[i], fs, z)
         if st.method == "delvaux" and res.axes is not None:
@@ -527,11 +567,17 @@ class StereonetRenderer:
                         t.set_clip_path(self.primitive)
                 if cs is None:
                     cs = cl
+            if st.tendency_filled or st.tendency_lines:
+                self._draft_contour(nodes, td, levels, cmap=st.tendency_cmap, filled=st.tendency_filled,
+                                    lines=st.tendency_lines, line_color=st.tendency_line_color,
+                                    line_width=st.tendency_line_width, zorder=zt, alpha=st.tendency_alpha,
+                                    extend_max=bool(td.max() > levels[-1]))
             if st.tendency_poles:
                 n_all = d.kinematics[0]
                 Xp, Yp = view.project_axes(to_lower_hemisphere(n_all))
                 (h,) = ax.plot(Xp, Yp, ls="none", marker="o", ms=3.5, mfc="black", mec="white", mew=0.4,
                                zorder=zt + 1, label=f"{item.name} fault poles")
+                self._move_axes(h, to_lower_hemisphere(n_all))
                 handles.append(h)
             td_f = tend(d.kinematics[0])
             shown = "colours" if st.tendency_filled else ("contours" if st.tendency_lines else "not drawn")
@@ -552,8 +598,9 @@ class StereonetRenderer:
                 cones = b.cone(res.axes, st.confidence)
                 for i, c in enumerate((st.color1, st.color2, st.color3)):
                     Xb, Yb = view.project_axes(b.axes[:, i, :])
-                    ax.plot(Xb, Yb, ls="none", marker=".", ms=st.cloud_size, color=c, alpha=0.5,
-                            zorder=z + 0.1, clip_on=False, rasterized=len(Xb) > 2000)
+                    (hb,) = ax.plot(Xb, Yb, ls="none", marker=".", ms=st.cloud_size, color=c, alpha=0.5,
+                                    zorder=z + 0.1, clip_on=False, rasterized=len(Xb) > 2000)
+                    self._move_axes(hb, b.axes[:, i, :])
                 note = (f"bootstrap {len(b.axes)}/{b.n_boot} (seed {b.seed})\n{st.confidence:g} % within "
                         + ", ".join(f"{SIGMA_LABELS[i]} {cones[i]:.0f}°" for i in range(3)))
                 lo, hi = b.phi_interval(st.confidence)
@@ -591,6 +638,7 @@ class StereonetRenderer:
             (h,) = ax.plot([X], [Y], ls="none", marker="D", ms=st.size * 0.8, mfc=c, mec="black", mew=0.8,
                            zorder=z + 0.5, clip_on=False,
                            label=f"{item.name} {SIGMA_LABELS[i]} {t:05.1f}/{p:04.1f} ({short})")
+            self._move_axes(h, res.axes[i])
             handles.append(h)
             if st.labels:
                 self._label(X, Y, SIGMA_LABELS[i], fs, z)
@@ -773,6 +821,10 @@ class StereonetRenderer:
         cl = self.ax.tricontour(tri, vals[keep], levels=[0.5], colors=[color], linewidths=lw,
                                 linestyles=ls, zorder=z + 0.25)
         cl.set_clip_path(self.primitive)
+        from matplotlib.colors import ListedColormap
+        self._draft_contour(nodes, mask.astype(float), np.array([0.5, 1.5]), cmap=ListedColormap([color]),
+                            filled=fill_alpha > 0, lines=True, line_color=color, line_width=lw,
+                            zorder=z + 0.2, alpha=fill_alpha, linestyle=ls)
 
     def _mark_max(self, res, view, z, fs):
         v, n_top = res.max_direction

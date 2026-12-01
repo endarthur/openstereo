@@ -465,6 +465,14 @@ seguinte:
   plug-ins) são animados; os outros que dependem da vista (rótulos, setas,
   mapas) ficam ocultos; o fundo estático é capturado uma vez. Ao soltar, um
   desenho completo normal.
+* *Rascunho no arrasto* (`StereonetRenderer.draft`, também para plug-ins):
+  mapas que só existem para uma vista (tendência de dilatação/deslizamento,
+  campos σ1/σ3 dos diedros de Delvaux e de Lisle) registram uma função que,
+  no início do arrasto, cria um substituto com os mesmos valores e níveis
+  contornados na esfera (sem rótulos de isolinha); ele gira com a rede e
+  some no desenho completo ao soltar. Eixos σ (paleotensão e diedros),
+  nuvens do bootstrap, polos da tendência e os pontos graduados dos diedros
+  passaram a ser movidos (`mover`).
 * Modos: rápido (esfera + blit), esfera com redesenho completo, clássico
   (redesenho completo com `tricontourf`, o comportamento anterior).
 

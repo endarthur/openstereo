@@ -417,3 +417,61 @@ def test_default_method_and_vavrycuk_note():
     assert "Mostafa (2005)" in item_report(it) and "meant for focal mechanisms" not in item_report(it)
     lyr.style.method = "vavrycuk"
     assert "meant for focal mechanisms" in item_report(it)
+
+
+def test_rotation_drag_drafts_of_maps(faults):
+    """Fast rotation (blit): the tendency map and the dihedra fields, which
+    are contoured for one view, are hidden while dragging and replaced by
+    drafts contoured on the sphere that follow the rotation; the σ axes,
+    fault poles and dihedra dots move. The full draw after the drag has no
+    draft left."""
+    import matplotlib
+    matplotlib.use("Agg")
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+    from openstereo.plotting.blit import BlitDrag
+    from openstereo.plotting.stereonet import StereonetRenderer
+    from openstereo.project import Project
+    p = Project()
+    item = p.add("f", faults)
+    ps = item.layer("paleostress")
+    ps.visible = True
+    ps.style.tendency = True
+    ps.style.tendency_lines = True
+    ps.style.tendency_poles = True
+    dl = item.layer("dihedra")
+    dl.visible = True
+    dl.style.method = "delvaux"
+    dl.style.show_fields = True
+    fig = Figure()
+    canvas = FigureCanvasAgg(fig)
+    r = StereonetRenderer(fig)
+    r.draw(p)
+    assert r.errors == []
+    # tendency map + two dihedra fields (filled region and its outline in one draft each)
+    assert len(r.drafts) == 3
+    drag = BlitDrag(r, canvas)
+    drafted = [a for a in drag.moving if a not in {m for m, _ in r.movers} and a.get_visible()]
+    assert sum(type(a).__name__ == "PathCollection" for a in drafted) >= 3  # filled bands
+    assert all(not a.get_visible() for a in r.drag_hidden)
+    moved = {id(a) for a, _ in r.movers}
+    sigma = [a for a in r.ax.lines if "(dihedra)" in a.get_label() or "fault poles" in a.get_label()]
+    assert sigma and all(id(a) in moved for a in sigma)
+    fill = next(a for a in drafted if type(a).__name__ == "PathCollection")
+    drag.frame(p.view)
+    before = [pth.vertices.copy() for pth in fill.get_paths()]
+    p.view.rotation = (np.array([[1, 0, 0], [0, np.cos(0.4), -np.sin(0.4)], [0, np.sin(0.4), np.cos(0.4)]])
+                       @ np.asarray(p.view.rotation)).tolist()
+    drag.frame(p.view)
+    after = [pth.vertices for pth in fill.get_paths()]
+    assert any(b.shape != a.shape or not np.allclose(b, a) for b, a in zip(before, after))
+    r.draw(p)
+    assert drag.alive() is False and r.errors == []
+    assert not any(a.get_animated() for a in r.ax.get_children())
+    # dihedra as graduated dots: a mover, no draft
+    dl.style.display = "dots"
+    ps.style.tendency = False
+    r.draw(p)
+    assert r.drafts and all(id(c) in {id(a) for a, _ in r.movers}
+                            for c in r.ax.collections if type(c).__name__ == "PathCollection"
+                            and c.get_sizes().size > 1)

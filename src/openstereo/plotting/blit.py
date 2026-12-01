@@ -3,9 +3,10 @@
 At the start of a drag the renderer has just made a full draw. The artists
 that registered an update function (:meth:`StereonetRenderer.mover`) are
 marked animated; the other view-dependent artists (labels, arrows, maps that
-cannot be moved cheaply) are hidden; the view-dependent decorations of the
-net (horizontal-plane trace, vertical, cardinal letters) are replaced by
-animated ones. The static background (net grid, legend, colour bar) is then
+cannot be moved cheaply) are hidden, and the drafts registered for those
+maps (:meth:`StereonetRenderer.draft`) are built in their place; the
+view-dependent decorations of the net (horizontal-plane trace, vertical,
+cardinal letters) are replaced by animated ones. The static background (net grid, legend, colour bar) is then
 captured once. Each frame restores it, moves the animated artists to the new
 view and draws only them. After the drag a normal full draw replaces all of
 this, so the final figure is the renderer's own.
@@ -37,6 +38,10 @@ class BlitDrag:
         for artist, fn in renderer.movers:
             self.moving.append(artist)
             self.updaters.append(fn)
+        for factory in renderer.drafts:  # stand-ins for hidden maps, built now
+            for artist, fn in factory():
+                self.moving.append(artist)
+                self.updaters.append(fn)
         self._net_movers(renderer.vs)
         if renderer.primitive is not None:  # keeps the edge of moving fills clean
             self.moving.append(renderer.primitive)

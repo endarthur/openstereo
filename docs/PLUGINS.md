@@ -106,7 +106,11 @@ registered with `renderer.mover(artist, update)` are redrawn; the layer's
 other artists are hidden until the mouse is released. `update(view)` moves
 the artist to a new view, e.g.
 `renderer.mover(h, lambda vw: h.set_data(*vw.project_axes(v)))`. Contours
-drawn with `renderer.contour(...)` are registered automatically.
+drawn with `renderer.contour(...)` are registered automatically. For a map
+that cannot be moved cheaply, `renderer.draft(factory)` registers a draft:
+`factory()` is called only when a drag starts, adds simplified artists to
+`renderer.ax` and returns `[(artist, update), ...]`; they are shown instead
+of the hidden artists while dragging and removed by the full draw after it.
 
 `draw3d(renderer, item, layer)` uses the helpers of
 `plotting.view3d.Sphere3DRenderer`: `points`, `directions`, `planes`,

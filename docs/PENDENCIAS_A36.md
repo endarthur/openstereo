@@ -104,6 +104,11 @@ diálogo próprio (método, k, Terzaghi, "sugerir de novo"); os conjuntos novos
 entram na árvore logo acima do original. Guardar as famílias no próprio
 conjunto: descartado pelo usuário.
 
+No 3.0.0a51: rascunho no arrasto (modo rápido) — mapas de tendência e campos
+dos diedros eram ocultados e agora aparecem como contornos na esfera que
+giram com a rede (`StereonetRenderer.draft`); eixos σ, nuvens do bootstrap,
+polos da tendência e pontos graduados dos diedros se movem.
+
 ## Adiado por decisão do usuário
 
 * **S6** (sentido indefinido quando a estria não tem componente na direção do
@@ -121,8 +126,7 @@ conjunto: descartado pelo usuário.
 P2: nenhum.
 
 P3: traduzir texto das figuras e dos plug-ins; figura escura no tema escuro; T-TECTO, TectonicsFP, vetores diferença, modelos
-de estilo; modo rascunho no arrasto (mapas de diedros/tendência hoje somem
-durante o arrasto). Fora, por decisão do usuário: PLY → planos (ply2atti),
+de estilo. Fora, por decisão do usuário: PLY → planos (ply2atti),
 talvez no futuro, mas não no OpenStereo.
 
 Suíte do Arthur: só foram adaptados os testes de contornos na esfera
