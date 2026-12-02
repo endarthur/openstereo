@@ -7,6 +7,18 @@ msgstr ""
 "Language: pt_BR\n"
 "X-Language-Name: Português (Brasil)\n"
 
+#: composition.py
+msgid "1 column"
+msgstr "1 coluna"
+
+#: composition.py
+msgid "1.5 columns"
+msgstr "1,5 coluna"
+
+#: composition.py
+msgid "2 columns"
+msgstr "2 colunas"
+
 #: core/density.py
 msgid "Diggle & Fisher (1985) cross-validation"
 msgstr "Diggle & Fisher (1985), validação cruzada"
@@ -114,6 +126,367 @@ msgstr "declinação leste positiva (convenção IGRF / NOAA)"
 #: core/transforms.py
 msgid "west declination positive (Diederichs 1990, DIPS)"
 msgstr "declinação oeste positiva (Diederichs 1990, DIPS)"
+
+#: gui/composition.py
+msgid "figure number (captions counted in reading order)"
+msgstr "número da figura (legendas contadas na ordem de leitura)"
+
+#: gui/composition.py
+#, python-brace-format
+msgid "measurements in the visible datasets ({n:name} for one dataset)"
+msgstr "medidas dos conjuntos visíveis ({n:name} para um conjunto, pelo nome)"
+
+#: gui/composition.py
+msgid "names of the visible datasets"
+msgstr "nomes dos conjuntos visíveis"
+
+#: gui/composition.py
+msgid "the net's projection"
+msgstr "a projeção da rede"
+
+#: gui/composition.py
+msgid "the net's hemisphere"
+msgstr "o hemisfério da rede"
+
+#: gui/composition.py
+msgid "the figure's title"
+msgstr "o título da figura"
+
+#: gui/composition.py
+#, python-brace-format
+msgid "today (e.g. {date:DD/MM/YYYY})"
+msgstr "hoje (por ex. {date:DD/MM/YYYY})"
+
+#: gui/composition.py
+#, python-brace-format
+msgid "**Figure {fig}.** Poles of {n} measurements ({datasets}), {projection} net, {hemisphere}."
+msgstr "**Figura {fig}.** Polos de {n} medidas ({datasets}), rede {projection}, {hemisphere}."
+
+#: gui/composition.py
+msgid "drawing…"
+msgstr "desenhando…"
+
+#: gui/composition.py
+msgid "Duplicate"
+msgstr "Duplicar"
+
+#: gui/composition.py
+msgid "Bring to front"
+msgstr "Trazer para a frente"
+
+#: gui/composition.py
+msgid "Send to back"
+msgstr "Enviar para trás"
+
+#: gui/composition.py
+msgid "Unlock"
+msgstr "Destravar"
+
+#: gui/composition.py
+msgid "Lock"
+msgstr "Travar"
+
+#: gui/composition.py
+msgid "Delete"
+msgstr "Apagar"
+
+#: gui/composition.py
+msgid "The figure shown"
+msgstr "A figura mostrada"
+
+#: gui/composition.py
+msgid "New figure"
+msgstr "Nova figura"
+
+#: gui/composition.py
+msgid "New figure: a page two journal columns wide"
+msgstr "Nova figura: uma página da largura de duas colunas de revista"
+
+#: gui/composition.py
+msgid "Delete figure"
+msgstr "Apagar figura"
+
+#: gui/composition.py
+msgid "Delete this figure"
+msgstr "Apagar esta figura"
+
+#: gui/composition.py gui/main_window.py plotting/composition.py
+msgid "Stereonet"
+msgstr "Estereograma"
+
+#: gui/composition.py
+msgid "Add the stereonet"
+msgstr "Incluir o estereograma"
+
+#: gui/composition.py gui/main_window.py plotting/composition.py project.py report.py
+msgid "Rose diagram"
+msgstr "Diagrama de roseta"
+
+#: gui/composition.py
+msgid "Add the rose diagram"
+msgstr "Incluir o diagrama de roseta"
+
+#: gui/composition.py gui/main_window.py plotting/composition.py project.py
+msgid "Fabric diagrams"
+msgstr "Diagramas de trama"
+
+#: gui/composition.py
+msgid "Add the fabric diagrams (Vollmer, Woodcock)"
+msgstr "Incluir os diagramas de trama (Vollmer, Woodcock)"
+
+#: gui/composition.py gui/main_window.py plotting/composition.py
+msgid "3D"
+msgstr "3D"
+
+#: gui/composition.py
+msgid "Add the 3D view"
+msgstr "Incluir a vista 3D"
+
+#: gui/composition.py
+msgid "Key"
+msgstr "Chave"
+
+#: gui/composition.py
+msgid "Add a key: the legend and colour bars of the nearest stereonet"
+msgstr "Incluir uma chave: a legenda e as barras de cores do estereograma mais próximo"
+
+#: gui/composition.py
+msgid "Text"
+msgstr "Texto"
+
+#: gui/composition.py
+msgid "Add a text frame"
+msgstr "Incluir um quadro de texto"
+
+#: gui/composition.py
+msgid "Caption"
+msgstr "Legenda da figura"
+
+#: gui/composition.py
+msgid "Add a caption across the page, below the frames"
+msgstr "Incluir uma legenda na largura da página, abaixo dos quadros"
+
+#: gui/composition.py
+msgid "Panel letters"
+msgstr "Letras dos painéis"
+
+#: gui/composition.py
+msgid "Letter the plots (a), (b), … in reading order"
+msgstr "Marcar os desenhos com (a), (b), … na ordem de leitura"
+
+#: gui/composition.py
+msgid "Fit"
+msgstr "Ajustar"
+
+#: gui/composition.py
+msgid "Fit the page in the window"
+msgstr "Ajustar a página à janela"
+
+#: gui/composition.py
+msgid "Export"
+msgstr "Exportar"
+
+#: gui/composition.py
+msgid "Export the figure: PDF, SVG, EPS (vectors) or PNG, TIFF"
+msgstr "Exportar a figura: PDF, SVG, EPS (vetores) ou PNG, TIFF"
+
+#: gui/composition.py
+msgid "Frames (front first)"
+msgstr "Quadros (os da frente primeiro)"
+
+#: gui/composition.py
+#, python-brace-format
+msgid "Figure {n}"
+msgstr "Figura {n}"
+
+#: gui/composition.py
+#, python-brace-format
+msgid "Delete the figure {title!r} and its frames?"
+msgstr "Apagar a figura {title!r} e seus quadros?"
+
+#: gui/composition.py
+#, python-brace-format
+msgid "Frame {id} could not be drawn: {err}"
+msgstr "Não foi possível desenhar o quadro {id}: {err}"
+
+#: gui/composition.py
+#, python-brace-format
+msgid "key of {of}"
+msgstr "chave de {of}"
+
+#: gui/composition.py
+msgid "the nearest stereonet"
+msgstr "o estereograma mais próximo"
+
+#: gui/composition.py
+msgid "Untick to hide the frame (hidden frames are not printed)"
+msgstr "Desmarque para esconder o quadro (quadros escondidos não são impressos)"
+
+#: gui/composition.py
+#, python-brace-format
+msgid "{n} frames selected"
+msgstr "{n} quadros selecionados"
+
+#: gui/composition.py
+msgid "Locked"
+msgstr "Travado"
+
+#: gui/composition.py
+#, python-brace-format
+msgid "Not renamed: {why}"
+msgstr "Não renomeado: {why}"
+
+#: gui/composition.py
+msgid "Id"
+msgstr "Id"
+
+#: gui/composition.py
+msgid "Box width"
+msgstr "Largura do quadro"
+
+#: gui/composition.py
+msgid "Box height"
+msgstr "Altura do quadro"
+
+#: gui/composition.py
+msgid "Border"
+msgstr "Borda"
+
+#: gui/composition.py project.py
+msgid "Plot"
+msgstr "Desenho"
+
+#: gui/composition.py
+msgid "the plot alone (add a key frame)"
+msgstr "só o desenho (inclua um quadro de chave)"
+
+#: gui/composition.py
+msgid "legend and colour bars beside it"
+msgstr "legenda e barras de cores ao lado"
+
+#: gui/composition.py
+msgid "Keys"
+msgstr "Chaves"
+
+#: gui/composition.py
+#, python-brace-format
+msgid "as the project ({pt:g} pt)"
+msgstr "como no projeto ({pt:g} pt)"
+
+#: gui/composition.py project.py
+msgid "Font size"
+msgstr "Tamanho da fonte"
+
+#: gui/composition.py
+#, python-brace-format
+msgid "**bold**, new lines, and fields such as {fig} or {n}"
+msgstr "**negrito**, quebras de linha e campos como {fig} ou {n}"
+
+#: gui/composition.py
+msgid "Insert field…"
+msgstr "Inserir campo…"
+
+#: gui/composition.py project.py
+msgid "Size"
+msgstr "Tamanho"
+
+#: gui/composition.py
+msgid "Left"
+msgstr "Esquerda"
+
+#: gui/composition.py
+msgid "Centre"
+msgstr "Centro"
+
+#: gui/composition.py
+msgid "Right"
+msgstr "Direita"
+
+#: gui/composition.py
+msgid "Align"
+msgstr "Alinhamento"
+
+#: gui/composition.py
+msgid "Key of"
+msgstr "Chave de"
+
+#: gui/composition.py project.py
+msgid "Legend"
+msgstr "Legenda"
+
+#: gui/composition.py
+msgid "Colour bars"
+msgstr "Barras de cores"
+
+#: gui/composition.py
+msgid "Page"
+msgstr "Página"
+
+#: gui/composition.py
+msgid "Title"
+msgstr "Título"
+
+#: gui/composition.py
+#, python-brace-format
+msgid "Journal, {name} ({w:g} mm)"
+msgstr "Revista, {name} ({w:g} mm)"
+
+#: gui/composition.py
+msgid "Custom"
+msgstr "Personalizado"
+
+#: gui/composition.py
+msgid "Portrait"
+msgstr "Retrato"
+
+#: gui/composition.py
+msgid "Landscape"
+msgstr "Paisagem"
+
+#: gui/composition.py
+msgid "Orientation"
+msgstr "Orientação"
+
+#: gui/composition.py
+msgid "Page width"
+msgstr "Largura da página"
+
+#: gui/composition.py
+msgid "Page height"
+msgstr "Altura da página"
+
+#: gui/composition.py
+msgid "Margins"
+msgstr "Margens"
+
+#: gui/composition.py
+msgid "Grid"
+msgstr "Grade"
+
+#: gui/composition.py
+msgid "Show the grid"
+msgstr "Mostrar a grade"
+
+#: gui/composition.py
+msgid "Snap to the grid"
+msgstr "Encaixar na grade"
+
+#: gui/composition.py
+msgid "Drag frames to move them, the handles to resize (Shift keeps the shape, Alt does not snap). Arrows nudge 0.5 mm, Shift+arrows 5 mm. Plots follow the project: change the data or the layers and the figure follows."
+msgstr "Arraste os quadros para movê-los e as alças para redimensioná-los (Shift mantém a proporção, Alt não encaixa). As setas movem 0,5 mm, Shift+setas 5 mm. Os desenhos acompanham o projeto: mude os dados ou as camadas e a figura acompanha."
+
+#: gui/composition.py
+msgid "Export the figure"
+msgstr "Exportar a figura"
+
+#: gui/composition.py
+msgid "PDF (*.pdf);;SVG (*.svg);;EPS (*.eps);;PNG, 300 dpi (*.png);;TIFF, 300 dpi (*.tif)"
+msgstr "PDF (*.pdf);;SVG (*.svg);;EPS (*.eps);;PNG, 300 dpi (*.png);;TIFF, 300 dpi (*.tif)"
+
+#: gui/composition.py
+#, python-brace-format
+msgid "Figure written to {path}"
+msgstr "Figura gravada em {path}"
 
 #: gui/controller.py
 #, python-brace-format
@@ -709,24 +1082,12 @@ msgid "OpenStereo project (*.osproj)"
 msgstr "Projeto OpenStereo (*.osproj)"
 
 #: gui/main_window.py
-msgid "Stereonet"
-msgstr "Estereograma"
-
-#: gui/main_window.py project.py report.py
-msgid "Rose diagram"
-msgstr "Diagrama de roseta"
-
-#: gui/main_window.py project.py
-msgid "Fabric diagrams"
-msgstr "Diagramas de trama"
-
-#: gui/main_window.py
-msgid "3D"
-msgstr "3D"
-
-#: gui/main_window.py
 msgid "Paleostress"
 msgstr "Paleotensão"
+
+#: gui/main_window.py
+msgid "Figures"
+msgstr "Figuras"
 
 #: gui/main_window.py
 msgid "Statistics"
@@ -1817,6 +2178,32 @@ msgstr "Pequenos círculos - rumo / caimento / semiângulo"
 msgid "Half-angle"
 msgstr "Semiângulo"
 
+#: plotting/composition.py
+msgid "equal-area"
+msgstr "de igual área"
+
+#: plotting/composition.py
+msgid "equal-angle"
+msgstr "de igual ângulo"
+
+#: plotting/composition.py
+msgid "lower hemisphere"
+msgstr "hemisfério inferior"
+
+#: plotting/composition.py
+msgid "upper hemisphere"
+msgstr "hemisfério superior"
+
+#: plotting/composition.py
+#, python-brace-format
+msgid "unknown plot {key!r}"
+msgstr "desenho desconhecido {key!r}"
+
+#: plotting/composition.py
+#, python-brace-format
+msgid "{kind} (not drawn by OpenStereo)"
+msgstr "{kind} (não desenhado pelo OpenStereo)"
+
 #: plotting/fabric.py
 msgid "P (point)"
 msgstr "P (ponto)"
@@ -2534,10 +2921,6 @@ msgid "Marker"
 msgstr "Símbolo"
 
 #: project.py
-msgid "Size"
-msgstr "Tamanho"
-
-#: project.py
 msgid "Fill colour"
 msgstr "Cor de preenchimento"
 
@@ -2852,10 +3235,6 @@ msgstr "número de medidas"
 #: project.py
 msgid "total length (azimuth/length data)"
 msgstr "comprimento total (dados de azimute/comprimento)"
-
-#: project.py
-msgid "Plot"
-msgstr "Desenho"
 
 #: project.py
 msgid "full rose"
@@ -3376,14 +3755,6 @@ msgstr "Marcas dos pontos cardeais (N, L, S, O)"
 #: project.py
 msgid "Cardinal points"
 msgstr "Pontos cardeais"
-
-#: project.py
-msgid "Legend"
-msgstr "Legenda"
-
-#: project.py
-msgid "Font size"
-msgstr "Tamanho da fonte"
 
 #: project.py
 msgid "Whole sphere"

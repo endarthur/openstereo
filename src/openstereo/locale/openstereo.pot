@@ -5,6 +5,18 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+#: composition.py
+msgid "1 column"
+msgstr ""
+
+#: composition.py
+msgid "1.5 columns"
+msgstr ""
+
+#: composition.py
+msgid "2 columns"
+msgstr ""
+
 #: core/density.py
 msgid "Diggle & Fisher (1985) cross-validation"
 msgstr ""
@@ -111,6 +123,367 @@ msgstr ""
 
 #: core/transforms.py
 msgid "west declination positive (Diederichs 1990, DIPS)"
+msgstr ""
+
+#: gui/composition.py
+msgid "figure number (captions counted in reading order)"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "measurements in the visible datasets ({n:name} for one dataset)"
+msgstr ""
+
+#: gui/composition.py
+msgid "names of the visible datasets"
+msgstr ""
+
+#: gui/composition.py
+msgid "the net's projection"
+msgstr ""
+
+#: gui/composition.py
+msgid "the net's hemisphere"
+msgstr ""
+
+#: gui/composition.py
+msgid "the figure's title"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "today (e.g. {date:DD/MM/YYYY})"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "**Figure {fig}.** Poles of {n} measurements ({datasets}), {projection} net, {hemisphere}."
+msgstr ""
+
+#: gui/composition.py
+msgid "drawing…"
+msgstr ""
+
+#: gui/composition.py
+msgid "Duplicate"
+msgstr ""
+
+#: gui/composition.py
+msgid "Bring to front"
+msgstr ""
+
+#: gui/composition.py
+msgid "Send to back"
+msgstr ""
+
+#: gui/composition.py
+msgid "Unlock"
+msgstr ""
+
+#: gui/composition.py
+msgid "Lock"
+msgstr ""
+
+#: gui/composition.py
+msgid "Delete"
+msgstr ""
+
+#: gui/composition.py
+msgid "The figure shown"
+msgstr ""
+
+#: gui/composition.py
+msgid "New figure"
+msgstr ""
+
+#: gui/composition.py
+msgid "New figure: a page two journal columns wide"
+msgstr ""
+
+#: gui/composition.py
+msgid "Delete figure"
+msgstr ""
+
+#: gui/composition.py
+msgid "Delete this figure"
+msgstr ""
+
+#: gui/composition.py gui/main_window.py plotting/composition.py
+msgid "Stereonet"
+msgstr ""
+
+#: gui/composition.py
+msgid "Add the stereonet"
+msgstr ""
+
+#: gui/composition.py gui/main_window.py plotting/composition.py project.py report.py
+msgid "Rose diagram"
+msgstr ""
+
+#: gui/composition.py
+msgid "Add the rose diagram"
+msgstr ""
+
+#: gui/composition.py gui/main_window.py plotting/composition.py project.py
+msgid "Fabric diagrams"
+msgstr ""
+
+#: gui/composition.py
+msgid "Add the fabric diagrams (Vollmer, Woodcock)"
+msgstr ""
+
+#: gui/composition.py gui/main_window.py plotting/composition.py
+msgid "3D"
+msgstr ""
+
+#: gui/composition.py
+msgid "Add the 3D view"
+msgstr ""
+
+#: gui/composition.py
+msgid "Key"
+msgstr ""
+
+#: gui/composition.py
+msgid "Add a key: the legend and colour bars of the nearest stereonet"
+msgstr ""
+
+#: gui/composition.py
+msgid "Text"
+msgstr ""
+
+#: gui/composition.py
+msgid "Add a text frame"
+msgstr ""
+
+#: gui/composition.py
+msgid "Caption"
+msgstr ""
+
+#: gui/composition.py
+msgid "Add a caption across the page, below the frames"
+msgstr ""
+
+#: gui/composition.py
+msgid "Panel letters"
+msgstr ""
+
+#: gui/composition.py
+msgid "Letter the plots (a), (b), … in reading order"
+msgstr ""
+
+#: gui/composition.py
+msgid "Fit"
+msgstr ""
+
+#: gui/composition.py
+msgid "Fit the page in the window"
+msgstr ""
+
+#: gui/composition.py
+msgid "Export"
+msgstr ""
+
+#: gui/composition.py
+msgid "Export the figure: PDF, SVG, EPS (vectors) or PNG, TIFF"
+msgstr ""
+
+#: gui/composition.py
+msgid "Frames (front first)"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "Figure {n}"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "Delete the figure {title!r} and its frames?"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "Frame {id} could not be drawn: {err}"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "key of {of}"
+msgstr ""
+
+#: gui/composition.py
+msgid "the nearest stereonet"
+msgstr ""
+
+#: gui/composition.py
+msgid "Untick to hide the frame (hidden frames are not printed)"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "{n} frames selected"
+msgstr ""
+
+#: gui/composition.py
+msgid "Locked"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "Not renamed: {why}"
+msgstr ""
+
+#: gui/composition.py
+msgid "Id"
+msgstr ""
+
+#: gui/composition.py
+msgid "Box width"
+msgstr ""
+
+#: gui/composition.py
+msgid "Box height"
+msgstr ""
+
+#: gui/composition.py
+msgid "Border"
+msgstr ""
+
+#: gui/composition.py project.py
+msgid "Plot"
+msgstr ""
+
+#: gui/composition.py
+msgid "the plot alone (add a key frame)"
+msgstr ""
+
+#: gui/composition.py
+msgid "legend and colour bars beside it"
+msgstr ""
+
+#: gui/composition.py
+msgid "Keys"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "as the project ({pt:g} pt)"
+msgstr ""
+
+#: gui/composition.py project.py
+msgid "Font size"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "**bold**, new lines, and fields such as {fig} or {n}"
+msgstr ""
+
+#: gui/composition.py
+msgid "Insert field…"
+msgstr ""
+
+#: gui/composition.py project.py
+msgid "Size"
+msgstr ""
+
+#: gui/composition.py
+msgid "Left"
+msgstr ""
+
+#: gui/composition.py
+msgid "Centre"
+msgstr ""
+
+#: gui/composition.py
+msgid "Right"
+msgstr ""
+
+#: gui/composition.py
+msgid "Align"
+msgstr ""
+
+#: gui/composition.py
+msgid "Key of"
+msgstr ""
+
+#: gui/composition.py project.py
+msgid "Legend"
+msgstr ""
+
+#: gui/composition.py
+msgid "Colour bars"
+msgstr ""
+
+#: gui/composition.py
+msgid "Page"
+msgstr ""
+
+#: gui/composition.py
+msgid "Title"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "Journal, {name} ({w:g} mm)"
+msgstr ""
+
+#: gui/composition.py
+msgid "Custom"
+msgstr ""
+
+#: gui/composition.py
+msgid "Portrait"
+msgstr ""
+
+#: gui/composition.py
+msgid "Landscape"
+msgstr ""
+
+#: gui/composition.py
+msgid "Orientation"
+msgstr ""
+
+#: gui/composition.py
+msgid "Page width"
+msgstr ""
+
+#: gui/composition.py
+msgid "Page height"
+msgstr ""
+
+#: gui/composition.py
+msgid "Margins"
+msgstr ""
+
+#: gui/composition.py
+msgid "Grid"
+msgstr ""
+
+#: gui/composition.py
+msgid "Show the grid"
+msgstr ""
+
+#: gui/composition.py
+msgid "Snap to the grid"
+msgstr ""
+
+#: gui/composition.py
+msgid "Drag frames to move them, the handles to resize (Shift keeps the shape, Alt does not snap). Arrows nudge 0.5 mm, Shift+arrows 5 mm. Plots follow the project: change the data or the layers and the figure follows."
+msgstr ""
+
+#: gui/composition.py
+msgid "Export the figure"
+msgstr ""
+
+#: gui/composition.py
+msgid "PDF (*.pdf);;SVG (*.svg);;EPS (*.eps);;PNG, 300 dpi (*.png);;TIFF, 300 dpi (*.tif)"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "Figure written to {path}"
 msgstr ""
 
 #: gui/controller.py
@@ -700,23 +1073,11 @@ msgid "OpenStereo project (*.osproj)"
 msgstr ""
 
 #: gui/main_window.py
-msgid "Stereonet"
-msgstr ""
-
-#: gui/main_window.py project.py report.py
-msgid "Rose diagram"
-msgstr ""
-
-#: gui/main_window.py project.py
-msgid "Fabric diagrams"
-msgstr ""
-
-#: gui/main_window.py
-msgid "3D"
-msgstr ""
-
-#: gui/main_window.py
 msgid "Paleostress"
+msgstr ""
+
+#: gui/main_window.py
+msgid "Figures"
 msgstr ""
 
 #: gui/main_window.py
@@ -1793,6 +2154,32 @@ msgstr ""
 msgid "Half-angle"
 msgstr ""
 
+#: plotting/composition.py
+msgid "equal-area"
+msgstr ""
+
+#: plotting/composition.py
+msgid "equal-angle"
+msgstr ""
+
+#: plotting/composition.py
+msgid "lower hemisphere"
+msgstr ""
+
+#: plotting/composition.py
+msgid "upper hemisphere"
+msgstr ""
+
+#: plotting/composition.py
+#, python-brace-format
+msgid "unknown plot {key!r}"
+msgstr ""
+
+#: plotting/composition.py
+#, python-brace-format
+msgid "{kind} (not drawn by OpenStereo)"
+msgstr ""
+
 #: plotting/fabric.py
 msgid "P (point)"
 msgstr ""
@@ -2485,10 +2872,6 @@ msgid "Marker"
 msgstr ""
 
 #: project.py
-msgid "Size"
-msgstr ""
-
-#: project.py
 msgid "Fill colour"
 msgstr ""
 
@@ -2802,10 +3185,6 @@ msgstr ""
 
 #: project.py
 msgid "total length (azimuth/length data)"
-msgstr ""
-
-#: project.py
-msgid "Plot"
 msgstr ""
 
 #: project.py
@@ -3326,14 +3705,6 @@ msgstr ""
 
 #: project.py
 msgid "Cardinal points"
-msgstr ""
-
-#: project.py
-msgid "Legend"
-msgstr ""
-
-#: project.py
-msgid "Font size"
 msgstr ""
 
 #: project.py

@@ -1,0 +1,373 @@
+"""Figure composition: pages of frames laid out in millimetres.
+
+A port of the model of ``@gcu/compo`` (Arthur Endlein, MIT), the figure
+composer of the GCU tools, kept compatible with its JSON documents: a
+**figure** is a page (a paper size or a custom size in mm, portrait or
+landscape, margins, a grid) with **frames** placed on it, each a box
+``[x, y, w, h]`` in mm from the page's top-left corner holding content of one
+**kind** ("plot", "text", "key", ...). This module holds the model, the
+fields of text frames and the snapping of the editor; it imports neither Qt
+nor matplotlib. Drawing is in :mod:`openstereo.plotting.composition`, the
+editor in :mod:`openstereo.gui.composition`.
+
+Units: millimetres for boxes, points for type. Frames are listed back to
+front.
+"""
+# Written for OpenStereo by Arthur Endlein and contributors, 2026.
+# The OpenStereo authors may use, change and redistribute this code under any
+# licence they choose (for example GPL-3.0-or-later, like OpenStereo itself).
+from __future__ import annotations
+
+import copy
+import datetime as _dt
+import re
+from dataclasses import dataclass, field
+
+from .i18n import N_
+
+__all__ = ["PAGE_SIZES", "Figure", "Frame", "Page", "fill_fields", "format_number", "letter_frames",
+           "new_figure", "snap_box"]
+
+FORMAT = "compo"
+VERSION = 1
+
+# (width, height) in mm, portrait. The journal widths are the usual column
+# widths (single, one-and-a-half, double); their height is the page's own.
+PAGE_SIZES: dict[str, tuple[float, float]] = {
+    "A5": (148.0, 210.0), "A4": (210.0, 297.0), "A3": (297.0, 420.0), "A2": (420.0, 594.0),
+    "Letter": (215.9, 279.4), "Legal": (215.9, 355.6), "Tabloid": (279.4, 431.8),
+}
+JOURNAL_WIDTHS: dict[str, float] = {N_("1 column"): 90.0, N_("1.5 columns"): 140.0, N_("2 columns"): 190.0}
+
+ID_RE = re.compile(r"^[A-Za-z0-9_.\-]+$")
+ID_PREFIX = {"plot": "plot", "text": "text", "key": "key", "table": "table"}
+
+
+@dataclass
+class Page:
+    size: str = "custom"  # a key of PAGE_SIZES, or "custom" (width x height)
+    orientation: str = "portrait"
+    width: float = 190.0  # custom size only
+    height: float = 130.0
+    margins: list = field(default_factory=lambda: [5.0, 5.0, 5.0, 5.0])  # top, right, bottom, left
+    grid: dict = field(default_factory=lambda: {"size": 1.0, "show": False, "snap": True})
+    guides: dict = field(default_factory=lambda: {"x": [], "y": []})
+    extra: dict = field(default_factory=dict)  # keys of other compo hosts, kept as read
+
+    @property
+    def mm(self) -> tuple[float, float]:
+        """(width, height) of the page in mm, orientation applied."""
+        w, h = (self.width, self.height) if self.size not in PAGE_SIZES else PAGE_SIZES[self.size]
+        if self.size in PAGE_SIZES and self.orientation == "landscape":
+            w, h = h, w
+        return float(w), float(h)
+
+    def content_box(self) -> list[float]:
+        """The box inside the margins."""
+        w, h = self.mm
+        t, r, b, l = self.margins
+        return [l, t, w - l - r, h - t - b]
+
+    def to_dict(self) -> dict:
+        d = {"size": self.size, "orientation": self.orientation, "margins": list(self.margins),
+             "grid": dict(self.grid), "guides": {"x": list(self.guides.get("x", [])),
+                                                 "y": list(self.guides.get("y", []))}}
+        if self.size not in PAGE_SIZES:
+            d["width"], d["height"] = self.width, self.height
+        return {**self.extra, **d}
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "Page":
+        known = {"size", "orientation", "width", "height", "margins", "grid", "guides"}
+        p = cls(size=d.get("size", "custom"), orientation=d.get("orientation", "portrait"),
+                width=float(d.get("width", 190.0)), height=float(d.get("height", 130.0)),
+                margins=[float(m) for m in d.get("margins", [5, 5, 5, 5])],
+                extra={k: v for k, v in d.items() if k not in known})
+        p.grid.update(d.get("grid", {}))
+        p.guides.update(d.get("guides", {}))
+        return p
+
+
+@dataclass
+class Frame:
+    id: str
+    kind: str
+    box: list  # [x, y, w, h] in mm from the page's top-left corner
+    content: dict = field(default_factory=dict)
+    style: dict = field(default_factory=lambda: {"border": False})
+    locked: bool = False
+    hidden: bool = False
+    extra: dict = field(default_factory=dict)  # keys of other compo hosts, kept as read
+
+    def to_dict(self) -> dict:
+        d = {"id": self.id, "kind": self.kind, "box": [round(float(v), 3) for v in self.box],
+             "content": copy.deepcopy(self.content), "style": dict(self.style)}
+        if self.locked:
+            d["locked"] = True
+        if self.hidden:
+            d["hidden"] = True
+        return {**self.extra, **d}
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "Frame":
+        known = {"id", "kind", "box", "content", "style", "locked", "hidden"}
+        return cls(id=str(d["id"]), kind=str(d["kind"]), box=[float(v) for v in d["box"]],
+                   content=copy.deepcopy(d.get("content", {})), style=dict(d.get("style", {"border": False})),
+                   locked=bool(d.get("locked", False)), hidden=bool(d.get("hidden", False)),
+                   extra={k: v for k, v in d.items() if k not in known and not k.startswith("_")})
+
+
+@dataclass
+class Figure:
+    title: str = "Figure"
+    page: Page = field(default_factory=Page)
+    frames: list = field(default_factory=list)  # back to front
+    props: dict = field(default_factory=dict)
+    extra: dict = field(default_factory=dict)
+
+    # ------------------------------------------------------------ frames
+    def frame(self, fid: str) -> Frame:
+        for f in self.frames:
+            if f.id == fid:
+                return f
+        raise KeyError(fid)
+
+    def new_id(self, prefix: str) -> str:
+        taken = {f.id for f in self.frames}
+        n = 1
+        while f"{prefix}-{n}" in taken:
+            n += 1
+        return f"{prefix}-{n}"
+
+    def add(self, kind: str, box, content: dict | None = None, fid: str | None = None, **kw) -> Frame:
+        if fid is None:
+            fid = self.new_id(ID_PREFIX.get(kind, kind))
+        elif not ID_RE.match(fid) or any(f.id == fid for f in self.frames):
+            raise ValueError(f"frame id {fid!r} is taken or not a short token (letters, digits, - _ .)")
+        f = Frame(fid, kind, [float(v) for v in box], dict(content or {}), **kw)
+        self.frames.append(f)
+        return f
+
+    def remove(self, fid: str) -> None:
+        self.frames = [f for f in self.frames if f.id != fid]
+        for f in self.frames:  # references to it fall back to "the nearest"
+            if f.content.get("of") == fid:
+                del f.content["of"]
+
+    def rename(self, old: str, new: str) -> str | None:
+        """Rename a frame and every reference to it (``content.of``, ``@id``
+        in fields). Returns None, or why it refused."""
+        if old == new:
+            return None
+        if not ID_RE.match(new):
+            return "an id is letters, digits, - _ and . only"
+        if any(f.id == new for f in self.frames):
+            return f"{new!r} is taken"
+        self.frame(old).id = new
+        at = re.compile(r"@" + re.escape(old) + r"\}")
+        for f in self.frames:
+            if f.content.get("of") == old:
+                f.content["of"] = new
+            if isinstance(f.content.get("md"), str):
+                f.content["md"] = at.sub("@" + new + "}", f.content["md"])
+        return None
+
+    def raise_frame(self, fid: str, to_front: bool = True) -> None:
+        f = self.frame(fid)
+        self.frames.remove(f)
+        if to_front:
+            self.frames.append(f)
+        else:
+            self.frames.insert(0, f)
+
+    # ------------------------------------------------------------ persistence
+    def to_dict(self) -> dict:
+        d = {"format": FORMAT, "version": VERSION, "title": self.title, "page": self.page.to_dict(),
+             "frames": [f.to_dict() for f in self.frames]}
+        if self.props:
+            d["props"] = dict(self.props)
+        return {**self.extra, **d}
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "Figure":
+        if d.get("format") != FORMAT:
+            raise ValueError("not a figure (compo) document")
+        if int(d.get("version", 1)) > VERSION:
+            raise ValueError(f"figure written by a newer program (compo format {d['version']})")
+        known = {"format", "version", "title", "page", "frames", "props"}
+        return cls(title=str(d.get("title", "Figure")), page=Page.from_dict(d.get("page", {})),
+                   frames=[Frame.from_dict(f) for f in d.get("frames", [])], props=dict(d.get("props", {})),
+                   extra={k: v for k, v in d.items() if k not in known})
+
+
+def new_figure(title: str = "Figure 1", journal: str = "2 columns", height: float = 130.0) -> Figure:
+    """A figure the width of a journal column layout (see JOURNAL_WIDTHS)."""
+    return Figure(title=title, page=Page(size="custom", width=JOURNAL_WIDTHS[journal], height=height))
+
+
+# ====================================================================== fields
+# {name}, {name:arg}, {name:arg:format}, {name::format}, each optionally ending
+# in @id (the frame the field is about). Unknown names stay as written.
+FIELD_RE = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)(?::([^{}:@]*))?(?::([^{}@]*))?(?:@([A-Za-z0-9_.\-]+))?\}")
+
+
+def format_number(v, spec: str = "") -> str:
+    """A number by a Python format spec ("," or "_" groups thousands: "_"
+    gives a thin space, as compo's groupDigits). Without a spec: six
+    significant figures, never rounding away the integer part."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return str(v)
+    if spec:
+        thin = "_" in spec
+        s = format(v, spec.replace("_", ","))
+        return s.replace(",", " ") if thin else s
+    if isinstance(v, int) or float(v).is_integer():
+        return str(int(v))
+    if abs(v) < 1:
+        return f"{v:.6g}"
+    digits = len(str(int(abs(v))))
+    return f"{v:.{max(6 - digits, 0)}f}".rstrip("0").rstrip(".")
+
+
+_DATE_TOKENS = [("YYYY", "%Y"), ("YY", "%y"), ("MMMM", "%B"), ("MMM", "%b"), ("MM", "%m"), ("DD", "%d"),
+                ("HH", "%H"), ("mm", "%M"), ("ss", "%S")]
+
+
+def format_date(when: _dt.datetime, pattern: str) -> str:
+    out, i = [], 0
+    while i < len(pattern):
+        for tok, code in _DATE_TOKENS:
+            if pattern.startswith(tok, i):
+                out.append(when.strftime(code))
+                i += len(tok)
+                break
+        else:
+            out.append(pattern[i])
+            i += 1
+    return "".join(out)
+
+
+def caption_number(fig: Figure, frame: Frame) -> int:
+    """{fig}: captions (text frames using {fig}) counted in reading order."""
+    caps = sorted((f for f in fig.frames if f.kind == "text" and "{fig" in str(f.content.get("md", ""))
+                   and not f.hidden), key=lambda f: (round(f.box[1], 1), f.box[0]))
+    for k, f in enumerate(caps, 1):
+        if f is frame:
+            return k
+    return 1
+
+
+def fill_fields(text: str, fig: Figure, frame: Frame | None = None, host: dict | None = None,
+                now: _dt.datetime | None = None) -> str:
+    """Fill the fields of ``text``. ``host``: {name: fn(arg, subject_frame)}
+    for the program's own fields (the number of measurements, a mean...);
+    they win over the built-in ones of the same name."""
+    host = host or {}
+    now = now or _dt.datetime.now()
+
+    def one(m: re.Match) -> str:
+        name, arg, fmt, at = m.group(1), m.group(2) or "", m.group(3) or "", m.group(4)
+        subject = frame
+        if at:
+            try:
+                subject = fig.frame(at)
+            except KeyError:
+                return m.group(0)
+        if name in host:
+            v = host[name](arg, subject)
+            return m.group(0) if v is None else format_number(v, fmt)
+        if name == "fig":
+            return str(caption_number(fig, subject) if subject is not None else 1)
+        if name == "date":
+            return format_date(now, arg or "YYYY-MM-DD")
+        if name == "time":
+            return format_date(now, arg or "HH:mm")
+        if name == "title":
+            return fig.title
+        if name in ("page", "pages"):
+            return "1"
+        if name == "prop":
+            return str(fig.props.get(arg, "—"))
+        return m.group(0)
+    return FIELD_RE.sub(one, text)
+
+
+# ====================================================================== snapping
+def _lines(box) -> tuple[list[float], list[float]]:
+    x, y, w, h = box
+    return [x, x + w / 2, x + w], [y, y + h / 2, y + h]
+
+
+def snap_box(box, fig: Figure, moving_ids=(), tol: float = 2.0, edges=("x0", "xc", "x1", "y0", "yc", "y1"),
+             ) -> tuple[list[float], list[tuple[str, float]]]:
+    """Snap a box being moved (all six lines) or resized (the dragged edges
+    only, by ``edges``) to the page edges, margins and centre, the guides and
+    the other frames' edges and centres, then to the grid when nothing is
+    near. Returns the new box and the guides it snapped to
+    (``("x", mm)`` / ``("y", mm)``)."""
+    page = fig.page
+    pw, ph = page.mm
+    cx, cy, cw, ch = page.content_box()
+    xs = [0.0, pw, pw / 2, cx, cx + cw] + list(page.guides.get("x", []))
+    ys = [0.0, ph, ph / 2, cy, cy + ch] + list(page.guides.get("y", []))
+    for f in fig.frames:
+        if f.id in moving_ids or f.hidden:
+            continue
+        fx, fy = _lines(f.box)
+        xs += fx
+        ys += fy
+    x, y, w, h = box
+    guides = []
+    moving = "x0" in edges and "x1" in edges  # a move keeps the size
+    for axis, cand, names in (("x", xs, ("x0", "xc", "x1")), ("y", ys, ("y0", "yc", "y1"))):
+        pos, size = (x, w) if axis == "x" else (y, h)
+        lines = {names[0]: pos, names[1]: pos + size / 2, names[2]: pos + size}
+        best = None
+        for nm, v in lines.items():
+            if nm not in edges:
+                continue
+            for c in cand:
+                d = c - v
+                if abs(d) <= tol and (best is None or abs(d) < abs(best[0])):
+                    best = (d, nm, c)
+        grid = page.grid
+        if best is None and grid.get("snap") and grid.get("size", 0) > 0:
+            g = float(grid["size"])
+            for nm in (names[0], names[2]):
+                if nm in edges:
+                    v = lines[nm]
+                    best = (round(v / g) * g - v, nm, None)
+                    break
+        if best is None:
+            continue
+        d, nm, c = best
+        if c is not None:
+            guides.append((axis, c))
+        if moving:
+            pos += d
+        elif nm == names[0]:
+            pos, size = pos + d, size - d
+        elif nm == names[2]:
+            size += d
+        if axis == "x":
+            x, w = pos, size
+        else:
+            y, h = pos, size
+    return [x, y, max(w, 1.0), max(h, 1.0)], guides
+
+
+# ====================================================================== panel letters
+def letter_frames(fig: Figure, style: str = "({})", size: float = 11.0, kinds=("plot",)) -> list[Frame]:
+    """Add a letter (a), (b), ... at the top-left corner of each plot frame,
+    in reading order (rows top to bottom, then left to right), replacing the
+    letters added before. Returns the new letter frames."""
+    fig.frames = [f for f in fig.frames if not f.content.get("letter")]
+    plots = [f for f in fig.frames if f.kind in kinds and not f.hidden]
+    plots.sort(key=lambda f: (round(f.box[1] / 5.0), f.box[0]))
+    out = []
+    for k, f in enumerate(plots):
+        letter = style.format("abcdefghijklmnopqrstuvwxyz"[k % 26])
+        t = fig.add("text", [f.box[0], f.box[1], 10.0, 6.0],
+                    {"md": f"**{letter}**", "size": size, "align": "left", "letter": True, "of": f.id})
+        out.append(t)
+    return out

@@ -713,6 +713,8 @@ class Project:
         self.view = ViewSettings()
         self.view3d = View3DSettings()
         self.path: Path | None = None
+        # figure compositions (pages of plots, text and keys: composition.py)
+        self.figures: list = []
         # datasets saved by a plugin that is not loaded now: kept as read
         # (raw dictionaries), written back on save, listed by unavailable_note()
         self.unavailable: list[dict] = []
@@ -766,13 +768,16 @@ class Project:
             }
             for it in self.items
         ]
-        return {
+        d = {
             "format": "openstereo-project",
             "version": FILE_VERSION,
             "view": asdict(self.view),
             "view3d": asdict(self.view3d),
             "items": items + list(self.unavailable),
         }
+        if self.figures:  # (older versions ignore the key)
+            d["figures"] = [f.to_dict() for f in self.figures]
+        return d
 
     def save(self, path: str | Path):
         path = Path(path)
@@ -811,6 +816,8 @@ class Project:
                                                             if k in {f.name for f in fields(TraverseSettings)}}),
                                unavailable_layers=missing)
             p.items.append(item)
+        from .composition import Figure
+        p.figures = [Figure.from_dict(f) for f in d.get("figures", [])]
         p.path = path
         return p
 

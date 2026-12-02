@@ -49,12 +49,13 @@ class ProjectState:
         self.view = copy.deepcopy(project.view)
         self.view3d = copy.deepcopy(project.view3d)
         self.unavailable = copy.deepcopy(project.unavailable)
+        self.figures = copy.deepcopy(project.figures)
         self.key = self.key_of(project)
 
     @staticmethod
     def key_of(project):
         return ([_item_key(it) for it in project.items], asdict(project.view), asdict(project.view3d),
-                len(project.unavailable))
+                len(project.unavailable), [f.to_dict() for f in project.figures])
 
     @staticmethod
     def _copy_items(items):
@@ -69,15 +70,20 @@ class ProjectState:
             for k, v in vars(copy.deepcopy(src)).items():
                 setattr(target, k, v)
         project.unavailable[:] = copy.deepcopy(self.unavailable)
+        project.figures[:] = copy.deepcopy(self.figures)
 
     def changed_parts(self, other: "ProjectState"):
         """What differs from ``other``: a frozenset of ("layer", uid, i) /
-        ("item", uid) / ("view",) / ("structure",) entries."""
-        a_items, a_view, a_v3d, a_un = self.key
-        b_items, b_view, b_v3d, b_un = other.key
+        ("item", uid) / ("view",) / ("figure", i) / ("structure",) entries."""
+        a_items, a_view, a_v3d, a_un, a_fig = self.key
+        b_items, b_view, b_v3d, b_un, b_fig = other.key
         parts = set()
         if a_view != b_view or a_v3d != b_v3d:
             parts.add(("view",))
+        if len(a_fig) != len(b_fig):
+            parts.add(("structure",))
+        else:
+            parts.update(("figure", i) for i, (x, y) in enumerate(zip(a_fig, b_fig)) if x != y)
         if [k[0] for k in a_items] != [k[0] for k in b_items] or a_un != b_un:
             return frozenset(parts | {("structure",)})
         for ka, kb in zip(a_items, b_items):

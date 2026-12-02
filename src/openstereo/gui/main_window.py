@@ -89,10 +89,12 @@ class MainWindow(QMainWindow):
         self.view3d = View3DPanel(self.ctl)
         self.paleo = PaleostressPanel(self.ctl)
         self.report = ReportPanel(self.ctl)
+        from .composition import FigurePanel
+        self.figures = FigurePanel(self.ctl)
         tabs = [(10, "stereonet", _("Stereonet"), self.stereo), (20, "rose", _("Rose diagram"), self.rose),
                 (30, "fabric", _("Fabric diagrams"), self.fabric), (40, "3d", _("3D"), self.view3d),
                 (50, "paleostress", _("Paleostress"), self.paleo),
-                (1000, "statistics", _("Statistics"), self.report)]
+                (900, "figures", _("Figures"), self.figures), (1000, "statistics", _("Statistics"), self.report)]
         for pt in R.PANELS.values():
             tabs.append((pt.order, pt.key, _(pt.title), pt.factory(self.ctl)))
         self.panels = {}
