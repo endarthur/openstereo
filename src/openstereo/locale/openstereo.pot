@@ -3317,7 +3317,11 @@ msgid "Centre cross"
 msgstr ""
 
 #: project.py
-msgid "Azimuth ticks"
+msgid "10° tick marks"
+msgstr ""
+
+#: project.py
+msgid "Cardinal tick marks (N, E, S, W)"
 msgstr ""
 
 #: project.py

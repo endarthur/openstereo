@@ -81,3 +81,36 @@ def test_coarse_grid_note_in_legend():
     c.style.k = 100.0
     r.draw(proj)
     assert not any("coarser" in t.get_text() for t in r.ax.get_legend().get_texts())
+
+
+def _tick_count(**view):
+    """Azimuth tick segments around the primitive (Ginaldo, a54 feedback)."""
+    from matplotlib.collections import LineCollection
+    proj, _it = _planes(poles=True, circles=False)
+    for k, v in view.items():
+        setattr(proj.view, k, v)
+    r = StereonetRenderer(Figure())
+    r.draw(proj)
+    assert r.errors == []
+    return sum(len(c.get_segments()) for c in r.ax.collections
+               if isinstance(c, LineCollection) and c.get_zorder() == 501)
+
+
+def test_cardinal_ticks_without_the_ten_degree_ticks():
+    assert _tick_count(ticks=True, cardinal_ticks=True) == 36
+    assert _tick_count(ticks=True, cardinal_ticks=False) == 36
+    assert _tick_count(ticks=False, cardinal_ticks=True) == 4
+    assert _tick_count(ticks=False, cardinal_ticks=False) == 0
+
+
+def test_woodcock_without_the_line_joining_the_axis_maxima():
+    from openstereo.plotting.fabric import FabricRenderer
+    proj, _it = _planes(poles=True, circles=False)
+    fig = Figure()
+    FabricRenderer(fig).draw(proj)
+    wood = fig.axes[1]
+    lim = wood.get_xlim()[1]
+    for ln in wood.get_lines():
+        x, y = ln.get_xdata(), ln.get_ydata()
+        if len(x) == 2:  # only the K = 1 diagonal is drawn across the frame
+            assert not (np.allclose(x, [0, lim]) and np.allclose(y, [lim, 0]))

@@ -116,6 +116,14 @@ das figuras traduzidas (pt_BR: N, L, S, O; `CARDINAL_LABELS`). Ficam em inglês 
 mensagens de erro do código científico (`core/`, `focal.py`, `analysis.py`…) e as
 notas gravadas na origem dos conjuntos (importação MagIC, divisões).
 
+No 3.0.0a54, pedidos do Ginaldo (`../things_todo.txt`): opção "Cardinal tick
+marks (N, E, S, W)" na aba Projeção, independente das marcas de 10° (antes
+"Azimuth ticks"); exemplo `qplot_rhr.txt` (planos de `qplot.txt` em strike
+RHR/mergulho; a importação RHR já existia e é escolhida pelo cabeçalho
+`strike`); diagrama de Woodcock sem as retas de C constante (com o limite
+padrão 2, a única visível era a de C = 2, que ia de um máximo ao outro dos
+eixos; o C de cada conjunto continua no relatório).
+
 ## Adiado por decisão do usuário
 
 * **S6** (sentido indefinido quando a estria não tem componente na direção do

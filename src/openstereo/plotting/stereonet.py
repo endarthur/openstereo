@@ -312,8 +312,9 @@ class StereonetRenderer:
         if vs.center_cross:
             ax.plot([-0.03, 0.03], [0, 0], color="black", lw=0.8, zorder=GRID_Z + 1)
             ax.plot([0, 0], [-0.03, 0.03], color="black", lw=0.8, zorder=GRID_Z + 1)
-        if vs.ticks:
-            az = np.radians(np.arange(0, 360, 10))
+        if vs.ticks or vs.cardinal_ticks:
+            # the 10-degree ticks include the cardinal ones; either can be on alone
+            az = np.radians(np.arange(0, 360, 10 if vs.ticks else 90))
             segs = [[(np.sin(a), np.cos(a)), (1.025 * np.sin(a), 1.025 * np.cos(a))] for a in az]
             ax.add_collection(LineCollection(segs, colors="black", linewidths=0.8, zorder=501))
         if vs.cardinal:

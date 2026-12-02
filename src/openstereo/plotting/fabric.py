@@ -82,10 +82,6 @@ class FabricRenderer:
         ax.set_aspect("equal")
         ax.plot([0, lim], [0, lim], color="black", lw=0.8)
         ax.text(lim * 0.92, lim * 0.97, "K = 1", fontsize=fs - 1, ha="right", va="top", rotation=45)
-        for C in range(2, int(2 * lim) + 1, 2):
-            ax.plot([0, C], [C, 0], color="#bdbdbd", lw=0.6, ls="--")
-            if C <= lim:
-                ax.text(C, 0.02 * lim, f"C={C}", fontsize=fs - 2, color="#737373", ha="center")
         ax.set_xlabel("ln(S2/S3)", fontsize=fs)
         ax.set_ylabel("ln(S1/S2)", fontsize=fs)
         ax.tick_params(labelsize=fs - 1)

@@ -10,6 +10,7 @@ from openstereo.core.faults import parse_sense
 from openstereo.core.io import parse_table, read_table
 from openstereo.core.notation import translate_attitude
 from openstereo.importers import ImportSpec, build_dataset, guess_spec, rejected_faults
+from test_core import DATA
 
 
 # ---------------------------------------------------------------- delimiters
@@ -216,6 +217,7 @@ def test_header_names_choose_the_type():
     assert sc.kind == "small_circles" and sc.columns == [0, 1, 2]
     assert guess_spec(parse_table("id dip_direction dip\na 10 20\nb 30 40\n")).columns == [1, 2]
     assert guess_spec(parse_table("10 20\n30 40\n")).kind == "planes_dd"
+    assert guess_spec(parse_table("strike dip\n10 20\n30 40\n")).kind == "planes_rhr"
 
 
 def test_sense_codes_whole_words():
@@ -261,3 +263,12 @@ def test_irregular_fault_file_reaches_the_import():
     assert looks_like_polarities(t) is False
     with pytest.raises(ValueError, match="line 2 has no column 5"):
         build_dataset(t, guess_spec(t))
+
+
+def test_right_hand_rule_sample_matches_dip_direction_sample():
+    """qplot_rhr.txt holds the planes of qplot.txt as strike (RHR) / dip and
+    is recognised by its header (Ginaldo, a54 feedback)."""
+    dd, rhr = read_table(DATA / "qplot.txt"), read_table(DATA / "qplot_rhr.txt")
+    assert guess_spec(rhr).kind == "planes_rhr"
+    np.testing.assert_allclose(build_dataset(rhr, guess_spec(rhr)).vectors,
+                               build_dataset(dd, guess_spec(dd)).vectors, atol=1e-12)

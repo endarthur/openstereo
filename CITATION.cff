@@ -15,8 +15,8 @@ authors:
   - family-names: Campanha
     given-names: Ginaldo A. C.
     orcid: "https://orcid.org/0000-0002-3566-5390"
-version: 3.0.0a53
-date-released: 2026-12-01
+version: 3.0.0a54
+date-released: 2026-12-02
 license: GPL-3.0-or-later
 repository-code: "https://github.com/spamlab-usp/openstereo"
 abstract: >-
