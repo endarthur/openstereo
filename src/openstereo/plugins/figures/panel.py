@@ -2135,6 +2135,7 @@ class FigurePanel(QWidget):
                    ("file", _("Figure (*.compo.json)")),
                    ("latex", _("PDF without the caption, for LaTeX (*.pdf)")),
                    ("latex", _("PGF without the caption, for LaTeX (*.pgf)")),
+                   ("macros", _("LaTeX macros: statistics and captions (*.tex)")),
                    ("atlas", _("All the figures, one a page (*.pdf)"))]
         path, flt = QFileDialog.getSaveFileName(self, _("Export the figure"), f"{self.fig.title}.pdf",
                                                 ";;".join(f for _w, f in choices))
@@ -2144,6 +2145,9 @@ class FigurePanel(QWidget):
         try:
             if what == "atlas":
                 export_atlas(self.figures or [self.fig], self.ctl.project, path)
+            elif what == "macros" or path.lower().endswith(".tex"):
+                from .latex import latex_macros
+                Path(path).write_text(latex_macros(self.ctl.project), encoding="utf-8")
             else:
                 export_figure(self.fig, self.env(), path, dpi=300.0, without_caption=what == "latex")
         except Exception as exc:

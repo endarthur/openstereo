@@ -1,0 +1,167 @@
+"""OpenStereo without a window: figures and numbers for scripts, Makefiles
+and LaTeX papers.
+
+::
+
+    openstereo figures PROJECT [--list] [-f TITLE ...] [-o OUT] [--format pdf] [--dpi 300]
+    openstereo fields  PROJECT [-o stats.tex] [--prefix os] [-f TITLE ...]
+
+``figures`` draws the figures of a project (the Figures tab) to files:
+``-o`` is a folder (one file per figure, named from its title: "Figure 2"
+-> ``figure-2.pdf``) or, for one figure, a file. Formats: pdf (vectors; the
+PDF carries its figure), svg, eps, png, tif, pgf (for ``\\input`` in LaTeX:
+the document's fonts typeset the text) and compo.json. ``--list`` prints the
+figures.
+
+``fields`` writes the statistics of the project's datasets and the captions
+of its figures as LaTeX macros (:mod:`.latex`); ``-o -`` (the
+default) prints them.
+
+Nothing here imports Qt's GUI modules. Exit status 0 on success, 2 for a usage error, 1
+when a figure or the project cannot be read.
+"""
+# Written for OpenStereo by Arthur Endlein and contributors, 2026.
+# The OpenStereo authors may use, change and redistribute this code under any
+# licence they choose (for example GPL-3.0-or-later, like OpenStereo itself).
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+__all__ = ["configure_fields", "configure_figures", "run_fields", "run_figures"]
+
+FORMATS = ("pdf", "svg", "eps", "png", "tif", "pgf", "compo.json")
+
+
+def _project(path: str):
+    import matplotlib
+    matplotlib.use("Agg")
+    from openstereo.project import Project
+    return Project.load(path)
+
+
+def _pick(project, titles):
+    """The figures named (by title, or by number from 1), in that order."""
+    if not titles:
+        return list(project.extra("figures"))
+    out = []
+    for t in titles:
+        hit = [f for f in project.extra("figures") if f.title == t]
+        if not hit and t.isdigit() and 1 <= int(t) <= len(project.extra("figures")):
+            hit = [project.extra("figures")[int(t) - 1]]
+        if not hit:
+            raise LookupError(f"no figure {t!r} (the project has: "
+                              + ", ".join(repr(f.title) for f in project.extra("figures")) + ")")
+        out.append(hit[0])
+    return out
+
+
+def slug(title: str) -> str:
+    """A file name from a figure's title: "Figure 2 (sets)" -> "figure-2-sets"."""
+    s = re.sub(r"[^\w]+", "-", title.lower(), flags=re.UNICODE).strip("-")
+    return s or "figure"
+
+
+def _figures(args) -> int:
+    from .draw import export_figure, host_fields
+    project = _project(args.project)
+    if args.list:
+        for k, f in enumerate(project.extra("figures"), 1):
+            w, h = f.page.mm
+            print(f"{k}\t{f.title}\t{w:g} x {h:g} mm\t{len(f.frames)} frames")
+        return 0
+    figs = _pick(project, args.figure)
+    if not figs:
+        print("the project has no figures (make them in the Figures tab)", file=sys.stderr)
+        return 1
+    if args.check:
+        from .draw import check_figure
+        errors = 0
+        for fig in figs:
+            for iss in check_figure(fig, {"project": project, "fields": host_fields(project, fig)}):
+                errors += iss["level"] == "error"
+                print(f"{fig.title}\t{iss['level']}\t{iss['frame'] or 'page'}\t{iss['message']}")
+        return 1 if errors else 0
+    if args.atlas:
+        from .draw import export_atlas
+        export_atlas(figs, project, args.atlas, header=args.header or "", footer=args.footer,
+                     without_caption=args.no_caption)
+        if not args.quiet:
+            print(args.atlas)
+        return 0
+    out = Path(args.output) if args.output else Path(".")
+    ext = args.format
+    single = len(figs) == 1 and out.suffix and not out.is_dir()
+    if not single:
+        out.mkdir(parents=True, exist_ok=True)
+    written = []
+    for fig in figs:
+        path = out if single else out / f"{slug(fig.title)}.{ext}"
+        env = {"project": project, "fields": host_fields(project, fig)}
+        export_figure(fig, env, path, dpi=args.dpi, without_caption=args.no_caption)
+        written.append(path)
+        if not args.quiet:
+            print(path)
+    return 0
+
+
+def _fields(args) -> int:
+    from .latex import latex_macros
+    project = _project(args.project)
+    figs = _pick(project, args.figure) if args.figure else None
+    text = latex_macros(project, figs, prefix=args.prefix)
+    if args.output in (None, "-"):
+        sys.stdout.write(text)
+    else:
+        Path(args.output).write_text(text, encoding="utf-8")
+        if not args.quiet:
+            print(args.output)
+    return 0
+
+
+def configure_figures(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("project")
+    parser.add_argument("-f", "--figure", action="append", help="a figure's title or number (repeatable; "
+                   "default: all)")
+    parser.add_argument("-o", "--output", help="a folder (default: here), or a file for one figure")
+    parser.add_argument("--format", choices=FORMATS, default="pdf", help="when writing to a folder (default: pdf)")
+    parser.add_argument("--dpi", type=float, default=300.0, help="for png and tif (default: 300)")
+    parser.add_argument("--no-caption", action="store_true", help="leave out the caption frame (the document "
+                   "typesets it: \\caption{\\oscaption{title}} from 'openstereo fields')")
+    parser.add_argument("--list", action="store_true", help="list the figures and stop")
+    parser.add_argument("--check", action="store_true", help="check the figures for their journal (text and line "
+                   "sizes, resolution, frames off the page...): one problem a line; exit 1 on errors")
+    parser.add_argument("--atlas", metavar="PDF", help="all the figures (or those of -f) as the pages of one PDF")
+    parser.add_argument("--header", help="atlas: text above each page (fields: {page}, {pages}, {title}...)")
+    parser.add_argument("--footer", default="{page} / {pages}", help="atlas: text below each page "
+                   "(default: '{page} / {pages}')")
+    parser.add_argument("-q", "--quiet", action="store_true")
+
+
+def configure_fields(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("project")
+    parser.add_argument("-o", "--output", default="-", help="a .tex file (default: standard output)")
+    parser.add_argument("-f", "--figure", action="append", help="captions of these figures only")
+    parser.add_argument("--prefix", default="os", help="letters starting every command (default: os)")
+    parser.add_argument("-q", "--quiet", action="store_true")
+
+
+def run_figures(args) -> int:
+    return _run(_figures, args)
+
+
+def run_fields(args) -> int:
+    if not re.fullmatch(r"[A-Za-z]+", args.prefix):
+        print("--prefix: letters only (it starts LaTeX command names)", file=sys.stderr)
+        return 2
+    return _run(_fields, args)
+
+
+def _run(command, args) -> int:
+    try:
+        return command(args)
+    except (LookupError, ValueError, OSError) as exc:
+        print(f"openstereo: {exc}", file=sys.stderr)
+        return 1

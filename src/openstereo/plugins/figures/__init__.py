@@ -1,10 +1,12 @@
 """Figures: compose publication figures in millimetres, with stereonets,
 roses, fabric diagrams, the 3-D view, paleostress and the plots of other
 plugins on one page, beside text, keys, tables, images and maps (a port of
-``@gcu/compo``). Export to PDF, SVG, EPS, PNG, TIFF and PGF.
+``@gcu/compo``). Export to PDF, SVG, EPS, PNG, TIFF and PGF, or from the command
+line (``openstereo figures``, ``openstereo fields`` for LaTeX papers).
 
 Files: model.py (pages and frames, no Qt nor matplotlib), draw.py
-(matplotlib), panel.py (the tab), icons.py. The figures are kept in the project (``project.extra("figures")``).
+(matplotlib), panel.py (the tab), cli.py and latex.py (without a window),
+icons.py. The figures are kept in the project (``project.extra("figures")``).
 """
 # Written for OpenStereo by Arthur Endlein and contributors, 2026.
 # The OpenStereo authors may use, change and redistribute this code under any
@@ -53,6 +55,13 @@ def _paleostress_targets(project):
     return targets(project)
 
 
+def _cli(name):
+    def call(args_or_parser):
+        from . import cli
+        return getattr(cli, name)(args_or_parser)
+    return call
+
+
 def register(api):
     api.project_data("figures", list, save=_save, load=_load)
     api.panel("figures", N_("Figures"), _panel, order=900)
@@ -60,3 +69,7 @@ def register(api):
         if kw.get("targets") == "paleostress":
             kw = dict(kw, targets=_paleostress_targets)
         api.figure_source(key, title, _draw(key), **kw)
+    api.cli_command("figures", N_("draw the project's figures to files"), _cli("configure_figures"),
+                    _cli("run_figures"))
+    api.cli_command("fields", N_("statistics and captions as LaTeX macros"), _cli("configure_fields"),
+                    _cli("run_fields"))

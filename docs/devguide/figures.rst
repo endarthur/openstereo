@@ -15,8 +15,9 @@ read.
 
 It is a built-in plugin, ``src/openstereo/plugins/figures/``, and uses only
 the plugin API (version 2): ``api.panel`` for the tab, ``api.project_data``
-for the figures and ``api.figure_source`` for the base program's plots.
-Disabled in Help ▸ Plugins, the tab goes away and the figures stay in the
+for the figures, ``api.cli_command`` for the commands and
+``api.figure_source`` for the base program's plots. Disabled in Help ▸
+Plugins, the tab and the commands go away and the figures stay in the
 project.
 
 .. list-table::
@@ -45,6 +46,9 @@ project.
    * - ``panel.py``
      - ``FigurePanel``, the tab: the page (a ``QGraphicsView`` in mm), the
        frame list and the inspector (its toolbar icons are in ``icons.py``).
+   * - ``cli.py``, ``latex.py``
+     - The commands ``openstereo figures`` and ``openstereo fields``, and the
+       LaTeX macros (below).
    * - ``__init__.py``
      - ``register(api)``. The base program's plots become figure sources here;
        other plugins register theirs with ``api.figure_source``
@@ -168,7 +172,9 @@ no data, a page taller or of another width than the journal's. The limits
 come from the figure's journal (``model.JOURNALS``: column widths,
 maximum height, minimum type and line sizes, resolution; the page form's
 *Journal*) and ``props`` ``min_font``, ``min_line``, ``min_dpi``. In the
-editor: *Check* (double-click a line to select its frame).
+editor: *Check* (double-click a line to select its frame); on the command
+line ``openstereo figures PROJECT --check`` prints one problem a line and
+exits with 1 when there are errors, for a paper's build.
 
 The editor previews the page in greyscale (print) or as seen with
 deuteranopia, protanopia or tritanopia (``simulate_vision``: Machado et al.
@@ -179,8 +185,8 @@ Several pages
 
 ``export_atlas`` writes figures as the pages of one PDF (a supplement):
 ``{page}``/``{pages}`` filled, ``{fig}`` numbered on across the pages, a
-header and a footer in the margins (*All the figures, one a page* in
-Export). The PDF
+header and a footer in the margins (``--atlas``, ``--header``, ``--footer``
+on the command line; *All the figures, one a page* in Export). The PDF
 carries all the figures (``figures.compo.json``) and opens again as figures.
 
 The editor's rulers and the clipboard
@@ -196,6 +202,48 @@ Ctrl+Alt+arrows align left/right/top/bottom, Ctrl+Alt+H/V the centres,
 Ctrl+Alt+Shift+H/V distribute. Ctrl+C copies the selection as frames (to
 paste in a figure) and as a picture (PNG at 300 dpi and SVG) for other
 programs; Ctrl+V pastes frames, a picture (as an image frame) or text.
+
+Without a window, and LaTeX
+---------------------------
+
+``openstereo figures`` and ``openstereo fields`` (the plugin's ``cli.py``,
+registered with ``api.cli_command``; also ``python -m openstereo figures
+...``) work on a saved project without a window, for scripts, Makefiles and
+papers::
+
+   openstereo figures project.os3 --list
+   openstereo figures project.os3 -o figs/ --no-caption          # figs/figure-1.pdf, ...
+   openstereo figures project.os3 -f "Sets" -o figs/sets.pgf --no-caption
+   openstereo fields  project.os3 -o stats.tex
+
+``--format`` chooses pdf, svg, eps, png, tif, pgf or compo.json when
+writing to a folder; ``-f`` picks figures by title or number;
+``--no-caption`` leaves out the caption frame (and the strip it took), for
+documents that typeset the caption themselves.
+
+``fields`` writes LaTeX macros (:mod:`openstereo.latex`): every dataset's
+statistics, ``\osstat{tocher}{kappa}`` (any dataset name) or
+``\osTocherKappa`` (names of letters and digits: ``Set 1`` ->
+``\osSetOneKappa``), and every figure's caption,
+``\oscaption{Figure 1}`` (its caption frame with the fields filled, bold and
+italic as ``\textbf``/``\emph``, math kept, without the "Figure {fig}." that
+LaTeX adds). A name that does not exist prints a bold ``??`` instead of
+stopping the build. In a paper:
+
+.. code-block:: latex
+
+   \input{stats.tex}
+   ... the girdle's axis plunges \osstat{tocher}{v3}, $\kappa = \osTocherKappa$ ...
+   \begin{figure}
+     \includegraphics{figs/figure-1.pdf}      % or \input{figs/sets.pgf}
+     \caption{\oscaption{Figure 1}}
+   \end{figure}
+
+and in its Makefile, ``figs/%.pdf stats.tex: project.os3`` rebuilt by the two
+commands, so the numbers in the text, the captions and the figures come from
+one computation. PGF output is typeset by LaTeX in the document's own fonts
+(it needs XeLaTeX for matplotlib to measure the text); the PDF output is
+self-contained. The Figures tab's Export offers the same files.
 
 Adding a figure source
 ----------------------
@@ -237,7 +285,7 @@ them (``defer_density``) and the editor hands them to the controller's
 background workers (``request_density``); the frame shows its points and
 "counting the density…", its picture is not kept as final, and it is drawn
 again when the worker stores the density. A shared scale waits for all its
-densities the same way. Exports count everything before
+densities the same way. Exports and the command line count everything before
 drawing. Snapping (page edges, margins and centre, guides, other
 frames' edges and centres, then the grid) is ``model.snap_box``,
 tested without Qt. Groups select, move, align and distribute as one

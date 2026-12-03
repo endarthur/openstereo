@@ -33,6 +33,14 @@ msgstr ""
 msgid "Paleostress"
 msgstr ""
 
+#: __init__.py
+msgid "draw the project's figures to files"
+msgstr ""
+
+#: __init__.py
+msgid "statistics and captions as LaTeX macros"
+msgstr ""
+
 #: draw.py
 msgid "counting the density…"
 msgstr ""
@@ -1198,6 +1206,10 @@ msgstr ""
 
 #: panel.py
 msgid "PGF without the caption, for LaTeX (*.pgf)"
+msgstr ""
+
+#: panel.py
+msgid "LaTeX macros: statistics and captions (*.tex)"
 msgstr ""
 
 #: panel.py

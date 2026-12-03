@@ -247,6 +247,7 @@ def test_figures_are_the_plugins_project_data(project, tmp_path):
     """The tab is a plugin: a project opened without it keeps its figures."""
     from openstereo import registry as R
     assert R.PROJECT_DATA["figures"].plugin == "figures" and R.PANELS["figures"].plugin == "figures"
+    assert {"figures", "fields"} <= set(R.CLI_COMMANDS)
     assert R.FIGURE_SOURCES["stereonet"].plugin == "figures" and R.FIGURE_SOURCES["focal"].plugin == "seismology"
     fig = new_figure(title="Kept")
     fig.add("plot", [5, 5, 70, 70], {"source": "stereonet"})

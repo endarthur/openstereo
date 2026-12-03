@@ -35,6 +35,14 @@ msgstr "3D"
 msgid "Paleostress"
 msgstr "Paleotensão"
 
+#: __init__.py
+msgid "draw the project's figures to files"
+msgstr "desenha as figuras do projeto em arquivos"
+
+#: __init__.py
+msgid "statistics and captions as LaTeX macros"
+msgstr "estatísticas e legendas como macros LaTeX"
+
 #: draw.py
 msgid "counting the density…"
 msgstr "contando a densidade…"
@@ -1201,6 +1209,10 @@ msgstr "PDF sem a legenda, para LaTeX (*.pdf)"
 #: panel.py
 msgid "PGF without the caption, for LaTeX (*.pgf)"
 msgstr "PGF sem a legenda, para LaTeX (*.pgf)"
+
+#: panel.py
+msgid "LaTeX macros: statistics and captions (*.tex)"
+msgstr "Macros LaTeX: estatísticas e legendas (*.tex)"
 
 #: panel.py
 msgid "All the figures, one a page (*.pdf)"
