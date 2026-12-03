@@ -2789,6 +2789,10 @@ msgid "Half-angle"
 msgstr ""
 
 #: plotting/composition.py
+msgid "counting the density…"
+msgstr ""
+
+#: plotting/composition.py
 msgid "equal-area"
 msgstr ""
 

@@ -2813,6 +2813,10 @@ msgid "Half-angle"
 msgstr "Semiângulo"
 
 #: plotting/composition.py
+msgid "counting the density…"
+msgstr "contando a densidade…"
+
+#: plotting/composition.py
 msgid "equal-area"
 msgstr "de igual área"
 

@@ -678,7 +678,8 @@ class FigurePanel(QWidget):
         self._render_timer = QTimer(self)
         self._render_timer.setSingleShot(True)
         self._render_timer.setInterval(120)
-        self._render_timer.timeout.connect(self.render_frames)
+        self._render_timer.timeout.connect(lambda: self.render_frames())
+        self._rendered_this_round: set = set()
 
         self._build_toolbar()
 
@@ -804,7 +805,7 @@ class FigurePanel(QWidget):
             self.preview.addItem(label, key)
         self.preview.setToolTip(_("Preview the page as printed in greyscale or as seen with a colour-vision "
                                   "deficiency (the screen only; exports keep the colours)"))
-        self.preview.currentIndexChanged.connect(lambda _i: self.render_frames())
+        self.preview.currentIndexChanged.connect(lambda _i: self.schedule_render())
         tb.addWidget(self.preview)
         tb.addSeparator()
         tb.add_tool("zoom_fit", _("Fit"), _("Fit the page in the window"), self.view.zoom_fit)
@@ -1343,19 +1344,39 @@ class FigurePanel(QWidget):
     def _plot_state(self):
         return json.dumps(ProjectState.key_of(self.ctl.project)[:4], default=str, sort_keys=True)
 
-    def render_frames(self):
-        """Render the frames whose picture is out of date."""
+    def render_all(self):
+        """Render every out-of-date frame now (tests, screenshots)."""
+        self.render_frames(budget=None)
+
+    def render_frames(self, budget: int | None = 1, _more: bool = False):
+        """Render the frames whose picture is out of date, ``budget`` of them
+        per call (None: all); the rest follow on the next turns of the event
+        loop, so the editor answers while a page of nets redraws.
+
+        Large densities are not computed here: they go to the controller's
+        background workers, as in the stereonet panel, and the frame shows the
+        points with "counting the density…" meanwhile. Such a frame's picture
+        is not kept as final: when the density is stored the controller
+        signals a change and the frame is drawn again, complete. A shared
+        scale waits in the same way for all its densities."""
+        if not _more:
+            self._rendered_this_round = set()
         dpr = self.view.devicePixelRatioF() if hasattr(self.view, "devicePixelRatioF") else 1.0
         dpi = min(self.view.px_per_mm() * 25.4 * dpr, MAX_DPI)
         if dpi <= 1:
             return
         state = self._plot_state()
         env = self.env()
+        env["defer"] = True
+        shared_pending: list = []
         try:
-            env["shared"] = shared_levels(self.fig, self.ctl.project)
+            env["shared"] = shared_levels(self.fig, self.ctl.project, pending=shared_pending)
         except (ValueError, KeyError) as exc:
             env["shared"] = {}
             self.ctl.status.emit(_("Shared scales: {err}").format(err=exc))
+        for job in shared_pending:
+            self.ctl.request_density(*job)
+        rendered = 0
         mode = self.preview.currentData() if hasattr(self, "preview") else ""
         # what text, keys and tables may read from the other frames (fields, "of"), and the shared scales
         others = json.dumps([[f.id, f.kind, f.content] for f in self.fig.frames], sort_keys=True, default=str)
@@ -1371,11 +1392,15 @@ class FigurePanel(QWidget):
                    others if f.kind in ("text", "key", "table") else "", self.fig.title, self.fig.font_size,
                    shared if f.kind in ("plot", "key") else "", mode)
             cached = self.cache.get(f.id)
-            if cached is not None and cached[0] == key:
-                it.image = cached[1]
+            if cached is not None and (cached[0] == key or f.id in self._rendered_this_round):
+                it.image = cached[1]  # (a frame waiting for a density is drawn once per round)
                 continue
+            if budget is not None and rendered >= budget:  # the rest on the next turn of the event loop
+                QTimer.singleShot(0, lambda: self.render_frames(budget, _more=True))
+                return
+            pending: list = []
             try:
-                mfig = frame_figure(f, self.fig, env, dpi=dpi)
+                mfig = frame_figure(f, self.fig, {**env, "pending": pending}, dpi=dpi)
                 mfig.canvas.draw()
                 buf = simulate_vision(np.asarray(mfig.canvas.buffer_rgba()).copy(), mode)
                 img = QImage(buf.tobytes(), buf.shape[1], buf.shape[0], QImage.Format.Format_RGBA8888).copy()
@@ -1383,10 +1408,16 @@ class FigurePanel(QWidget):
                 img = QImage(8, 8, QImage.Format.Format_RGBA8888)
                 img.fill(QColor("#fdd"))
                 self.ctl.status.emit(_("Frame {id} could not be drawn: {err}").format(id=f.id, err=exc))
+            for job in pending:
+                self.ctl.request_density(*job)
+            share = f.content.get("share")
+            waiting = bool(pending) or bool(share and shared_pending and share not in env["shared"])
             img.setDevicePixelRatio(dpr)
-            self.cache[f.id] = (key, img)
+            self.cache[f.id] = (None if waiting else key, img)
+            self._rendered_this_round.add(f.id)
             it.image = img
             it.update()
+            rendered += 1
 
     # ------------------------------------------------------------ the frame list
     def _describe(self, f) -> str:

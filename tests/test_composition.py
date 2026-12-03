@@ -292,7 +292,7 @@ def test_figures_tab(project, tmp_path):
         cx, cy, cw, ch = P.fig.page.content_box()
         for f in P.fig.frames[:3]:
             assert cx <= f.box[0] and f.box[0] + f.box[2] <= cx + cw + 1e-6
-        P.render_frames()
+        P.render_all()
         assert all(P.items[f.id].image is not None for f in P.fig.frames)
         # nudge, duplicate, delete, undo
         P.select(["plot-2"])
@@ -589,7 +589,7 @@ def test_figures_tab_round_two(three_sets, tmp_path):
         P.align("top")
         P.add_table()
         P.add_text()
-        P.render_frames()
+        P.render_all()
         assert all(P.items[f.id].image is not None for f in P.fig.frames if not f.hidden)
         P.save_template("Mine")
         assert [t.title for _p, t in P.user_templates()] == ["Mine"]
@@ -803,7 +803,7 @@ def test_figures_tab_round_three(contoured, tmp_path):
         assert m.kind == "map" and "draft" in m.content
         for mode in range(P.preview.count()):
             P.preview.setCurrentIndex(mode)
-            P.render_frames()
+            P.render_all()
         assert all(P.items[f.id].image is not None for f in P.fig.frames if not f.hidden)
         assert isinstance(P.check(), list)
         # a guide dragged out of the left ruler, at x = 50 mm
@@ -827,6 +827,63 @@ def test_figures_tab_round_three(contoured, tmp_path):
         before = len(w.ctl.project.figures)
         P.open_figure(pdf)
         assert len(w.ctl.project.figures) == 2 * before
+    finally:
+        w.ctl.modified = False
+        w.close()
+
+
+# ====================================================================== densities in the background
+def test_large_densities_are_counted_in_the_background(contoured, monkeypatch):
+    """The editor leaves large densities to the controller's workers: a frame
+    first shows "counting the density…", is not kept as final, and is drawn
+    again, complete, when the worker stores the density. Pages render a
+    frame per turn of the event loop."""
+    pytest.importorskip("PySide6")
+    import time
+
+    from PySide6.QtWidgets import QApplication, QMessageBox
+
+    from openstereo.plotting.stereonet import StereonetRenderer
+    app = QApplication.instance() or QApplication([])
+    QMessageBox.warning = staticmethod(lambda *a, **k: None)
+    from openstereo.gui.main_window import MainWindow
+    w = MainWindow()
+    try:
+        w.resize(1300, 850)
+        w.show()
+        for it in contoured.items:
+            new = w.ctl.add_item(it.name, it.data)
+            for lyr in new.layers:
+                if lyr.kind == "contours":
+                    lyr.visible = True
+        app.processEvents()
+        monkeypatch.setattr(StereonetRenderer, "DEFER_MIN_PAIRS", 1)  # every density counts as large
+        w.show_panel("figures")
+        P = w.figures
+        net = P.add_plot("stereonet")
+        made = P.small_multiples(net.id, ["NE", "S", "W"], cols=3)  # a shared scale, waiting for three
+        plots = [i for i in made if P.fig.frame(i).kind == "plot"]
+        requested = []
+        orig = w.ctl.request_density
+        monkeypatch.setattr(w.ctl, "request_density", lambda *job: (requested.append(job), orig(*job)))
+        # a fresh dataset object: nothing cached yet
+        for it in w.ctl.project.items:
+            it.data.__dict__.pop("_density_cache", None)
+        P.cache.clear()
+        P.render_frames(budget=1)  # one frame now, the others on the next turns
+        drawn_now = sum(1 for f in P.fig.frames if f.id in P._rendered_this_round)
+        assert drawn_now == 1
+        assert requested  # sent to the workers, not computed here
+        assert all(P.cache.get(i, (1,))[0] is None for i in plots if i in P.cache)  # not kept as final
+        end = time.monotonic() + 60
+        while (w.ctl.density_busy() or any(P.cache.get(i, (None,))[0] is None for i in plots)) \
+                and time.monotonic() < end:
+            app.processEvents()
+            time.sleep(0.02)
+        assert not w.ctl.density_busy()
+        assert all(P.cache[i][0] is not None for i in plots)  # complete now, kept
+        from openstereo.plotting.composition import shared_levels
+        assert shared_levels(P.fig, w.ctl.project, pending=[]) != {}  # the shared scale is made
     finally:
         w.ctl.modified = False
         w.close()

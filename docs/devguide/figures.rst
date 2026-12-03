@@ -254,7 +254,15 @@ The editor
 
 Frames show a picture rendered at the screen's resolution and cached by the
 frame's content, size, the zoom and what it shows, so moving a frame never
-redraws the plots. Snapping (page edges, margins and centre, guides, other
+redraws the plots. Out-of-date frames are drawn one per turn of the event
+loop, so the editor answers while a page of nets redraws. Large densities are
+not counted while drawing: as in the stereonet panel, the renderer defers
+them (``defer_density``) and the editor hands them to the controller's
+background workers (``request_density``); the frame shows its points and
+"counting the density…", its picture is not kept as final, and it is drawn
+again when the worker stores the density. A shared scale waits for all its
+densities the same way. Exports and the command line count everything before
+drawing. Snapping (page edges, margins and centre, guides, other
 frames' edges and centres, then the grid) is ``composition.snap_box``,
 tested without Qt. Groups select, move, align and distribute as one
 (Ctrl+click picks a member); a locked frame is the reference of align and

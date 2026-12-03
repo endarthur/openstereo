@@ -176,10 +176,28 @@ class FrameStereonetRenderer(StereonetRenderer):
             super()._colorbar(cs, layer, item, fs)
 
 
+def _deferring(renderer, options) -> None:
+    """Interactive drawing (the editor): large densities are left to the
+    background (``options["_pending"]`` collects the jobs), as the stereonet
+    panel does."""
+    if options.get("_defer"):
+        renderer.defer_density = True
+
+
+def _collect(renderer, target, options) -> None:
+    pending = getattr(renderer, "pending_density", [])
+    if pending and options.get("_pending") is not None:
+        options["_pending"].extend(pending)
+        target.text(0.5, 0.01, _("counting the density…"), ha="center", va="bottom", fontsize=7,
+                    color="#737373", transform=target.transSubfigure)
+
+
 def _draw_stereonet(target, project, options):
     r = FrameStereonetRenderer(target, keys=options.get("keys", "none"), radius=options.get("radius", 0.0))
+    _deferring(r, options)
     p = project_for(project, options)
     r.draw(p)
+    _collect(r, target, options)
     if options.get("marks"):
         _draw_marks(r, parse_marks(str(options["marks"])), p.view.font_size)
     return r
@@ -332,13 +350,21 @@ def host_fields(project, fig: Figure | None = None) -> dict:
 
 
 # ====================================================================== shared contour scales
-def shared_levels(fig: Figure, project) -> dict[str, list]:
+def _too_large(data, n_nodes: int, params: dict) -> bool:
+    """A density the editor leaves to the background (the stereonet panel's rule)."""
+    return (len(data) * n_nodes > StereonetRenderer.DEFER_MIN_PAIRS
+            or (params.get("k") == "diggle_fisher" and len(data) > StereonetRenderer.DEFER_DIGGLE_FISHER_N))
+
+
+def shared_levels(fig: Figure, project, pending: list | None = None) -> dict[str, list]:
     """The contour levels of each shared scale of the figure: plot frames
     whose ``share`` names the same scale get levels covering all their
     densities (from the first contour layer's settings: zero or minimum to
     the largest maximum), so equal colours mean equal densities in all of
     them. A scale whose frames count densities by different methods is left
-    out (``shared_problems`` says why)."""
+    out (``shared_problems`` says why). With a ``pending`` list (the editor),
+    large densities not computed yet are not computed here: their jobs go to
+    the list and the scale waits (it is left out until they are ready)."""
     from ..project import GRID_DETAIL
     from .stereonet import contour_levels
     groups: dict[str, list] = {}
@@ -348,6 +374,7 @@ def shared_levels(fig: Figure, project) -> dict[str, list]:
     out = {}
     for name, frames in groups.items():
         found = []  # (style, values)
+        waiting = False
         for f in frames:
             p = project_for(project, {k: v for k, v in f.content.items() if k != "contour_levels"})
             for it in p.items:
@@ -356,10 +383,15 @@ def shared_levels(fig: Figure, project) -> dict[str, list]:
                 for lyr in it.layers:
                     if lyr.kind == "contours" and lyr.visible:
                         st = lyr.style
-                        res = it.data.density(st.method, GRID_DETAIL[st.grid], weights=it.terzaghi_weights(),
-                                              **st.density_kwargs())
+                        n_nodes, kw, tw = GRID_DETAIL[st.grid], st.density_kwargs(), it.terzaghi_weights()
+                        later = pending is not None and _too_large(it.data, n_nodes, kw)
+                        res = it.data.density(st.method, n_nodes, weights=tw, compute=not later, **kw)
+                        if res is None:
+                            pending.append((it, st.method, n_nodes, tw, kw))
+                            waiting = True
+                            continue
                         found.append((st, res.values))
-        if not found or len({st.method for st, _v in found}) > 1:
+        if waiting or not found or len({st.method for st, _v in found}) > 1:
             continue
         st0 = found[0][0]
         lo = min(float(np.min(v)) for _s, v in found)
@@ -591,7 +623,10 @@ def _draw_key(target, frame: Frame, fig: Figure, env: dict):
     opts["font_size"] = fs
     scratch = MplFigure(figsize=(4, 4))
     r = FrameStereonetRenderer(scratch, keys="beside")
+    _deferring(r, opts)
     r.draw(project_for(project, opts))
+    if r.pending_density and opts.get("_pending") is not None:  # its colour bar comes with the density
+        opts["_pending"].extend(r.pending_density)
     legend = r.ax.get_legend()
     w_mm, h_mm = frame.box[2], frame.box[3]
     top = 1.0
@@ -871,9 +906,13 @@ def _draw_map(target, frame: Frame, fig: Figure, env: dict):
             box = [cx - NET_W / 2 * r, cy - (NET_H - 1.10) * r, NET_W * r, NET_H * r]
             sub = _place(target, box, W, H)
             net = FrameStereonetRenderer(sub, keys="none", radius=r)
+            if env.get("defer"):
+                net.defer_density = True
             net.draw(project_for(project, {"datasets": [dataset], "layers": layers, "cardinal": False,
                                            "ticks": False, "center_cross": False, "keys": "none",
                                            "font_size": max(fs - 3, 4)}))
+            if net.pending_density and env.get("defer"):
+                env.setdefault("pending", []).extend(net.pending_density)
         if c.get("labels", True):
             target.text(fx, fy - (1.10 * r + 1.0) / H, name if dataset in names else f"{name} (?)",
                         ha="center", va="top", fontsize=fs - 1, transform=target.transSubfigure,
@@ -1030,19 +1069,24 @@ def check_figure(fig: Figure, env: dict) -> list[dict]:
 # ====================================================================== frames and pages
 def _plot_options(frame: Frame, env: dict) -> dict:
     """A plot frame's options as drawn: the figure's type size and the levels
-    of its shared scale filled in."""
+    of its shared scale filled in; in the editor (``env["defer"]``) the
+    deferral of large densities and where their jobs go (``env["pending"]``)."""
     opts = dict(frame.content)
     if not opts.get("font_size") and env.get("font_size"):
         opts["font_size"] = env["font_size"]
     share = opts.get("share")
     if share and share in (env.get("shared") or {}):
         opts["contour_levels"] = env["shared"][share]
+    if env.get("defer"):
+        opts["_defer"] = True
+        opts["_pending"] = env.setdefault("pending", [])
     return opts
 
 
 def _with_shared(fig: Figure, env: dict) -> dict:
     if "shared" not in env:
-        env = {**env, "shared": shared_levels(fig, env["project"])}
+        env = {**env, "shared": shared_levels(fig, env["project"],
+                                              pending=env.get("pending") if env.get("defer") else None)}
     return env
 
 
