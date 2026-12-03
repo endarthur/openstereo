@@ -139,6 +139,16 @@ net (``radius`` mm, ``layers``), its name, a north arrow and a scale bar
 (``scale``, ``units``). Datasets keep no coordinates, so the stations table
 says where each one goes.
 
+The image is placed by its world file (``.pgw``, ``.jgw``, ``.tfw``,
+``.wld``, as QGIS writes beside an exported map) when it has one
+(``world_extent``); a rotated world file is refused. ``vectors`` holds line
+layers read from a GeoPackage or shapefile with the GDAL-free readers of
+``core.vector_io`` (``read_map_lines``): name, colour, width, visibility and
+the polylines themselves, so the figure no longer depends on the file. A
+light coordinate ``grid`` is on by default. With ``spread`` (on by default),
+``spread_nets`` moves nets that would overlap apart, each one that moves
+going clear of its station, with a leader from the station to its rim.
+
 Checking and previews
 ---------------------
 

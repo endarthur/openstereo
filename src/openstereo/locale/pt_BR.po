@@ -581,6 +581,15 @@ msgid "station\tx\ty\tdataset"
 msgstr "estação\tx\ty\tconjunto"
 
 #: gui/composition.py
+msgid "Map image placed by its world file"
+msgstr "Imagem do mapa posicionada pelo seu arquivo de georreferência"
+
+#: gui/composition.py
+#, python-brace-format
+msgid "no lines in {name}"
+msgstr "nenhuma linha em {name}"
+
+#: gui/composition.py
 msgid "Check the figure"
 msgstr "Verificar a figura"
 
@@ -980,6 +989,42 @@ msgid "No image"
 msgstr "Sem imagem"
 
 #: gui/composition.py
+msgid "Untick to hide; double-click for its colour"
+msgstr "Desmarque para ocultar; clique duas vezes para mudar a cor"
+
+#: gui/composition.py project.py
+msgid "Line colour"
+msgstr "Cor da linha"
+
+#: gui/composition.py gui/plot_widgets.py project.py
+msgid "Lines"
+msgstr "Linhas"
+
+#: gui/composition.py
+msgid "Add lines…"
+msgstr "Incluir linhas…"
+
+#: gui/composition.py
+msgid "Line features of a GeoPackage or shapefile (contacts, faults, rivers, roads), in the map's coordinates; they are kept in the project"
+msgstr "Feições lineares de um GeoPackage ou shapefile (contatos, falhas, rios, estradas), nas coordenadas do mapa; ficam guardadas no projeto"
+
+#: gui/composition.py
+msgid "Add lines"
+msgstr "Incluir linhas"
+
+#: gui/composition.py
+msgid "Line layers (*.gpkg *.shp)"
+msgstr "Camadas de linhas (*.gpkg *.shp)"
+
+#: gui/composition.py gui/main_window.py
+msgid "Layer"
+msgstr "Camada"
+
+#: gui/composition.py gui/main_window.py
+msgid "Remove"
+msgstr "Remover"
+
+#: gui/composition.py
 msgid "Nets draw"
 msgstr "As redes desenham"
 
@@ -998,6 +1043,14 @@ msgstr "Seta do norte"
 #: gui/composition.py
 msgid "Station names"
 msgstr "Nomes das estações"
+
+#: gui/composition.py
+msgid "Coordinate grid"
+msgstr "Grade de coordenadas"
+
+#: gui/composition.py
+msgid "Move overlapping nets apart (with a leader to the station)"
+msgstr "Afastar redes sobrepostas (com uma linha até a estação)"
 
 #: gui/composition.py
 msgid "Page"
@@ -1912,10 +1965,6 @@ msgid "Select a dataset in the Layers panel first."
 msgstr "Selecione antes um conjunto de dados no painel Camadas."
 
 #: gui/main_window.py
-msgid "Remove"
-msgstr "Remover"
-
-#: gui/main_window.py
 #, python-brace-format
 msgid "Remove '{name}' from the project?"
 msgstr "Remover '{name}' do projeto?"
@@ -2038,10 +2087,6 @@ msgstr "Importar lineamentos"
 #: gui/main_window.py
 msgid "Lines (*.shp *.gpkg)"
 msgstr "Linhas (*.shp *.gpkg)"
-
-#: gui/main_window.py
-msgid "Layer"
-msgstr "Camada"
 
 #: gui/main_window.py
 msgid "one azimuth per line (first to last vertex), length along the line"
@@ -2400,10 +2445,6 @@ msgstr "{name} linha {row}: {value}"
 #: gui/plot_widgets.py
 msgid "Planes (click their poles)"
 msgstr "Planos (clique nos polos)"
-
-#: gui/plot_widgets.py project.py
-msgid "Lines"
-msgstr "Linhas"
 
 #: gui/plot_widgets.py
 msgid "New dataset of:"
@@ -3775,10 +3816,6 @@ msgstr "Mapa de cores"
 #: project.py
 msgid "Contour lines"
 msgstr "Linhas de contorno"
-
-#: project.py
-msgid "Line colour"
-msgstr "Cor da linha"
 
 #: project.py
 msgid "Line width"

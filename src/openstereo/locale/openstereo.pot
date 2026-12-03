@@ -579,6 +579,15 @@ msgid "station\tx\ty\tdataset"
 msgstr ""
 
 #: gui/composition.py
+msgid "Map image placed by its world file"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "no lines in {name}"
+msgstr ""
+
+#: gui/composition.py
 msgid "Check the figure"
 msgstr ""
 
@@ -978,6 +987,42 @@ msgid "No image"
 msgstr ""
 
 #: gui/composition.py
+msgid "Untick to hide; double-click for its colour"
+msgstr ""
+
+#: gui/composition.py project.py
+msgid "Line colour"
+msgstr ""
+
+#: gui/composition.py gui/plot_widgets.py project.py
+msgid "Lines"
+msgstr ""
+
+#: gui/composition.py
+msgid "Add lines…"
+msgstr ""
+
+#: gui/composition.py
+msgid "Line features of a GeoPackage or shapefile (contacts, faults, rivers, roads), in the map's coordinates; they are kept in the project"
+msgstr ""
+
+#: gui/composition.py
+msgid "Add lines"
+msgstr ""
+
+#: gui/composition.py
+msgid "Line layers (*.gpkg *.shp)"
+msgstr ""
+
+#: gui/composition.py gui/main_window.py
+msgid "Layer"
+msgstr ""
+
+#: gui/composition.py gui/main_window.py
+msgid "Remove"
+msgstr ""
+
+#: gui/composition.py
 msgid "Nets draw"
 msgstr ""
 
@@ -995,6 +1040,14 @@ msgstr ""
 
 #: gui/composition.py
 msgid "Station names"
+msgstr ""
+
+#: gui/composition.py
+msgid "Coordinate grid"
+msgstr ""
+
+#: gui/composition.py
+msgid "Move overlapping nets apart (with a leader to the station)"
 msgstr ""
 
 #: gui/composition.py
@@ -1901,10 +1954,6 @@ msgid "Select a dataset in the Layers panel first."
 msgstr ""
 
 #: gui/main_window.py
-msgid "Remove"
-msgstr ""
-
-#: gui/main_window.py
 #, python-brace-format
 msgid "Remove '{name}' from the project?"
 msgstr ""
@@ -2026,10 +2075,6 @@ msgstr ""
 
 #: gui/main_window.py
 msgid "Lines (*.shp *.gpkg)"
-msgstr ""
-
-#: gui/main_window.py
-msgid "Layer"
 msgstr ""
 
 #: gui/main_window.py
@@ -2382,10 +2427,6 @@ msgstr ""
 
 #: gui/plot_widgets.py
 msgid "Planes (click their poles)"
-msgstr ""
-
-#: gui/plot_widgets.py project.py
-msgid "Lines"
 msgstr ""
 
 #: gui/plot_widgets.py
@@ -3725,10 +3766,6 @@ msgstr ""
 
 #: project.py
 msgid "Contour lines"
-msgstr ""
-
-#: project.py
-msgid "Line colour"
 msgstr ""
 
 #: project.py

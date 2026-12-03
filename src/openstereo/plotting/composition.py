@@ -863,12 +863,104 @@ def parse_stations(text: str) -> list[tuple[str, float, float, str]]:
     return out
 
 
+WORLD_SUFFIXES = {".png": ".pgw", ".jpg": ".jgw", ".jpeg": ".jgw", ".tif": ".tfw", ".tiff": ".tfw",
+                  ".gif": ".gfw", ".bmp": ".bpw"}
+
+
+def world_file(image: str | Path) -> Path | None:
+    """The world file beside an image (``map.png`` -> ``map.pgw``, ``map.pngw``
+    or ``map.wld``, as QGIS and other GIS write them), or None."""
+    image = Path(image)
+    for suffix in (WORLD_SUFFIXES.get(image.suffix.lower(), ""), image.suffix + "w", ".wld"):
+        if suffix:
+            for cand in (image.with_suffix(suffix), image.with_suffix(suffix.upper())):
+                if cand.exists():
+                    return cand
+    return None
+
+
+def world_extent(image: str | Path, width: int, height: int) -> list[float] | None:
+    """[x0, x1, y0, y1] of an image of ``width`` x ``height`` pixels placed by
+    its world file (six numbers: the pixel size in x, two rotation terms, the
+    pixel size in y (negative), the centre of the upper-left pixel). None
+    without a world file; ValueError for a rotated one."""
+    wf = world_file(image)
+    if wf is None:
+        return None
+    try:
+        a, d, b, e, c, f = (float(v) for v in wf.read_text().split()[:6])
+    except ValueError:
+        raise ValueError(f"{wf.name} is not a world file (six numbers)") from None
+    if abs(b) > 1e-12 or abs(d) > 1e-12:
+        raise ValueError(f"{wf.name} describes a rotated image: place it by its extent instead")
+    x0 = c - a / 2
+    top = f - e / 2
+    return [x0, x0 + a * width, top + e * height, top]
+
+
+def read_map_lines(path: str | Path, layer: str | None = None) -> list[list[list[float]]]:
+    """The polylines of a GeoPackage or shapefile line layer (contacts,
+    faults, rivers), as [[x, y], ...] lists kept in the project, so the figure
+    does not depend on the file afterwards."""
+    from ..core.vector_io import read_geopackage_lines, read_shapefile_lines
+    path = Path(path)
+    if path.suffix.lower() == ".gpkg":
+        feats, _crs = read_geopackage_lines(path, layer, assume_projected=True)
+    else:
+        feats, _crs = read_shapefile_lines(path, assume_projected=True)
+    return [[[round(float(x), 3), round(float(y), 3)] for x, y in part] for feat in feats for part in feat
+            if len(part) >= 2]
+
+
+def spread_nets(centres, radius: float, box, gap: float = 1.0, rounds: int = 80,
+                clear: float | None = None) -> list[tuple[float, float]]:
+    """Centres (mm) of nets of ``radius`` moved apart until none overlap (by
+    ``gap``), kept inside ``box`` [x0, y0, x1, y1]; nets that do not overlap
+    stay where they are. With ``clear``, a net that has to move goes at least
+    that far from its station, so it never half-covers it (a leader then joins
+    them)."""
+    home = np.array(centres, dtype=float).reshape(-1, 2)
+    pts = home.copy()
+    need = 2 * radius + gap
+    x0, y0, x1, y1 = box
+    for _round in range(rounds):
+        moved = False
+        if clear:
+            for i in range(len(pts)):
+                v = pts[i] - home[i]
+                d = float(np.hypot(*v))
+                if 1e-6 < d < clear - 1e-6:  # moved, but still over its station: off it
+                    pts[i] = home[i] + v / d * clear
+                    moved = True
+        for i in range(len(pts)):
+            for j in range(i + 1, len(pts)):
+                v = pts[j] - pts[i]
+                d = float(np.hypot(*v))
+                if d >= need - 1e-9:
+                    continue
+                if d < 1e-9:  # at the same place: apart along a fixed direction per pair
+                    ang = 2.399963 * (i * 7 + j)
+                    v, d = np.array([np.cos(ang), np.sin(ang)]), 1.0
+                push = (need - d) / 2 * v / d
+                pts[i] -= push
+                pts[j] += push
+                moved = True
+        pts[:, 0] = np.clip(pts[:, 0], x0 + radius, max(x1 - radius, x0 + radius))
+        pts[:, 1] = np.clip(pts[:, 1], y0 + radius, max(y1 - radius, y0 + radius))
+        if not moved:
+            break
+    return [(float(p[0]), float(p[1])) for p in pts]
+
+
 def _draw_map(target, frame: Frame, fig: Figure, env: dict):
-    """A map frame: a background image (``src``, georeferenced by ``extent``
-    = [x0, x1, y0, y1]) or plain axes, and at each station a small net of its
-    dataset (``radius`` mm; ``layers``: what the nets draw), with its name;
-    a north arrow (``north``) and a scale bar (``scale`` in map units,
-    ``units``)."""
+    """A map frame: a background image (``src``, placed by ``extent`` =
+    [x0, x1, y0, y1], which a world file gives when the image is chosen), line
+    layers (``vectors``: contacts, faults, rivers, kept in the project), a light
+    coordinate ``grid``, and at each station a small net of its dataset
+    (``radius`` mm; ``layers``: what the nets draw) with its name; nets that
+    would overlap are moved apart with a leader to their station
+    (``spread``); a north arrow (``north``) and a scale bar (``scale`` in map
+    units, ``units``)."""
     c = frame.content
     project = env["project"]
     fs = float(c.get("size") or env.get("font_size") or project.view.font_size)
@@ -881,15 +973,26 @@ def _draw_map(target, frame: Frame, fig: Figure, env: dict):
         if not ext:
             ext = [0, img.shape[1], 0, img.shape[0]]
         ax.imshow(img, extent=ext, origin="upper", zorder=0)
+    vectors = [v for v in c.get("vectors") or [] if v.get("lines") and v.get("visible", True)]
+    for v in vectors:
+        from matplotlib.collections import LineCollection
+        ax.add_collection(LineCollection([np.asarray(line) for line in v["lines"]], colors=v.get("color", "#333333"),
+                                         linewidths=float(v.get("width", 0.8)), zorder=1,
+                                         linestyles=v.get("style", "solid")))
     if ext:
         ax.set_xlim(ext[0], ext[1])
         ax.set_ylim(ext[2], ext[3])
-    elif stations:
-        xs, ys = [s[1] for s in stations], [s[2] for s in stations]
-        dx, dy = max(max(xs) - min(xs), 1e-9), max(max(ys) - min(ys), 1e-9)
-        pad = 0.25 * max(dx, dy)
-        ax.set_xlim(min(xs) - pad, max(xs) + pad)
-        ax.set_ylim(min(ys) - pad, max(ys) + pad)
+    else:  # around the stations and the lines
+        xs = [s[1] for s in stations] + [p[0] for v in vectors for line in v["lines"] for p in line]
+        ys = [s[2] for s in stations] + [p[1] for v in vectors for line in v["lines"] for p in line]
+        if xs:
+            dx, dy = max(max(xs) - min(xs), 1e-9), max(max(ys) - min(ys), 1e-9)
+            pad = 0.25 * max(dx, dy) if not vectors else 0.04 * max(dx, dy)
+            ax.set_xlim(min(xs) - pad, max(xs) + pad)
+            ax.set_ylim(min(ys) - pad, max(ys) + pad)
+    if c.get("grid", True):
+        ax.grid(True, color="#d9d9d9", lw=0.4, zorder=0.5)
+        ax.set_axisbelow(True)
     ax.set_aspect("equal", adjustable="box", anchor="C")
     ax.tick_params(labelsize=fs - 2, length=2, pad=1)
     ax.ticklabel_format(useOffset=False, style="plain")
@@ -898,11 +1001,28 @@ def _draw_map(target, frame: Frame, fig: Figure, env: dict):
     layers = c.get("layers") or ["poles", "contours"]
     names = {it.name for it in project.items}
     to_frac = target.transSubfigure.inverted()
+    at = []  # the stations on the frame, mm from its top-left corner
     for name, x, y, dataset in stations:
-        ax.plot([x], [y], marker="o", ms=2.5, color="black", zorder=3)
         fx, fy = to_frac.transform(ax.transData.transform((x, y)))
-        cx, cy = fx * W, (1 - fy) * H  # the station on the frame, mm from its top-left corner
+        at.append((fx * W, (1 - fy) * H))
+    bb = ax.get_position()  # the map's box on the frame: nets stay inside it
+    name_room = (fs + 2) * 25.4 / 72 + 1.0 if c.get("labels", True) else 0.0  # a station's name under its net
+    box = [bb.x0 * W, (1 - bb.y1) * H, bb.x1 * W, (1 - bb.y0) * H - name_room]
+    netted = [k for k, s in enumerate(stations) if s[3] in names]
+    centres = dict(zip(netted, spread_nets([at[k] for k in netted], 1.12 * r, box, clear=1.12 * r + 4.0)
+                       if c.get("spread", True) and netted else [at[k] for k in netted]))
+    for k, (name, x, y, dataset) in enumerate(stations):
+        sx, sy = at[k]
+        cx, cy = centres.get(k, (sx, sy))
+        d = np.hypot(cx - sx, cy - sy)
+        if dataset not in names or d > r + 0.5:  # a station not under its own net: marked, above any net
+            target.add_artist(Line2D([sx / W], [1 - sy / H], marker="o", ms=3.2, color="black", mec="white",
+                                     mew=0.8, transform=target.transSubfigure, zorder=4))
         if dataset in names:
+            if d > r + 0.5:  # moved off its station: a leader from the station to the net's rim
+                ex, ey = cx - (cx - sx) / d * r, cy - (cy - sy) / d * r
+                target.add_artist(Line2D([sx / W, ex / W], [1 - sy / H, 1 - ey / H], color="#444444", lw=0.6,
+                                         transform=target.transSubfigure, zorder=3))
             box = [cx - NET_W / 2 * r, cy - (NET_H - 1.10) * r, NET_W * r, NET_H * r]
             sub = _place(target, box, W, H)
             net = FrameStereonetRenderer(sub, keys="none", radius=r)
@@ -913,8 +1033,9 @@ def _draw_map(target, frame: Frame, fig: Figure, env: dict):
                                            "font_size": max(fs - 3, 4)}))
             if net.pending_density and env.get("defer"):
                 env.setdefault("pending", []).extend(net.pending_density)
-        if c.get("labels", True):
-            target.text(fx, fy - (1.10 * r + 1.0) / H, name if dataset in names else f"{name} (?)",
+        if c.get("labels", True):  # under its net (or its station, without one)
+            below = 1.10 * r + 1.0 if dataset in names else 1.5
+            target.text(cx / W, 1 - (cy + below) / H, name if dataset in names else f"{name} (?)",
                         ha="center", va="top", fontsize=fs - 1, transform=target.transSubfigure,
                         color="black" if dataset in names else "#b2182b")
     if c.get("north", True):
