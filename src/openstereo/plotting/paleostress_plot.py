@@ -4,6 +4,7 @@ Sasvári & Baharev 2014, Fig. 2)."""
 from __future__ import annotations
 
 import numpy as np
+from matplotlib import patheffects
 from matplotlib.patches import Arc
 
 from ..core.paleostress import METHODS, mohr_points
@@ -90,7 +91,8 @@ class PaleostressRenderer:
         if "iterations" in res.info:
             lines.append(_("Iterations: {n}").format(n=res.info["iterations"])
                          + ("" if res.info["converged"] else _(" (not converged)")))
-        fig.text(0.06, 0.05, "\n".join(lines), fontsize=fs, va="bottom", ha="left", family="monospace")
+        main_text = fig.text(0.02, 0.02, "\n".join(lines), fontsize=fs, va="bottom", ha="left", family="monospace")
+        boot_text = None
         if st.bootstrap:
             try:
                 b = item.data.paleostress_bootstrap(st.method, compute=False, **st.bootstrap_kwargs())
@@ -114,7 +116,9 @@ class PaleostressRenderer:
                         lo=f"{lo:.2f}", hi=f"{hi:.2f}", conf=f"{st.confidence:g}"))
                 if b.failed:
                     blines.append(_("{n} replicates failed: {error}").format(n=b.failed, error=b.first_error))
-            fig.text(0.52, 0.05, "\n".join(blines), fontsize=fs, va="bottom", ha="left", family="monospace")
+            boot_text = fig.text(0.52, 0.02, "\n".join(blines), fontsize=fs, va="bottom", ha="left",
+                                 family="monospace")
+        self._fit(ax, [ah, ar], [main_text, boot_text], fs)
 
     def _draw_dihedra(self, item, layer, fs):
         """Right-dihedra diagnostics, as the Win-Tensor 'Right Dihedron' page:
@@ -158,7 +162,7 @@ class PaleostressRenderer:
                            "in the layer's Method for axes, R and the counting deviation."))
         elif res.info.get("heterogeneous"):
             lines.append(_("σ1 or σ3 field fully eliminated: lower the field threshold."))
-        fig.text(0.06, 0.06, "\n".join(lines), fontsize=fs, va="bottom", ha="left", family="monospace")
+        text = fig.text(0.02, 0.02, "\n".join(lines), fontsize=fs, va="bottom", ha="left", family="monospace")
         cd = res.cd[np.isfinite(res.cd)]
         ah = fig.add_axes([0.08, 0.42, 0.50, 0.44])
         if len(cd):
@@ -182,10 +186,62 @@ class PaleostressRenderer:
             ah.set_axis_off()
             ah.text(0.5, 0.5, _("Counting deviation is computed by the\nDelvaux & Sperner method"),
                     ha="center", va="center", fontsize=fs, color="#555555", transform=ah.transAxes)
+        sym = None
         if st.method == "delvaux" and res.axes is not None:
             sym = fig.add_axes([0.68, 0.52, 0.26, 0.32])
             draw_stress_symbol(sym, res.tensor(), np.array([-1.0, -res.ratio, 0.0]), res.axes)
             sym.set_title(_("horizontal stresses"), fontsize=fs)
+        self._fit(ah, [sym] if sym is not None else [], [text], fs, split=0.62)
+
+    def _fit(self, left, right: list, texts: list, fs: float, split: float = 0.64) -> None:
+        """Place the axes in the room the figure's text leaves, measured
+        rather than assumed, so the page holds in any shape (a wide panel, a
+        short frame of a composed figure): ``texts`` (the result blocks) at the
+        bottom, the title at the top, ``left`` (with its labels and colour
+        bar) beside ``right`` (stacked, with their titles and labels)."""
+        fig = self.fig
+        root = fig.figure if getattr(fig, "figure", None) is not None else fig
+        try:
+            r = root.canvas.get_renderer()
+        except AttributeError:  # no canvas: keep the fixed layout
+            return
+        fb = fig.bbox
+        W, H = fb.width, fb.height
+        if W < 50 or H < 50:
+            return
+        line = fs * root.dpi / 72.0
+        gap, edge = 0.8 * line, 0.5 * line
+        texts = [t for t in texts if t is not None]
+        if len(texts) == 2:  # a second block (the bootstrap) starts after the first
+            x1 = texts[0].get_window_extent(r).x1 - fb.x0
+            x = max(texts[1].get_position()[0] * W, x1 + 2 * line)
+            texts[1].set_x(x / W)
+        bottom = max((t.get_window_extent(r).y1 - fb.y0 for t in texts), default=0.0) + gap
+        title = getattr(fig, "_suptitle", None)
+        top = (title.get_window_extent(r).y0 - fb.y0 - 0.6 * line) if title is not None else H - edge
+
+        def margins(ax):  # room its decorations take around its box, px: left, bottom, right, top
+            ax.apply_aspect()
+            tb, bb = ax.get_tightbbox(r), ax.get_window_extent(r)
+            return bb.x0 - tb.x0, bb.y0 - tb.y0, tb.x1 - bb.x1, tb.y1 - bb.y1
+
+        def place(ax, x0, y0, x1, y1):
+            if x1 - x0 > 2 * line and y1 - y0 > 2 * line:
+                ax.set_position([x0 / W, y0 / H, (x1 - x0) / W, (y1 - y0) / H])
+
+        mid = split * W if right else W
+        for _round in range(2):  # the decorations change a little with the size: measure again once
+            ml, mb, mr, mt = margins(left)
+            place(left, edge + ml, bottom + mb, mid - gap - mr, top - mt)
+            if right:
+                ms = [margins(a) for a in right]
+                x0, x1 = mid + max(m[0] for m in ms), W - edge - max(m[2] for m in ms)
+                h = (top - bottom - sum(m[1] + m[3] for m in ms) - gap * (len(right) - 1)) / len(right)
+                y = top
+                for a, m in zip(right, ms):
+                    y -= m[3]
+                    place(a, x0, y - h, x1, y)
+                    y -= h + m[1] + gap
 
     def _mohr(self, ax, res, n, fs):
         ax.set_aspect("equal")
@@ -202,13 +258,20 @@ class PaleostressRenderer:
         phi = res.phi
         for a, b in ((0.0, 1.0), (phi, 1.0), (0.0, phi)):
             ax.add_patch(Arc(((a + b) / 2, 0), b - a, b - a, theta1=0, theta2=180, color="#08306b", lw=1.4))
-        for x, lab in ((0.0, "σ3"), (phi, "σ2"), (1.0, "σ1")):
-            ax.plot([x], [0], marker="|", color="black", ms=10)
-            ax.text(x, -0.035, lab, ha="center", va="top", fontsize=fs)
+        # the axes' names inside the diagram, just above the axis (below it they ran into the tick labels);
+        # σ2 lifted when it is near σ3 or σ1
+        for x, lab, ha in ((0.0, "σ3", "left"), (phi, "σ2", "center"), (1.0, "σ1", "right")):
+            ax.plot([x], [0], marker="|", color="black", ms=10, clip_on=False)
+            near = lab == "σ2" and (phi < 0.12 or phi > 0.88)
+            t = ax.text(x + {"left": 0.012, "center": 0.0, "right": -0.012}[ha], 0.05 if near else 0.012, lab,
+                        ha=ha, va="bottom", fontsize=fs, zorder=6)
+            t.set_path_effects([patheffects.withStroke(linewidth=2.5, foreground="white")])
         sn, tau = mohr_points(res, n)
         sc = ax.scatter(sn, tau, c=res.ang, cmap="plasma", vmin=0, vmax=max(30.0, float(np.nanmax(res.ang))),
                         s=28, edgecolors="black", linewidths=0.4, zorder=5)
-        cb = self.fig.colorbar(sc, ax=ax, fraction=0.035, pad=0.02)
+        cax = ax.inset_axes([1.03, 0.0, 0.035, 1.0])  # follows the Mohr axes wherever the layout puts them
+        cax._os_owner = ax
+        cb = self.fig.colorbar(sc, cax=cax)
         cb.set_label("ANG (°)", fontsize=fs - 1)
         cb.ax.tick_params(labelsize=fs - 2)
 
