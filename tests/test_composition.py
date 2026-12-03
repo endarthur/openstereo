@@ -829,6 +829,9 @@ def test_figures_tab_round_three(contoured, tmp_path):
         P.open_figure(pdf)
         assert len(w.ctl.project.figures) == 2 * before
     finally:
+        # Qt's offscreen platform (the tests', CI's) crashes at exit when the clipboard still holds
+        # data; the real platforms do not
+        QApplication.clipboard().clear()
         w.ctl.modified = False
         w.close()
 
