@@ -940,6 +940,10 @@ def test_map_draws_lines_grid_and_leaders(contoured, tmp_path):
     ax = mf.axes[0]
     assert any(isinstance(c, LineCollection) and len(c.get_segments()) == 2 for c in ax.collections)
     assert ax.xaxis._major_tick_kw.get("gridOn") or any(g.get_visible() for g in ax.get_xgridlines())
+    from openstereo.plotting.stereonet import PRIMITIVE_Z
+    nets = [a for sf in mf.subfigs for a in sf.axes]
+    assert nets and not [c for a in nets for c in a.collections
+                         if isinstance(c, LineCollection) and c.get_zorder() == PRIMITIVE_Z + 1]  # no ticks
     leaders = [a for a in mf.artists if a.__class__.__name__ == "Line2D" and len(a.get_xdata()) == 2]
     assert len(leaders) == 2  # NE and S moved apart, each with a leader; W stays
     f.content["spread"] = False

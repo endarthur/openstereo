@@ -98,7 +98,7 @@ def project_for(project, options: dict):
             items.append(c)
         p.items = items
     changes = {}
-    for k in ("cardinal", "ticks", "center_cross", "legend"):
+    for k in ("cardinal", "ticks", "cardinal_ticks", "center_cross", "legend"):
         if options.get(k) is not None:
             changes[k] = bool(options[k])
     if options.get("font_size"):
@@ -1029,7 +1029,8 @@ def _draw_map(target, frame: Frame, fig: Figure, env: dict):
             if env.get("defer"):
                 net.defer_density = True
             net.draw(project_for(project, {"datasets": [dataset], "layers": layers, "cardinal": False,
-                                           "ticks": False, "center_cross": False, "keys": "none",
+                                           "ticks": False, "cardinal_ticks": False,
+                                           "center_cross": False, "keys": "none",
                                            "font_size": max(fs - 3, 4)}))
             if net.pending_density and env.get("defer"):
                 env.setdefault("pending", []).extend(net.pending_density)
