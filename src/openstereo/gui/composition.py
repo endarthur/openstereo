@@ -29,6 +29,8 @@ import json
 import re
 from pathlib import Path
 
+import numpy as np
+
 from PySide6.QtCore import QPointF, QRectF, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QAction, QBrush, QColor, QImage, QKeySequence, QPainter, QPen, QShortcut
 from PySide6.QtWidgets import (
@@ -62,9 +64,10 @@ from PySide6.QtWidgets import (
 
 from ..composition import (
     BUILTIN_TEMPLATES,
-    JOURNAL_WIDTHS,
+    JOURNALS,
     PAGE_SIZES,
     Figure,
+    Frame,
     builtin_template,
     from_template,
     letter_frames,
@@ -76,12 +79,19 @@ from ..i18n import N_, _
 from ..plotting.composition import (
     FIGURE_SOURCES,
     TABLES,
+    check_figure,
+    export_atlas,
     export_figure,
     fit_radius,
     frame_figure,
     host_fields,
     image_src,
+    parse_marks,
+    parse_stations,
     read_figure_file,
+    read_figures_file,
+    shared_levels,
+    simulate_vision,
 )
 from .icons import IconToolbar
 from .undo import ProjectState
@@ -236,8 +246,98 @@ class _PageView(QGraphicsView):
         self.drag = None  # ("move", start, boxes) | ("resize", handle, start, box) | ("band", start, item, add)
         self.auto_fit = True
 
+    RULER = 18  # px
+
     def px_per_mm(self) -> float:
         return self.transform().m11()
+
+    # ------------------------------------------------------------ rulers and guides
+    def drawForeground(self, p: QPainter, rect):
+        page = self.panel.fig.page
+        w, h = page.mm
+        pen = QPen(QColor("#00a7c4"), 0, Qt.PenStyle.DashLine)
+        p.setPen(pen)
+        for gx in page.guides.get("x", []):
+            p.drawLine(QPointF(gx, -30), QPointF(gx, h + 30))
+        for gy in page.guides.get("y", []):
+            p.drawLine(QPointF(-30, gy), QPointF(w + 30, gy))
+        if self.drag is not None and self.drag[0] == "guide" and self.drag[3] is not None:
+            p.setPen(QPen(GUIDE_COLOR, 0))
+            v = self.drag[3]
+            if self.drag[1] == "x":
+                p.drawLine(QPointF(v, -30), QPointF(v, h + 30))
+            else:
+                p.drawLine(QPointF(-30, v), QPointF(w + 30, v))
+        # the rulers, in the viewport's pixels
+        p.save()
+        p.resetTransform()
+        vp = self.viewport().rect()
+        R = self.RULER
+        p.fillRect(0, 0, vp.width(), R, QColor("#e9e9e9"))
+        p.fillRect(0, 0, R, vp.height(), QColor("#e9e9e9"))
+        sel = self.panel.selected
+        if sel:
+            x0, y0, bw, bh = self.panel.fig.bounds(sel)
+            a, b = self.mapFromScene(QPointF(x0, y0)), self.mapFromScene(QPointF(x0 + bw, y0 + bh))
+            p.fillRect(a.x(), 0, b.x() - a.x(), R, QColor(43, 123, 216, 60))
+            p.fillRect(0, a.y(), R, b.y() - a.y(), QColor(43, 123, 216, 60))
+        s = self.px_per_mm()
+        step = next((st for st in (1, 2, 5, 10, 20, 50, 100) if st * s >= 6), 100)
+        major = step * 5 if step in (1, 2) else step * 2 if step == 5 else step * 5
+        p.setPen(QPen(QColor("#555555"), 1))
+        font = p.font()
+        font.setPointSizeF(7)
+        p.setFont(font)
+        origin = self.mapFromScene(QPointF(0, 0))
+        mm = -step * int(max(origin.x(), 0) / (step * s) + 1)
+        while True:
+            x = self.mapFromScene(QPointF(mm, 0)).x()
+            if x > vp.width():
+                break
+            if x >= R:
+                big = mm % major == 0
+                p.drawLine(x, R, x, R - (8 if big else 4))
+                if big:
+                    p.drawText(x + 2, 9, f"{mm:g}")
+            mm += step
+        mm = -step * int(max(origin.y(), 0) / (step * s) + 1)
+        while True:
+            y = self.mapFromScene(QPointF(0, mm)).y()
+            if y > vp.height():
+                break
+            if y >= R:
+                big = mm % major == 0
+                p.drawLine(R, y, R - (8 if big else 4), y)
+                if big:
+                    p.save()
+                    p.translate(9, y + 2)
+                    p.rotate(-90)
+                    p.drawText(-20, 0, f"{mm:g}")
+                    p.restore()
+            mm += step
+        p.fillRect(0, 0, R, R, QColor("#d8d8d8"))
+        p.restore()
+
+    def _guide_at(self, e):
+        """(axis, index) of the guide under the pointer (4 px), or None."""
+        pos = e.position()
+        page = self.panel.fig.page
+        for axis in ("x", "y"):
+            for k, v in enumerate(page.guides.get(axis, [])):
+                q = self.mapFromScene(QPointF(v, v))
+                if (axis == "x" and abs(q.x() - pos.x()) <= 4) or (axis == "y" and abs(q.y() - pos.y()) <= 4):
+                    return axis, k
+        return None
+
+    def _in_ruler(self, e) -> str | None:
+        """The axis of the guide a drag from here makes: the top ruler makes
+        horizontal guides (a y), the left one vertical guides (an x)."""
+        pos = e.position()
+        if pos.y() < self.RULER and pos.x() > self.RULER:
+            return "y"
+        if pos.x() < self.RULER and pos.y() > self.RULER:
+            return "x"
+        return None
 
     def zoom_fit(self):
         w, h = self.panel.fig.page.mm
@@ -294,10 +394,19 @@ class _PageView(QGraphicsView):
             super().mousePressEvent(e)
             return
         pt = self._mm(e)
+        axis = self._in_ruler(e)
+        if axis is not None:  # a new guide, dragged out of a ruler
+            self.drag = ("guide", axis, None, None)
+            return
         handle = self._handle_at(pt)
         if handle is not None:
             f = self.panel.fig.frame(self.panel.selected[0])
             self.drag = ("resize", handle, pt, list(f.box))
+            return
+        guide = self._guide_at(e)
+        if guide is not None:
+            axis, k = guide
+            self.drag = ("guide", axis, k, self.panel.fig.page.guides[axis][k])
             return
         fid = self._frame_at(pt)
         mods = e.modifiers()
@@ -336,6 +445,15 @@ class _PageView(QGraphicsView):
             return
         snap = not (e.modifiers() & Qt.KeyboardModifier.AltModifier)
         fig = self.panel.fig
+        if self.drag[0] == "guide":
+            _k, axis, idx, _v = self.drag
+            v = pt.x() if axis == "x" else pt.y()
+            if snap:  # the grid when it snaps, else half millimetres
+                g = float(fig.page.grid.get("size", 1.0)) if fig.page.grid.get("snap") else 0.5
+                v = round(v / g) * g
+            self.drag = ("guide", axis, idx, v)
+            self.viewport().update()
+            return
         if self.drag[0] == "band":
             _k, start, band, _add = self.drag
             band.setRect(QRectF(start, pt).normalized())
@@ -396,6 +514,26 @@ class _PageView(QGraphicsView):
         self.panel.sync_items(render=False)
 
     def mouseReleaseEvent(self, e):
+        if self.drag is not None and self.drag[0] == "guide":
+            _k, axis, idx, v = self.drag
+            self.drag = None
+            guides = self.panel.fig.page.guides.setdefault(axis, [])
+            back = self._in_ruler(e) == axis or (e.position().x() < self.RULER if axis == "x"
+                                                 else e.position().y() < self.RULER)
+            if back:  # dragged back to its ruler: gone
+                if idx is not None:
+                    del guides[idx]
+            elif v is not None:
+                if idx is None:
+                    guides.append(round(v, 2))
+                else:
+                    guides[idx] = round(v, 2)
+            else:
+                self.viewport().update()
+                return
+            self.panel.edited()
+            self.viewport().update()
+            return
         if self.drag is not None and self.drag[0] == "band":
             _k, _start, band, add = self.drag
             r = band.rect()
@@ -443,6 +581,17 @@ class _PageView(QGraphicsView):
             super().keyPressEvent(e)
 
     def contextMenuEvent(self, e):
+        if e.pos().x() < self.RULER or e.pos().y() < self.RULER:  # on a ruler
+            m = QMenu(self)
+            page = self.panel.fig.page
+
+            def clear():
+                page.guides = {"x": [], "y": []}
+                self.panel.edited()
+                self.viewport().update()
+            m.addAction(_("Clear the guides"), clear).setEnabled(bool(page.guides.get("x") or page.guides.get("y")))
+            m.exec(e.globalPos())
+            return
         fid = self._frame_at(self.mapToScene(e.pos()))
         if fid is None:
             return
@@ -567,7 +716,13 @@ class FigurePanel(QWidget):
 
         for keys, slot in (("Ctrl+D", self.duplicate_selected), ("Ctrl+G", self.group_selected),
                            ("Ctrl+Shift+G", self.ungroup_selected),
-                           ("Ctrl+A", lambda: self.select([f.id for f in self.fig.frames if not f.hidden]))):
+                           ("Ctrl+A", lambda: self.select([f.id for f in self.fig.frames if not f.hidden])),
+                           ("Ctrl+C", self.copy_selected), ("Ctrl+V", self.paste),
+                           ("Ctrl+Alt+Left", lambda: self.align("left")), ("Ctrl+Alt+Right", lambda: self.align("right")),
+                           ("Ctrl+Alt+Up", lambda: self.align("top")), ("Ctrl+Alt+Down", lambda: self.align("bottom")),
+                           ("Ctrl+Alt+H", lambda: self.align("hcenter")), ("Ctrl+Alt+V", lambda: self.align("vcenter")),
+                           ("Ctrl+Alt+Shift+H", lambda: self.distribute("h")),
+                           ("Ctrl+Alt+Shift+V", lambda: self.distribute("v"))):
             sc = QShortcut(QKeySequence(keys), self.view)
             sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
             sc.activated.connect(slot)
@@ -612,6 +767,8 @@ class FigurePanel(QWidget):
         tb.add_tool("add_table", _("Table"), _("Add a table: eigenvectors, Fisher statistics, or your own"),
                     self.add_table)
         tb.add_tool("add_image", _("Image"), _("Add an image (a photograph, a map)"), self.add_image_dialog)
+        tb.add_tool("add_map", _("Map"), _("Add a map: small nets at the stations' coordinates, over a map "
+                                           "image or plain axes"), self.add_map)
         tb.add_tool("add_text", _("Text"), _("Add a text frame"), self.add_text)
         tb.add_tool("add_caption", _("Caption"), _("Add a caption across the page, below the frames"),
                     self.add_caption)
@@ -636,6 +793,19 @@ class FigurePanel(QWidget):
                                                        "is the reference)"), arrange)
         tb.add_tool("multiples", _("Small multiples"), _("Repeat the selected plot once per dataset, in a grid"),
                     self.small_multiples_dialog)
+        tb.addSeparator()
+        tb.add_tool("check", _("Check"), _("Check the figure for a journal: type and line sizes, image "
+                                           "resolution, frames off the page or overlapping, empty fields"),
+                    self.check_dialog)
+        self.preview = QComboBox()
+        for key, label in (("", _("Colours")), ("greyscale", _("Greyscale (print)")),
+                           ("deuteranopia", _("Deuteranopia")), ("protanopia", _("Protanopia")),
+                           ("tritanopia", _("Tritanopia"))):
+            self.preview.addItem(label, key)
+        self.preview.setToolTip(_("Preview the page as printed in greyscale or as seen with a colour-vision "
+                                  "deficiency (the screen only; exports keep the colours)"))
+        self.preview.currentIndexChanged.connect(lambda _i: self.render_frames())
+        tb.addWidget(self.preview)
         tb.addSeparator()
         tb.add_tool("zoom_fit", _("Fit"), _("Fit the page in the window"), self.view.zoom_fit)
         tb.add_tool("export", _("Export"), _("Export the figure: PDF (it carries the figure), SVG, EPS, PNG, "
@@ -801,10 +971,12 @@ class FigurePanel(QWidget):
             self.ctl.status.emit(_("Template saved: {path}").format(path=path))
 
     def open_figure(self, path) -> Figure:
-        fig = read_figure_file(path)
-        fig.template = False
-        self._add_figure(fig)
-        return fig
+        """The figures of a file (a PDF of several pages carries them all) as new figures; returns the first."""
+        figs = read_figures_file(path)
+        for fig in figs:
+            fig.template = False
+            self._add_figure(fig)
+        return figs[0]
 
     def open_figure_dialog(self):
         path, _flt = QFileDialog.getOpenFileName(self, _("Open a figure"), "",
@@ -869,6 +1041,42 @@ class FigurePanel(QWidget):
         if path:
             self.add_image(path)
 
+    def add_map(self):
+        """A map frame, its stations listed from the datasets (coordinates to fill)."""
+        rows = [_("station\tx\ty\tdataset")] + [f"{it.name}\t\t\t{it.name}" for it in self.ctl.project.items]
+        cw = self.fig.page.content_box()[2]
+        return self._add("map", cw, min(cw * 0.7, 120.0), {"stations": "\n".join(rows[:1]), "radius": 8.0,
+                                                           "north": True, "labels": True,
+                                                           "draft": "\n".join(rows)})
+
+    def check(self) -> list[dict]:
+        return check_figure(self.fig, self.env())
+
+    def check_dialog(self):
+        issues = self.check()
+        dlg = QDialog(self)
+        dlg.setWindowTitle(_("Check the figure"))
+        lay = QVBoxLayout(dlg)
+        if not issues:
+            lay.addWidget(QLabel(_("Nothing to report for {journal}.").format(
+                journal=_(JOURNALS.get(self.fig.props.get("journal", "generic"), JOURNALS["generic"])[0]))))
+        lst = QListWidget()
+        for iss in issues:
+            mark = "✖" if iss["level"] == "error" else "⚠"
+            it = QListWidgetItem(f"{mark}  {iss['frame'] or _('page')}: {iss['message']}")
+            it.setData(Qt.ItemDataRole.UserRole, iss["frame"])
+            lst.addItem(it)
+        lst.itemDoubleClicked.connect(lambda it: it.data(Qt.ItemDataRole.UserRole) and
+                                      self.select([it.data(Qt.ItemDataRole.UserRole)]))
+        if issues:
+            lay.addWidget(QLabel(_("Double-click a line to select its frame.")))
+            lay.addWidget(lst)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        bb.rejected.connect(dlg.reject)
+        lay.addWidget(bb)
+        dlg.resize(560, 320)
+        dlg.exec()
+
     def add_text(self):
         return self._add("text", 60, 12, {"md": _("Text"), "align": "left"})
 
@@ -911,6 +1119,83 @@ class FigurePanel(QWidget):
         if new:
             self.selected = new
             self.edited()
+
+    # ------------------------------------------------------------ the clipboard
+    MIME = "application/x-compo-frames"
+
+    def selection_figure(self) -> Figure | None:
+        """The selected frames on a page of their own, as large as they are."""
+        if not self.selected:
+            return None
+        x0, y0, w, h = self.fig.bounds(self.selected)
+        out = Figure(title=self.fig.title, font_size=self.fig.font_size)
+        out.page.size, out.page.width, out.page.height, out.page.margins = "custom", w, h, [0, 0, 0, 0]
+        for f in self.fig.frames:
+            if f.id in self.selected:
+                g = Frame.from_dict(copy.deepcopy(f.to_dict()))
+                g.box = [f.box[0] - x0, f.box[1] - y0, f.box[2], f.box[3]]
+                out.frames.append(g)
+        return out
+
+    def copy_selected(self):
+        """The selection to the clipboard: as frames (to paste in a figure),
+        and as a picture (PNG, 300 dpi, and SVG) for other programs."""
+        import io as _io
+
+        from PySide6.QtCore import QMimeData
+        from PySide6.QtWidgets import QApplication
+
+        from ..plotting.composition import page_figure
+        part = self.selection_figure()
+        if part is None:
+            return
+        data = QMimeData()
+        data.setData(self.MIME, json.dumps([f.to_dict() for f in part.frames]).encode("utf-8"))
+        page = page_figure(part, {**self.env(), "font_size": self.fig.font_size}, dpi=300.0)
+        png, svg = _io.BytesIO(), _io.BytesIO()
+        page.savefig(png, format="png", dpi=300)
+        page.savefig(svg, format="svg")
+        data.setData("image/svg+xml", svg.getvalue())
+        data.setImageData(QImage.fromData(png.getvalue(), "PNG"))
+        QApplication.clipboard().setMimeData(data)
+        self.ctl.status.emit(_("{n} frames copied (as frames and as a picture)").format(n=len(part.frames)))
+
+    def paste(self):
+        """Frames copied in a figure, else a picture (as an image frame), else
+        text (as a text frame)."""
+        import base64
+
+        from PySide6.QtCore import QBuffer, QIODevice
+        from PySide6.QtWidgets import QApplication
+        data = QApplication.clipboard().mimeData()
+        if data is None:
+            return
+        self._adopt_scratch()
+        if data.hasFormat(self.MIME):
+            frames = json.loads(bytes(data.data(self.MIME)).decode("utf-8"))
+            new, groups = [], {}
+            for d in frames:
+                f = Frame.from_dict(d)
+                g = self.fig.add(f.kind, [f.box[0] + 5, f.box[1] + 5, f.box[2], f.box[3]], f.content,
+                                 style=f.style, extra={k: v for k, v in f.extra.items() if k != "group"})
+                if f.extra.get("group"):
+                    groups.setdefault(f.extra["group"], []).append(g.id)
+                new.append(g.id)
+            for ids in groups.values():
+                self.fig.group(ids)
+            self.selected = new
+            self.edited()
+        elif data.hasImage():
+            img = QImage(data.imageData())
+            buf = QBuffer()
+            buf.open(QIODevice.OpenModeFlag.WriteOnly)
+            img.save(buf, "PNG")
+            src = "data:image/png;base64," + base64.b64encode(bytes(buf.data())).decode("ascii")
+            w = min(60.0, self.fig.page.content_box()[2])
+            self._add("image", w, w * img.height() / max(img.width(), 1), {"src": src, "fit": "contain",
+                                                                           "name": _("pasted")})
+        elif data.hasText() and data.text().strip():
+            self._add("text", 80, 12, {"md": data.text().strip(), "align": "left"})
 
     def restack(self, front: bool):
         for fid in (self.selected if front else reversed(self.selected)):
@@ -982,6 +1267,8 @@ class FigurePanel(QWidget):
         boxes = multiples_grid(f.box, len(names), cols, gap=2.0, caption=cap)
         made = []
         r = min(fit_radius(b) for b in boxes)
+        taken = {str(g.content.get("share")) for g in self.fig.frames}
+        share = next(f"scale-{k}" for k in range(1, 1000) if f"scale-{k}" not in taken)
         for name, box in zip(names, boxes):
             content = copy.deepcopy(f.content)
             content["datasets"] = [name]
@@ -989,6 +1276,7 @@ class FigurePanel(QWidget):
                 content["keys"] = "none"
                 if same:
                     content["radius"] = round(r, 1)
+                    content["share"] = share  # one colour scale for all: equal colours, equal densities
             g = self.fig.add("plot", box, content)
             made.append(g.id)
             if captions:
@@ -1063,17 +1351,25 @@ class FigurePanel(QWidget):
             return
         state = self._plot_state()
         env = self.env()
-        # what text, keys and tables may read from the other frames (fields, "of")
+        try:
+            env["shared"] = shared_levels(self.fig, self.ctl.project)
+        except (ValueError, KeyError) as exc:
+            env["shared"] = {}
+            self.ctl.status.emit(_("Shared scales: {err}").format(err=exc))
+        mode = self.preview.currentData() if hasattr(self, "preview") else ""
+        # what text, keys and tables may read from the other frames (fields, "of"), and the shared scales
         others = json.dumps([[f.id, f.kind, f.content] for f in self.fig.frames], sort_keys=True, default=str)
+        shared = json.dumps(env["shared"], sort_keys=True)
         for f in self.fig.frames:
             it = self.items.get(f.id)
             if it is None:
                 continue
             d = f.to_dict()
             d["box"] = [round(f.box[2], 1), round(f.box[3], 1)]  # moving keeps the picture
-            uses_project = f.kind in ("plot", "key", "table") or "{" in str(f.content.get("md", ""))
+            uses_project = f.kind in ("plot", "key", "table", "map") or "{" in str(f.content.get("md", ""))
             key = (json.dumps(d, sort_keys=True, default=str), round(dpi), state if uses_project else "",
-                   others if f.kind in ("text", "key", "table") else "", self.fig.title, self.fig.font_size)
+                   others if f.kind in ("text", "key", "table") else "", self.fig.title, self.fig.font_size,
+                   shared if f.kind in ("plot", "key") else "", mode)
             cached = self.cache.get(f.id)
             if cached is not None and cached[0] == key:
                 it.image = cached[1]
@@ -1081,8 +1377,8 @@ class FigurePanel(QWidget):
             try:
                 mfig = frame_figure(f, self.fig, env, dpi=dpi)
                 mfig.canvas.draw()
-                buf = mfig.canvas.buffer_rgba()
-                img = QImage(bytes(buf), buf.shape[1], buf.shape[0], QImage.Format.Format_RGBA8888).copy()
+                buf = simulate_vision(np.asarray(mfig.canvas.buffer_rgba()).copy(), mode)
+                img = QImage(buf.tobytes(), buf.shape[1], buf.shape[0], QImage.Format.Format_RGBA8888).copy()
             except Exception as exc:  # a frame that cannot draw shows why, the others still draw
                 img = QImage(8, 8, QImage.Format.Format_RGBA8888)
                 img.fill(QColor("#fdd"))
@@ -1109,6 +1405,12 @@ class FigurePanel(QWidget):
             return _("table: {what}").format(what=_(TABLES.get(f.content.get("table", ""), ("?",))[0]))
         if f.kind == "image":
             return _("image {name}").format(name=f.content.get("name", ""))
+        if f.kind == "map":
+            try:
+                n = len(parse_stations(f.content.get("stations", "")))
+            except ValueError:
+                n = 0
+            return _("map, {n} stations").format(n=n)
         return f.kind
 
     def _refresh_list(self):
@@ -1248,7 +1550,7 @@ class FigurePanel(QWidget):
         rl.addWidget(lock)
         self.form.addRow(row)
         forms = {"plot": self._plot_form, "text": self._text_form, "key": self._key_form,
-                 "table": self._table_form, "image": self._image_form}
+                 "table": self._table_form, "image": self._image_form, "map": self._map_form}
         if f.kind in forms:
             forms[f.kind](f)
 
@@ -1320,6 +1622,43 @@ class FigurePanel(QWidget):
             r.setToolTip(_("A fixed primitive radius, so nets in different frames are the same size "
                            "(Arrange → Same net size sets it for several)"))
             self.form.addRow(_("Net radius"), r)
+            names = sorted({str(g.content["share"]) for g in self.fig.frames if g.content.get("share")})
+            new = next(f"scale-{k}" for k in range(1, 1000) if f"scale-{k}" not in names)
+            share = self._combo([("", _("its own"))] + [(n, n) for n in names] + [(new, _("a new one ({n})").format(
+                n=new))], c.get("share", ""), self._set(lambda v: c.__setitem__("share", v) if v
+                                                        else c.pop("share", None)))
+            share.setToolTip(_("Nets on one shared scale get the same contour levels and colours, so equal "
+                               "colours mean equal densities (small multiples share one)"))
+            self.form.addRow(_("Contour scale"), share)
+            marks = QPlainTextEdit(str(c.get("marks", "")))
+            marks.setPlaceholderText("plane 120/40 Bedding\nline 30/090 #c0392b Fold axis")
+            marks.setMinimumHeight(70)
+            marks.setToolTip(_("Marks pinned to the sphere, one a line: plane DD/D, pole DD/D, line P/T "
+                               "(or T->P), cone P/T angle; then a colour (#rrggbb) and a label, both optional. "
+                               "They follow the projection, hemisphere and rotation."))
+            problem = QLabel("")
+            problem.setStyleSheet("color: #b2182b;")
+            problem.setWordWrap(True)
+            timer = QTimer(marks)
+            timer.setSingleShot(True)
+            timer.setInterval(500)
+
+            def apply_marks():
+                text = marks.toPlainText()
+                try:
+                    parse_marks(text)
+                except ValueError as exc:
+                    problem.setText(str(exc))
+                    return
+                problem.setText("")
+                if text.strip():
+                    c["marks"] = text
+                else:
+                    c.pop("marks", None)
+            timer.timeout.connect(self._set(apply_marks))
+            marks.textChanged.connect(timer.start)
+            self.form.addRow(_("Marks"), marks)
+            self.form.addRow("", problem)
         self.form.addRow(_("Font size"), self._font_spin(c, "font_size", default_fs))
         if not src.data_options:
             return
@@ -1459,6 +1798,99 @@ class FigurePanel(QWidget):
         replace.clicked.connect(pick)
         self.form.addRow("", replace)
 
+    def _map_form(self, f):
+        c = f.content
+        edit = QPlainTextEdit(str(c.get("stations", "")))
+        edit.setMinimumHeight(110)
+        edit.setToolTip(_("One station a line: name, x, y and the dataset drawn there (default: the dataset of "
+                          "the station's name), separated by tabs (paste from a spreadsheet), ';' or spaces. "
+                          "x and y in the map's units (metres, degrees)."))
+        problem = QLabel("")
+        problem.setStyleSheet("color: #b2182b;")
+        problem.setWordWrap(True)
+        timer = QTimer(edit)
+        timer.setSingleShot(True)
+        timer.setInterval(500)
+
+        def apply_stations():
+            try:
+                parse_stations(edit.toPlainText())
+            except ValueError as exc:
+                problem.setText(str(exc))
+                return
+            problem.setText("")
+            c["stations"] = edit.toPlainText()
+        timer.timeout.connect(self._set(apply_stations))
+        edit.textChanged.connect(timer.start)
+        self.form.addRow(_("Stations"), edit)
+        self.form.addRow("", problem)
+        if c.get("draft"):
+            fill = QPushButton(_("List the datasets (then type their x and y)"))
+
+            def do_fill():
+                edit.setPlainText(c.pop("draft"))
+            fill.clicked.connect(do_fill)
+            self.form.addRow("", fill)
+        ext = QLineEdit(", ".join(f"{v:g}" for v in c.get("extent") or []))
+        ext.setPlaceholderText(_("x min, x max, y min, y max (empty: around the stations)"))
+
+        def set_extent():
+            try:
+                vals = [float(v) for v in ext.text().replace(";", ",").split(",") if v.strip()]
+            except ValueError:
+                vals = None
+            if vals and len(vals) == 4 and vals[0] < vals[1] and vals[2] < vals[3]:
+                c["extent"] = vals
+            elif not ext.text().strip():
+                c.pop("extent", None)
+        ext.editingFinished.connect(self._set(set_extent))
+        self.form.addRow(_("Extent"), ext)
+        bg = QPushButton(_("Map image…") if not c.get("src") else _("Replace the map image…"))
+
+        def pick():
+            path, _flt = QFileDialog.getOpenFileName(self, _("Map image"), "",
+                                                     _("Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif "
+                                                       "*.webp)"))
+            if path:
+                c["src"] = image_src(path)
+                self.edited()
+        bg.clicked.connect(pick)
+        row = QWidget()
+        rl = QHBoxLayout(row)
+        rl.setContentsMargins(0, 0, 0, 0)
+        rl.addWidget(bg)
+        if c.get("src"):
+            drop = QPushButton(_("No image"))
+            drop.clicked.connect(self._set(lambda: c.pop("src", None)))
+            rl.addWidget(drop)
+        self.form.addRow("", row)
+        self.form.addRow(_("Net radius"), self._spin(float(c.get("radius") or 8.0), 2.0, 60.0, 0.5, " mm",
+                                                     self._set(lambda v: c.__setitem__("radius", v))))
+        layers = QListWidget()
+        shown = c.get("layers") or ["poles", "contours"]
+        for kind, label in self._layer_choices():
+            item = QListWidgetItem(label)
+            item.setData(Qt.ItemDataRole.UserRole, kind)
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(Qt.CheckState.Checked if kind in shown else Qt.CheckState.Unchecked)
+            layers.addItem(item)
+        layers.setMaximumHeight(min(22 * max(layers.count(), 1) + 6, 140))
+        layers.itemChanged.connect(self._set(lambda _i: c.__setitem__("layers", [
+            layers.item(i).data(Qt.ItemDataRole.UserRole) for i in range(layers.count())
+            if layers.item(i).checkState() == Qt.CheckState.Checked])))
+        self.form.addRow(_("Nets draw"), layers)
+        self.form.addRow(_("Scale bar"), self._spin(float(c.get("scale") or 0.0), 0.0, 1e9, 100.0, "",
+                                                    self._set(lambda v: c.__setitem__("scale", v) if v
+                                                              else c.pop("scale", None)), decimals=2))
+        units = QLineEdit(str(c.get("units", "m")))
+        units.editingFinished.connect(self._set(lambda: c.__setitem__("units", units.text().strip())))
+        self.form.addRow(_("Units"), units)
+        for name, label in (("north", _("North arrow")), ("labels", _("Station names"))):
+            cb = QCheckBox(label)
+            cb.setChecked(bool(c.get(name, True)))
+            cb.toggled.connect(self._set(lambda on, n=name: c.__setitem__(n, on)))
+            self.form.addRow(cb)
+
     def _page_form(self):
         fig, page = self.fig, self.fig.page
         self._heading(_("Page"))
@@ -1476,8 +1908,19 @@ class FigurePanel(QWidget):
                 self.edited()
         title.editingFinished.connect(retitle)
         self.form.addRow(_("Title"), title)
+        jkey = fig.props.get("journal", "generic")
+
+        def set_journal(v):
+            if v == "generic":
+                fig.props.pop("journal", None)
+            else:
+                fig.props["journal"] = v
+        journal = self._combo([(k, _(t)) for k, (t, _lim) in JOURNALS.items()], jkey, self._set(set_journal))
+        journal.setToolTip(_("Its column widths in Size, and what Check asks for (widths and heights from the "
+                             "publishers' artwork guides; check your journal's)"))
+        self.form.addRow(_("Journal"), journal)
         size = QComboBox()
-        for name, w in JOURNAL_WIDTHS.items():
+        for name, w in JOURNALS.get(jkey, JOURNALS["generic"])[1]["widths"].items():
             size.addItem(_("Journal, {name} ({w:g} mm)").format(name=_(name), w=w), ("journal", w))
         for name in PAGE_SIZES:
             size.addItem(name, ("paper", name))
@@ -1556,19 +1999,27 @@ class FigurePanel(QWidget):
 
     # ------------------------------------------------------------ export
     def export_dialog(self):
-        path, flt = QFileDialog.getSaveFileName(
-            self, _("Export the figure"), f"{self.fig.title}.pdf",
-            _("PDF (*.pdf);;SVG (*.svg);;EPS (*.eps);;PNG, 300 dpi (*.png);;TIFF, 300 dpi (*.tif);;"
-              "Figure (*.compo.json);;PDF without the caption, for LaTeX (*.pdf);;"
-              "PGF without the caption, for LaTeX (*.pgf);;LaTeX macros: statistics and captions (*.tex)"))
+        # (what, filter): the choice is found by its place in the list, whatever the language
+        choices = [("file", _("PDF (*.pdf)")), ("file", _("SVG (*.svg)")), ("file", _("EPS (*.eps)")),
+                   ("file", _("PNG, 300 dpi (*.png)")), ("file", _("TIFF, 300 dpi (*.tif)")),
+                   ("file", _("Figure (*.compo.json)")),
+                   ("latex", _("PDF without the caption, for LaTeX (*.pdf)")),
+                   ("latex", _("PGF without the caption, for LaTeX (*.pgf)")),
+                   ("macros", _("LaTeX macros: statistics and captions (*.tex)")),
+                   ("atlas", _("All the figures, one a page (*.pdf)"))]
+        path, flt = QFileDialog.getSaveFileName(self, _("Export the figure"), f"{self.fig.title}.pdf",
+                                                ";;".join(f for _w, f in choices))
         if not path:
             return
+        what = next((w for w, f in choices if f == flt), "file")
         try:
-            if path.lower().endswith(".tex"):
+            if what == "atlas":
+                export_atlas(self.figures or [self.fig], self.ctl.project, path)
+            elif what == "macros" or path.lower().endswith(".tex"):
                 from ..latex import latex_macros
                 Path(path).write_text(latex_macros(self.ctl.project), encoding="utf-8")
             else:
-                export_figure(self.fig, self.env(), path, dpi=300.0, without_caption="LaTeX" in flt)
+                export_figure(self.fig, self.env(), path, dpi=300.0, without_caption=what == "latex")
         except Exception as exc:
             QMessageBox.critical(self, _("Export the figure"), str(exc))
             return

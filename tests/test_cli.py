@@ -134,6 +134,20 @@ def test_no_caption_hides_it_and_shortens_the_page(project_file, tmp_path):
     assert "Poles of" not in (tmp_path / "n.svg").read_text(encoding="utf-8")
 
 
+def test_check_and_atlas(project_file, tmp_path, capsys):
+    assert main(["figures", str(project_file), "--check"]) == 0  # warnings only
+    out = capsys.readouterr().out
+    assert "Sets (a & b)\twarning\tplot-1\tthe plot shows no data" in out or "warning" in out
+    p = Project.load(project_file)
+    p.figures[0].frames[0].box = [150, 5, 80, 80]  # off the page
+    p.save(project_file)
+    assert main(["figures", str(project_file), "--check", "-f", "1"]) == 1
+    assert "error" in capsys.readouterr().out
+    assert main(["figures", str(project_file), "--atlas", str(tmp_path / "all.pdf"), "-q"]) == 0
+    from openstereo.plotting.composition import figures_from_pdf
+    assert [f.title for f in figures_from_pdf(tmp_path / "all.pdf")] == ["Figure 1", "Sets (a & b)"]
+
+
 def test_fields_command(project_file, tmp_path, capsys):
     assert main(["fields", str(project_file)]) == 0
     assert "\\osstat" in capsys.readouterr().out

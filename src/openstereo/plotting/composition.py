@@ -83,7 +83,24 @@ def project_for(project, options: dict):
         if names:
             items.sort(key=lambda c: names.index(c.name))
         p.items = items
+    levels = options.get("contour_levels")
+    if levels:  # a scale shared with other frames: the same levels (and so the same colours) in all
+        text = ", ".join(f"{v:.6g}" for v in levels)
+        items = []
+        for it in p.items:
+            c = copy.copy(it)
+            c.layers = []
+            for lyr in it.layers:
+                if lyr.kind == "contours":
+                    lyr = copy.copy(lyr)
+                    lyr.style = replace(lyr.style, levels="custom", custom_levels=text)
+                c.layers.append(lyr)
+            items.append(c)
+        p.items = items
     changes = {}
+    for k in ("cardinal", "ticks", "center_cross", "legend"):
+        if options.get(k) is not None:
+            changes[k] = bool(options[k])
     if options.get("font_size"):
         changes["font_size"] = float(options["font_size"])
     if "keys" in options:
@@ -161,7 +178,10 @@ class FrameStereonetRenderer(StereonetRenderer):
 
 def _draw_stereonet(target, project, options):
     r = FrameStereonetRenderer(target, keys=options.get("keys", "none"), radius=options.get("radius", 0.0))
-    r.draw(project_for(project, options))
+    p = project_for(project, options)
+    r.draw(p)
+    if options.get("marks"):
+        _draw_marks(r, parse_marks(str(options["marks"])), p.view.font_size)
     return r
 
 
@@ -311,6 +331,136 @@ def host_fields(project, fig: Figure | None = None) -> dict:
     return fields
 
 
+# ====================================================================== shared contour scales
+def shared_levels(fig: Figure, project) -> dict[str, list]:
+    """The contour levels of each shared scale of the figure: plot frames
+    whose ``share`` names the same scale get levels covering all their
+    densities (from the first contour layer's settings: zero or minimum to
+    the largest maximum), so equal colours mean equal densities in all of
+    them. A scale whose frames count densities by different methods is left
+    out (``shared_problems`` says why)."""
+    from ..project import GRID_DETAIL
+    from .stereonet import contour_levels
+    groups: dict[str, list] = {}
+    for f in fig.frames:
+        if f.kind == "plot" and f.content.get("share") and not f.hidden:
+            groups.setdefault(str(f.content["share"]), []).append(f)
+    out = {}
+    for name, frames in groups.items():
+        found = []  # (style, values)
+        for f in frames:
+            p = project_for(project, {k: v for k, v in f.content.items() if k != "contour_levels"})
+            for it in p.items:
+                if not it.visible or it.data.kind not in ("planes", "lines"):
+                    continue
+                for lyr in it.layers:
+                    if lyr.kind == "contours" and lyr.visible:
+                        st = lyr.style
+                        res = it.data.density(st.method, GRID_DETAIL[st.grid], weights=it.terzaghi_weights(),
+                                              **st.density_kwargs())
+                        found.append((st, res.values))
+        if not found or len({st.method for st, _v in found}) > 1:
+            continue
+        st0 = found[0][0]
+        lo = min(float(np.min(v)) for _s, v in found)
+        hi = max(float(np.max(v)) for _s, v in found)
+        out[name] = [float(x) for x in contour_levels(np.array([lo, hi]), st0)]
+    return out
+
+
+def shared_problems(fig: Figure, project) -> list[str]:
+    """Why a shared scale could not be made (the frames count by different methods)."""
+    have = shared_levels(fig, project)
+    names = {str(f.content["share"]) for f in fig.frames if f.kind == "plot" and f.content.get("share")}
+    return [name for name in sorted(names - set(have))]
+
+
+# ====================================================================== marks pinned to the sphere
+MARK_KINDS = ("plane", "pole", "line", "cone")
+
+
+def parse_marks(text: str) -> list[dict]:
+    """Marks of a stereonet frame, one a line::
+
+        plane 120/40 Bedding S0          a great circle (dip direction/dip), labelled
+        pole 120/40 #c0392b pole to S0   the pole of a plane, in a colour
+        line 30/090 Fold axis            a line (plunge/trend; also 090->30, trend->plunge)
+        cone 30/090 15 Cone of 15°       a small circle about a line
+
+    Attitudes may use quadrant notation (N30E/40SE). A token starting with #
+    is the colour. Raises ValueError naming the line that cannot be read."""
+    from ..core.notation import translate_attitude
+    out = []
+    for k, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("%"):
+            continue
+        parts = line.split()
+        kind = parts[0].lower()
+        if kind not in MARK_KINDS or len(parts) < 2:
+            raise ValueError(f"mark line {k}: start with one of {', '.join(MARK_KINDS)} and an attitude: {raw!r}")
+        att = parts[1]
+        rest = parts[2:]
+        half = None
+        if kind == "cone":
+            if not rest:
+                raise ValueError(f"mark line {k}: a cone needs its half-angle after the axis: {raw!r}")
+            half = float(rest.pop(0).rstrip("°"))
+        color = None
+        if rest and rest[0].startswith("#"):
+            color = rest.pop(0)
+        try:
+            if "->" in att:  # trend->plunge
+                a, b = att.split("->")
+                trend, plunge = translate_attitude(a, b)
+            else:
+                a, b = att.split("/")
+                if kind in ("line", "cone"):  # plunge/trend, as OpenStereo writes lines
+                    trend, plunge = translate_attitude(b, a)
+                else:  # dip direction/dip; with a dip quadrant (N30E/40SE) the direction is a strike
+                    trend, plunge = translate_attitude(a, b, strike=bool(re.search(r"[NSEWnsew]", b)))
+        except (ValueError, TypeError):
+            raise ValueError(f"mark line {k}: cannot read the attitude {att!r}") from None
+        out.append({"kind": kind, "a": float(trend), "b": float(plunge), "half": half, "color": color,
+                    "label": " ".join(rest)})
+    return out
+
+
+def _draw_marks(r, marks: list[dict], fs: float):
+    """Draw marks on a drawn stereonet (renderer ``r``), in its view."""
+    from ..core.geometry import lower_great_circles, small_circle_points, project_polylines
+    from ..core.orientation import line_to_vector, plane_to_pole
+    ax, view = r.ax, r.view
+    for m in marks:
+        color = m["color"] or "#111111"
+        if m["kind"] in ("plane", "pole"):
+            n = plane_to_pole(np.array([m["a"]]), np.array([m["b"]]))
+        else:
+            n = line_to_vector(np.array([m["a"]]), np.array([m["b"]]))
+        n = np.atleast_2d(n)
+        if m["kind"] == "plane":
+            X, Y = lower_great_circles(n, view)
+            ax.plot(X, Y, color=color, lw=1.2, zorder=650)
+            # the label at the plane's steepest line (its dip direction), where the trace is easy to find
+            v = line_to_vector(np.array([m["a"]]), np.array([m["b"]]))
+            x, y = (float(np.atleast_1d(c)[0]) for c in view.project_axes(np.atleast_2d(v)))
+        elif m["kind"] == "cone":
+            pts = small_circle_points(n, [m["half"]])
+            X, Y = project_polylines(pts, view)
+            ax.plot(X, Y, color=color, lw=1.0, ls="--", zorder=650)
+            x, y = (float(np.atleast_1d(c)[0]) for c in view.project_axes(n))
+            ax.plot([x], [y], marker="+", color=color, ms=7, mew=1.2, zorder=651)
+        else:
+            x, y = (float(np.atleast_1d(c)[0]) for c in view.project_axes(n))
+            ax.plot([x], [y], ls="none", marker="o" if m["kind"] == "pole" else "^", ms=6, mfc=color, mec="white",
+                    mew=0.8, zorder=651)
+        if m["label"]:
+            t = ax.annotate(m["label"], (x, y), xytext=(4, 4), textcoords="offset points", fontsize=fs - 1,
+                            color=color, zorder=652, clip_on=False)
+            from matplotlib import patheffects
+            t.set_path_effects([patheffects.withStroke(linewidth=2.5, foreground="white")])
+
+
 # ====================================================================== text
 _MARK = re.compile(r"(\$[^$]+\$|\*\*|\*)")
 
@@ -435,7 +585,7 @@ def _draw_key(target, frame: Frame, fig: Figure, env: dict):
     """The legend and colour bars of a stereonet frame, drawn on their own."""
     project = env["project"]
     plot = _ref_plot(fig, frame)
-    opts = dict(plot.content) if plot is not None else {}
+    opts = _plot_options(plot, env) if plot is not None else {}
     opts["keys"] = "beside"
     fs = float(frame.content.get("size") or env.get("font_size") or project.view.font_size - 1)
     opts["font_size"] = fs
@@ -462,6 +612,9 @@ def _draw_key(target, frame: Frame, fig: Figure, env: dict):
             cb = target.colorbar(cs, cax=cax)
             cb.ax.tick_params(labelsize=fs - 1, length=2, pad=1)
             units = "σ (Kamb)" if getattr(layer.style, "method", "") == "kamb" else "MUD"
+            if opts.get("contour_levels"):  # one bar for every net of the shared scale
+                cb.set_label(_("{units}, shared scale").format(units=units), fontsize=fs - 1, labelpad=2)
+                break
             cb.set_label(f"{item.name}, {units}", fontsize=fs - 1, labelpad=2)
 
 
@@ -653,7 +806,246 @@ def _draw_image(target, frame: Frame, fig: Figure, env: dict):
         ax.set_anchor("C")
 
 
+# ====================================================================== nets on a map
+def parse_stations(text: str) -> list[tuple[str, float, float, str]]:
+    """Stations of a map frame, one a line: name, x, y and (optionally) the
+    dataset drawn there (default: the dataset named as the station),
+    separated by tabs, ';' or spaces. A first line that is not numbers is a
+    header."""
+    out = []
+    for k, raw in enumerate(str(text).splitlines(), 1):
+        if not raw.strip():
+            continue
+        parts = [p.strip() for p in (raw.split("\t") if "\t" in raw else
+                                     raw.split(";") if ";" in raw else raw.split())]
+        try:
+            x, y = float(parts[1].replace(",", ".")), float(parts[2].replace(",", "."))
+        except (IndexError, ValueError):
+            if not out and k == 1:
+                continue  # a header
+            raise ValueError(f"station line {k}: name, x, y [, dataset] expected: {raw!r}") from None
+        out.append((parts[0], x, y, parts[3] if len(parts) > 3 and parts[3] else parts[0]))
+    return out
+
+
+def _draw_map(target, frame: Frame, fig: Figure, env: dict):
+    """A map frame: a background image (``src``, georeferenced by ``extent``
+    = [x0, x1, y0, y1]) or plain axes, and at each station a small net of its
+    dataset (``radius`` mm; ``layers``: what the nets draw), with its name;
+    a north arrow (``north``) and a scale bar (``scale`` in map units,
+    ``units``)."""
+    c = frame.content
+    project = env["project"]
+    fs = float(c.get("size") or env.get("font_size") or project.view.font_size)
+    stations = parse_stations(c.get("stations", ""))
+    W, H = _target_mm(target)
+    ax = target.add_axes([12 / W, 9 / H, 1 - 15 / W, 1 - 12 / H])
+    ext = c.get("extent")
+    if c.get("src"):
+        img = image_array(c["src"])
+        if not ext:
+            ext = [0, img.shape[1], 0, img.shape[0]]
+        ax.imshow(img, extent=ext, origin="upper", zorder=0)
+    if ext:
+        ax.set_xlim(ext[0], ext[1])
+        ax.set_ylim(ext[2], ext[3])
+    elif stations:
+        xs, ys = [s[1] for s in stations], [s[2] for s in stations]
+        dx, dy = max(max(xs) - min(xs), 1e-9), max(max(ys) - min(ys), 1e-9)
+        pad = 0.25 * max(dx, dy)
+        ax.set_xlim(min(xs) - pad, max(xs) + pad)
+        ax.set_ylim(min(ys) - pad, max(ys) + pad)
+    ax.set_aspect("equal", adjustable="box", anchor="C")
+    ax.tick_params(labelsize=fs - 2, length=2, pad=1)
+    ax.ticklabel_format(useOffset=False, style="plain")
+    ax.apply_aspect()
+    r = float(c.get("radius") or 8.0)
+    layers = c.get("layers") or ["poles", "contours"]
+    names = {it.name for it in project.items}
+    to_frac = target.transSubfigure.inverted()
+    for name, x, y, dataset in stations:
+        ax.plot([x], [y], marker="o", ms=2.5, color="black", zorder=3)
+        fx, fy = to_frac.transform(ax.transData.transform((x, y)))
+        cx, cy = fx * W, (1 - fy) * H  # the station on the frame, mm from its top-left corner
+        if dataset in names:
+            box = [cx - NET_W / 2 * r, cy - (NET_H - 1.10) * r, NET_W * r, NET_H * r]
+            sub = _place(target, box, W, H)
+            net = FrameStereonetRenderer(sub, keys="none", radius=r)
+            net.draw(project_for(project, {"datasets": [dataset], "layers": layers, "cardinal": False,
+                                           "ticks": False, "center_cross": False, "keys": "none",
+                                           "font_size": max(fs - 3, 4)}))
+        if c.get("labels", True):
+            target.text(fx, fy - (1.10 * r + 1.0) / H, name if dataset in names else f"{name} (?)",
+                        ha="center", va="top", fontsize=fs - 1, transform=target.transSubfigure,
+                        color="black" if dataset in names else "#b2182b")
+    if c.get("north", True):
+        ax.annotate("N", xy=(0.95, 0.97), xytext=(0.95, 0.86), xycoords="axes fraction",
+                    textcoords="axes fraction", ha="center", va="top", fontsize=fs, fontweight="bold",
+                    arrowprops=dict(arrowstyle="-|>", color="black", lw=1.0))
+    scale = float(c.get("scale") or 0.0)
+    if scale > 0:
+        x0, x1 = ax.get_xlim()
+        y0, y1 = ax.get_ylim()
+        xa, ya = x0 + 0.05 * (x1 - x0), y0 + 0.06 * (y1 - y0)
+        ax.plot([xa, xa + scale], [ya, ya], color="black", lw=2.0, solid_capstyle="butt", zorder=4)
+        ax.text(xa + scale / 2, ya + 0.015 * (y1 - y0), f"{scale:g} {c.get('units', '')}".strip(), ha="center",
+                va="bottom", fontsize=fs - 1, zorder=4)
+
+
+# ====================================================================== colour-vision previews
+# Machado, Oliveira & Fernandes (2009), severity 1, applied to linear RGB
+VISION = {
+    "protanopia": np.array([[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216],
+                            [-0.003882, -0.048116, 1.051998]]),
+    "deuteranopia": np.array([[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413],
+                              [-0.011820, 0.042940, 0.968881]]),
+    "tritanopia": np.array([[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602],
+                            [0.004733, 0.691367, 0.303900]]),
+    "greyscale": np.array([[0.2126, 0.7152, 0.0722]] * 3),
+}
+
+
+def simulate_vision(rgba: np.ndarray, mode: str) -> np.ndarray:
+    """An RGBA image (uint8) as seen in greyscale or with a colour-vision
+    deficiency (``VISION``); the alpha is kept."""
+    if mode not in VISION:
+        return rgba
+    rgb = rgba[..., :3].astype(float) / 255.0
+    lin = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+    out = np.clip(lin @ VISION[mode].T, 0.0, 1.0)
+    srgb = np.where(out <= 0.0031308, out * 12.92, 1.055 * out ** (1 / 2.4) - 0.055)
+    res = rgba.copy()
+    res[..., :3] = np.round(srgb * 255.0).astype(np.uint8)
+    return res
+
+
+# ====================================================================== checking a figure
+def check_figure(fig: Figure, env: dict) -> list[dict]:
+    """Problems a journal (or a reader) would find: text and lines too small
+    or too thin (``composition.limits``: the figure's journal), pictures
+    below the resolution, frames off the page or past the margins, frames
+    overlapping, fields not filled, plots with no data, a page higher than the
+    journal allows, a shared scale that cannot be made. Each problem:
+    {"level": "error"|"warning", "frame": id or None, "message": text}."""
+    from matplotlib.collections import Collection
+    from matplotlib.lines import Line2D as _L
+    from matplotlib.patches import Patch
+    from matplotlib.text import Text
+
+    from ..composition import FIELD_RE, limits
+    lim = limits(fig)
+    issues = []
+
+    def add(level, frame, msg):
+        issues.append({"level": level, "frame": frame, "message": msg})
+    pw, ph = fig.page.mm
+    cx, cy, cw, ch = fig.page.content_box()
+    if lim.get("max_height") and ph > lim["max_height"] + 0.05:
+        add("warning", None, _("the page is {h:g} mm high; the journal allows {m:g} mm").format(
+            h=ph, m=lim["max_height"]))
+    widths = list((lim.get("widths") or {}).values())
+    if widths and fig.page.size not in ("A5", "A4", "A3", "A2", "Letter", "Legal", "Tabloid") and \
+            not any(abs(pw - w) < 0.05 for w in widths):
+        add("warning", None, _("the page is {w:g} mm wide; the journal's widths are {ws} mm").format(
+            w=pw, ws=", ".join(f"{w:g}" for w in widths)))
+    env = {**env, "fields": env.get("fields") or host_fields(env["project"], fig)}
+    page = page_figure(fig, env, dpi=72.0)
+    page.canvas.draw()
+    for frame, sub in getattr(page, "_os_frames", []):
+        small = [t for t in sub.findobj(Text) if t.get_visible() and t.get_text().strip()
+                 and t.get_fontsize() < lim["min_font"] - 1e-6]
+        if small:
+            add("warning", frame.id, _("{n} texts smaller than {m:g} pt (the smallest {s:g} pt)").format(
+                n=len(small), m=lim["min_font"], s=min(t.get_fontsize() for t in small)))
+        thin = []
+        for a in sub.findobj(lambda a: isinstance(a, (_L, Collection, Patch))):
+            if not a.get_visible():
+                continue
+            if isinstance(a, _L):
+                if a.get_linestyle() not in ("None", "", " ") and 0 < a.get_linewidth() < lim["min_line"] - 1e-6:
+                    thin.append(a.get_linewidth())
+            elif isinstance(a, Collection):
+                ec = a.get_edgecolor()
+                lws = np.atleast_1d(a.get_linewidths())
+                if len(ec) and np.max(np.asarray(ec)[:, 3]) > 0:
+                    thin += [w for w in lws if 0 < w < lim["min_line"] - 1e-6]
+            else:
+                ec = a.get_edgecolor()
+                if ec[3] > 0 and a.get_fill() is not None and 0 < a.get_linewidth() < lim["min_line"] - 1e-6:
+                    thin.append(a.get_linewidth())
+        if thin:
+            add("warning", frame.id, _("{n} lines thinner than {m:g} pt (the thinnest {s:g} pt)").format(
+                n=len(thin), m=lim["min_line"], s=min(thin)))
+    for f in fig.frames:
+        if f.hidden:
+            continue
+        x, y, w, h = f.box
+        if x < -0.05 or y < -0.05 or x + w > pw + 0.05 or y + h > ph + 0.05:
+            add("error", f.id, _("the frame reaches past the page's edge"))
+        elif x < cx - 0.05 or y < cy - 0.05 or x + w > cx + cw + 0.05 or y + h > cy + ch + 0.05:
+            add("warning", f.id, _("the frame reaches into the margins"))
+        if f.kind == "image" and f.content.get("src"):
+            try:
+                ih, iw = image_array(f.content["src"]).shape[:2]
+            except (OSError, ValueError):
+                add("error", f.id, _("the image cannot be read"))
+                continue
+            fit = f.content.get("fit", "contain")
+            # pixels per mm as printed: "contain" scales the image to fit (the larger ratio), "cover" and
+            # "fill" stretch it at least to the frame along both axes (the smaller one limits)
+            px_per_mm = max(iw / w, ih / h) if fit == "contain" else min(iw / w, ih / h)
+            dpi = px_per_mm * 25.4
+            if dpi < lim["min_dpi"] - 0.5:
+                add("warning", f.id, _("the image prints at {d:.0f} dpi (at least {m:g} wanted)").format(
+                    d=dpi, m=lim["min_dpi"]))
+        texts = []
+        if f.kind == "text":
+            texts.append(str(f.content.get("md", "")))
+        if f.kind == "table":
+            texts += [str(f.content.get("title", "")), str(f.content.get("note", ""))]
+        for s in texts:
+            filled = fill_fields(s, fig, f, env["fields"])
+            left = [m.group(0) for m in FIELD_RE.finditer(re.sub(r"\$[^$]*\$", "", filled))]
+            if left:
+                add("warning", f.id, _("fields not filled: {f}").format(f=", ".join(left)))
+        if f.kind == "plot":
+            src = FIGURE_SOURCES.get(f.content.get("source", ""))
+            if src is None:
+                add("error", f.id, _("unknown plot {key!r}").format(key=f.content.get("source")))
+            elif src.data_options and not any(it.visible for it in project_for(env["project"], f.content).items):
+                add("warning", f.id, _("the plot shows no data"))
+    solid = [f for f in fig.frames if not f.hidden and f.kind in ("plot", "key", "table", "image", "map")]
+    for i, a in enumerate(solid):
+        for b in solid[i + 1:]:
+            ox = min(a.box[0] + a.box[2], b.box[0] + b.box[2]) - max(a.box[0], b.box[0])
+            oy = min(a.box[1] + a.box[3], b.box[1] + b.box[3]) - max(a.box[1], b.box[1])
+            if ox > 1 and oy > 1:
+                add("warning", a.id, _("overlaps {other}").format(other=b.id))
+    for name in shared_problems(fig, env["project"]):
+        add("warning", None, _("the shared scale {name!r} mixes counting methods: each net keeps its own").format(
+            name=name))
+    return issues
+
+
 # ====================================================================== frames and pages
+def _plot_options(frame: Frame, env: dict) -> dict:
+    """A plot frame's options as drawn: the figure's type size and the levels
+    of its shared scale filled in."""
+    opts = dict(frame.content)
+    if not opts.get("font_size") and env.get("font_size"):
+        opts["font_size"] = env["font_size"]
+    share = opts.get("share")
+    if share and share in (env.get("shared") or {}):
+        opts["contour_levels"] = env["shared"][share]
+    return opts
+
+
+def _with_shared(fig: Figure, env: dict) -> dict:
+    if "shared" not in env:
+        env = {**env, "shared": shared_levels(fig, env["project"])}
+    return env
+
+
 def draw_frame(target, frame: Frame, fig: Figure, env: dict) -> None:
     """Draw one frame on a figure-like ``target`` covering exactly its box.
     ``env``: {"project": Project, "fields": host fields, "font_size": the
@@ -665,10 +1057,7 @@ def draw_frame(target, frame: Frame, fig: Figure, env: dict) -> None:
             target.text(0.5, 0.5, _("unknown plot {key!r}").format(key=frame.content.get("source")),
                         ha="center", va="center", color="#b2182b")
         else:
-            opts = dict(frame.content)
-            if not opts.get("font_size") and env.get("font_size"):
-                opts["font_size"] = env["font_size"]
-            src.draw(target, env["project"], opts)
+            src.draw(target, env["project"], _plot_options(frame, env))
     elif kind == "text":
         _draw_text(target, frame, fig, env)
     elif kind == "key":
@@ -677,6 +1066,8 @@ def draw_frame(target, frame: Frame, fig: Figure, env: dict) -> None:
         _draw_table(target, frame, fig, env)
     elif kind == "image":
         _draw_image(target, frame, fig, env)
+    elif kind == "map":
+        _draw_map(target, frame, fig, env)
     else:  # a kind of another compo host: kept, shown as such
         target.text(0.5, 0.5, _("{kind} (not drawn by OpenStereo)").format(kind=kind), ha="center",
                     va="center", color="#737373", fontsize=7)
@@ -692,7 +1083,8 @@ def frame_figure(frame: Frame, fig: Figure, env: dict, dpi: float = 100.0) -> Mp
     out.patch.set_alpha(0.0)
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     FigureCanvasAgg(out)
-    draw_frame(out, frame, fig, {**env, "font_size": env.get("font_size", fig.font_size)})
+    env = _with_shared(fig, {**env, "font_size": env.get("font_size", fig.font_size)})
+    draw_frame(out, frame, fig, env)
     return out
 
 
@@ -714,13 +1106,14 @@ def page_figure(fig: Figure, env: dict, dpi: float = 100.0, canvas=None) -> MplF
     """The whole page: every visible frame at its box, back to front.
     ``canvas``: the canvas class whose renderer measures the text (default
     Agg; the PGF export measures with LaTeX, which typesets it)."""
-    env = {**env, "font_size": env.get("font_size", fig.font_size)}
+    env = _with_shared(fig, {**env, "font_size": env.get("font_size", fig.font_size)})
     pw, ph = fig.page.mm
     page = MplFigure(figsize=(pw * MM, ph * MM), dpi=dpi)
     page.patch.set_facecolor("white")
     if canvas is None:
         from matplotlib.backends.backend_agg import FigureCanvasAgg as canvas
     canvas(page)
+    frames = []
     for f in fig.frames:
         if f.hidden:
             continue
@@ -733,6 +1126,8 @@ def page_figure(fig: Figure, env: dict, dpi: float = 100.0, canvas=None) -> MplF
         clipped = (x0, y0, x1, y1) != (x, y, x + w, y + h)
         sub = _place(page, [x0, y0, x1 - x0, y1 - y0] if clipped else [x, y, w, h], pw, ph)
         draw_frame(sub, f, fig, env)
+        frames.append((f, sub))
+    page._os_frames = frames  # (frame, subfigure): what check_figure inspects
     return page
 
 
@@ -793,11 +1188,11 @@ def embed_in_pdf(path: str | Path, name: str, data: bytes, description: str = ""
     path.write_bytes(bytes(out))
 
 
-def figure_from_pdf(path: str | Path) -> Figure | None:
-    """The figure an exported PDF carries (None when it carries none)."""
-    pdf = Path(path).read_bytes()
-    for m in re.finditer(rb"/F\s*\(" + re.escape(ATTACHMENT.encode()) + rb"\).*?/EF\s*<<\s*/F\s+(\d+)\s+0\s+R",
-                         pdf, re.S):
+ATLAS = "figures.compo.json"
+
+
+def _pdf_attachment(pdf: bytes, name: str) -> bytes | None:
+    for m in re.finditer(rb"/F\s*\(" + re.escape(name.encode()) + rb"\).*?/EF\s*<<\s*/F\s+(\d+)\s+0\s+R", pdf, re.S):
         num = int(m.group(1))
         objs = list(re.finditer(rb"(?:^|\n)%d 0 obj\s*<<(.*?)>>\s*stream\r?\n" % num, pdf, re.S))
         if not objs:
@@ -808,8 +1203,69 @@ def figure_from_pdf(path: str | Path) -> Figure | None:
         if b"/FlateDecode" in o.group(1):
             import zlib
             raw = zlib.decompress(raw)
-        return Figure.from_dict(json.loads(raw.decode("utf-8")))
+        return raw
     return None
+
+
+def figure_from_pdf(path: str | Path) -> Figure | None:
+    """The figure an exported PDF carries (None when it carries none; an
+    atlas: its first figure)."""
+    figs = figures_from_pdf(path)
+    return figs[0] if figs else None
+
+
+def figures_from_pdf(path: str | Path) -> list[Figure]:
+    """The figures a PDF exported by OpenStereo carries: one, or all the
+    pages of an atlas."""
+    pdf = Path(path).read_bytes()
+    raw = _pdf_attachment(pdf, ATTACHMENT)
+    if raw is not None:
+        return [Figure.from_dict(json.loads(raw.decode("utf-8")))]
+    raw = _pdf_attachment(pdf, ATLAS)
+    if raw is not None:
+        return [Figure.from_dict(d) for d in json.loads(raw.decode("utf-8"))["figures"]]
+    return []
+
+
+def export_atlas(figs: list[Figure], project, path: str | Path, header: str = "",
+                 footer: str = "{page} / {pages}", without_caption: bool = False, embed: bool = True) -> Path:
+    """Several figures as the pages of one PDF (a supplement): ``{page}`` and
+    ``{pages}`` filled, ``{fig}`` numbered on across the pages, a ``header``
+    and a ``footer`` (text frame markup with fields) centred in each page's
+    top and bottom margins. The PDF carries all the figures
+    (``figures.compo.json``)."""
+    from matplotlib.backends.backend_pdf import PdfPages
+
+    from ..composition import caption_number
+    path = Path(path)
+    offset = 0
+    with PdfPages(path, metadata={"Title": figs[0].title if figs else "", "Creator": "OpenStereo"}) as pp:
+        for k, fig0 in enumerate(figs, 1):
+            fig = _without_caption(fig0) if without_caption else fig0
+            fields = dict(host_fields(project, fig))
+            fields.update({
+                "page": lambda arg, f, k=k: k,
+                "pages": lambda arg, f: len(figs),
+                "fig": lambda arg, f, fig=fig, off=offset: off + (caption_number(fig, f) if f is not None else 1),
+            })
+            env = {"project": project, "fields": fields}
+            page = page_figure(fig, env, dpi=72.0)
+            pw, ph = fig.page.mm
+            t, r, b, l = fig.page.margins
+            for md, box in ((header, [l, 0.5, pw - l - r, max(t - 1.0, 3.0)]),
+                            (footer, [l, ph - b + 0.8, pw - l - r, max(b - 1.0, 3.0)])):
+                if md:
+                    run = Frame("_running", "text", box, {"md": md, "size": 7.0, "align": "center"})
+                    _draw_text(_place(page, box, pw, ph), run, fig, {**env, "font_size": 7.0})
+            pp.savefig(page)
+            offset += sum(1 for f in fig.frames if f.kind == "text" and "{fig" in str(f.content.get("md", ""))
+                          and not f.hidden)
+    if embed:
+        embed_in_pdf(path, ATLAS, json.dumps({"format": "compo-atlas", "version": 1,
+                                              "figures": [f.to_dict() for f in figs]},
+                                             ensure_ascii=False).encode("utf-8"),
+                     "OpenStereo figures (compo documents): open them again in OpenStereo's Figures tab")
+    return path
 
 
 def tex_safe(s: str) -> str:
@@ -884,10 +1340,17 @@ def export_figure(fig: Figure, env: dict, path: str | Path, dpi: float = 300.0, 
 
 def read_figure_file(path: str | Path) -> Figure:
     """A figure from a ``.compo.json`` file or a PDF exported by OpenStereo."""
+    figs = read_figures_file(path)
+    return figs[0]
+
+
+def read_figures_file(path: str | Path) -> list[Figure]:
+    """The figures of a ``.compo.json`` file or of a PDF exported by
+    OpenStereo (an atlas carries several)."""
     path = Path(path)
     if path.suffix.lower() == ".pdf":
-        fig = figure_from_pdf(path)
-        if fig is None:
+        figs = figures_from_pdf(path)
+        if not figs:
             raise ValueError(f"{path.name} carries no OpenStereo figure")
-        return fig
-    return Figure.from_dict(json.loads(path.read_text(encoding="utf-8")))
+        return figs
+    return [Figure.from_dict(json.loads(path.read_text(encoding="utf-8")))]

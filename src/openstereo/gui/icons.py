@@ -143,6 +143,11 @@ SVG = {
     # small multiples: a grid of nets
     "multiples": f'<circle cx="7" cy="7" r="4" {_S}/><circle cx="17" cy="7" r="4" {_S}/>'
                  f'<circle cx="7" cy="17" r="4" {_S}/><circle cx="17" cy="17" r="4" {_S}/>',
+    # a map: a folded map with two small nets
+    "add_map": f'<path d="M3 6 L9 4 L15 6 L21 4 L21 18 L15 20 L9 18 L3 20 Z" {_S}/>'
+               f'<circle cx="8" cy="10" r="2.4" {_S}/><circle cx="15.5" cy="13" r="2.4" {_S}/>',
+    # check: a tick in a circle
+    "check": f'<circle cx="12" cy="12" r="9" {_S}/><path d="M7.5 12.5 L10.5 15.5 L16.5 8.5" {_S}/>',
     # fit the page in the window: four corners
     "zoom_fit": f'<path d="M4 9 L4 4 L9 4 M15 4 L20 4 L20 9 M20 15 L20 20 L15 20 M9 20 L4 20 L4 15" {_S}/>',
     "toggle_visibility": f'<path d="M2 12 Q12 3 22 12 Q12 21 2 12 Z" {_S}/><path d="M12 8.8 A3.2 3.2 0 0 1 12 15.2 Z" '

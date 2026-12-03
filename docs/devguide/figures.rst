@@ -116,6 +116,70 @@ writes the figure alone, to exchange with the GCU tools. Templates are
 ``.compo.json`` files marked ``"template": true``, kept in the user's data
 folder (``figure-templates``); four built-in layouts come with the program.
 
+Shared scales, marks and maps
+-----------------------------
+
+**Shared contour scales.** Stereonet frames whose ``share`` names the same
+scale get the same contour levels (``shared_levels``: from the first contour
+layer's settings, zero or minimum to the largest maximum of all their
+densities), so equal colours mean equal densities across the frames; a key
+of one of them reads "MUD, shared scale". Small multiples share one scale.
+Frames counting by different methods cannot share (the check says so).
+
+**Marks** (``content.marks`` of a stereonet frame, ``parse_marks``): one a
+line, ``plane 120/40 S0``, ``pole N30E/40SE``, ``line 30/090 Fold axis`` (or
+``090->30``), ``cone 30/090 15``; a ``#rrggbb`` colour and a label are
+optional. They are pinned to the sphere: they follow the frame's projection,
+hemisphere and rotation, so a regenerated figure needs no touching up.
+
+**Map frames** (``kind: "map"``): ``stations`` (name, x, y and the dataset
+drawn there; tab-, ``;``- or space-separated), an optional georeferenced
+image (``src``, ``extent`` = [x0, x1, y0, y1]), and at each station a small
+net (``radius`` mm, ``layers``), its name, a north arrow and a scale bar
+(``scale``, ``units``). Datasets keep no coordinates, so the stations table
+says where each one goes.
+
+Checking and previews
+---------------------
+
+``check_figure`` lists what a journal would object to: text smaller and
+lines thinner than the limits, pictures below the resolution, frames off the
+page or in the margins, overlapping frames, fields left unfilled, plots with
+no data, a page taller or of another width than the journal's. The limits
+come from the figure's journal (``composition.JOURNALS``: column widths,
+maximum height, minimum type and line sizes, resolution; the page form's
+*Journal*) and ``props`` ``min_font``, ``min_line``, ``min_dpi``. In the
+editor: *Check* (double-click a line to select its frame); on the command
+line ``openstereo figures PROJECT --check`` prints one problem a line and
+exits with 1 when there are errors, for a paper's build.
+
+The editor previews the page in greyscale (print) or as seen with
+deuteranopia, protanopia or tritanopia (``simulate_vision``: Machado et al.
+2009, in linear RGB); exports keep the colours.
+
+Several pages
+-------------
+
+``export_atlas`` writes figures as the pages of one PDF (a supplement):
+``{page}``/``{pages}`` filled, ``{fig}`` numbered on across the pages, a
+header and a footer in the margins (``--atlas``, ``--header``, ``--footer``
+on the command line; *All the figures, one a page* in Export). The PDF
+carries all the figures (``figures.compo.json``) and opens again as figures.
+
+The editor's rulers and the clipboard
+-------------------------------------
+
+Millimetre rulers along the top and left of the page shade the selection's
+extent; a drag out of a ruler makes a guide (half-millimetre steps, or the
+grid when it snaps; Alt: free), a drag moves it and a drag back to its ruler
+removes it; right-click a ruler to clear them. Guides are ``page.guides`` and
+never print. A moved frame also snaps to **equal spacing**: a gap that already
+exists between neighbours of its row or column, or centred between two.
+Ctrl+Alt+arrows align left/right/top/bottom, Ctrl+Alt+H/V the centres,
+Ctrl+Alt+Shift+H/V distribute. Ctrl+C copies the selection as frames (to
+paste in a figure) and as a picture (PNG at 300 dpi and SVG) for other
+programs; Ctrl+V pastes frames, a picture (as an image frame) or text.
+
 Without a window, and LaTeX
 ---------------------------
 

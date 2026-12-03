@@ -2,6 +2,7 @@
 import datetime as dt
 import json
 import os
+import re
 
 import numpy as np
 import pytest
@@ -599,6 +600,233 @@ def test_figures_tab_round_two(three_sets, tmp_path):
         P.open_figure(pdf)
         assert len(w.ctl.project.figures) == 3 and P.fig.to_dict()["frames"] == \
             w.ctl.project.figures[1].to_dict()["frames"]
+    finally:
+        w.ctl.modified = False
+        w.close()
+
+
+# ====================================================================== round 3: scales, marks, maps, checks
+@pytest.fixture
+def contoured(three_sets):
+    for it in three_sets.items:
+        it.visible = True
+        for lyr in it.layers:
+            if lyr.kind == "contours":
+                lyr.visible = True
+    return three_sets
+
+
+def test_shared_scale(contoured):
+    from openstereo.plotting.composition import frame_figure, host_fields, shared_levels, shared_problems
+    p = contoured
+    fig = new_figure()
+    a = fig.add("plot", [0, 0, 60, 60], {"source": "stereonet", "datasets": ["NE"], "share": "s"})
+    b = fig.add("plot", [62, 0, 60, 60], {"source": "stereonet", "datasets": ["W"], "share": "s"})
+    fig.add("plot", [0, 62, 60, 60], {"source": "stereonet", "datasets": ["S"]})  # its own scale
+    levels = shared_levels(fig, p)["s"]
+    from openstereo.project import GRID_DETAIL
+    st = p.items[0].layers[[lyr.kind for lyr in p.items[0].layers].index("contours")].style
+    maxima = [it.data.density(st.method, GRID_DETAIL[st.grid], **st.density_kwargs()).maximum
+              for it in (p.items[0], p.items[2])]
+    assert levels[0] == 0.0 and levels[-1] >= max(maxima) - 1e-9  # covers both nets
+    env = {"project": p, "fields": host_fields(p, fig)}
+
+    def drawn_levels(frame):
+        mf = frame_figure(frame, fig, env, dpi=40)
+        from matplotlib.contour import ContourSet
+        cs = [a_ for a_ in mf.axes[0].get_children() if isinstance(a_, ContourSet)]
+        from matplotlib.collections import Collection
+        if cs:
+            return list(cs[0].levels)
+        arts = [c for c in mf.axes[0].get_children() if isinstance(c, Collection) and getattr(c, "_os_levels", None)]
+        return list(arts[0]._os_levels) if arts else None
+    assert shared_problems(fig, p) == []
+    from openstereo.plotting.composition import _plot_options
+    env2 = {**env, "shared": shared_levels(fig, p)}
+    assert _plot_options(a, env2)["contour_levels"] == _plot_options(b, env2)["contour_levels"] == levels
+    assert "contour_levels" not in _plot_options(fig.frames[2], env2)
+    # the frames' own copies of the layers say so; the project's are untouched
+    from openstereo.plotting.composition import project_for
+    q = project_for(p, _plot_options(a, env2))
+    cst = [lyr for lyr in q.items[0].layers if lyr.kind == "contours"][0].style
+    assert cst.levels == "custom" and st.levels != "custom"
+    # mixed counting methods: no shared scale
+    from dataclasses import replace
+    cl = [lyr for lyr in p.items[2].layers if lyr.kind == "contours"][0]
+    cl.style = replace(cl.style, method="kamb")
+    assert shared_problems(fig, p) == ["s"]
+
+
+def test_marks():
+    from openstereo.plotting.composition import parse_marks
+    m = parse_marks("plane 120/40 Bedding S0\npole N30E/40SE #c0392b\n% a comment\n\nline 30/090 Fold axis\n"
+                    "line 090->30\ncone 30/090 15 #123456 Cone")
+    assert [x["kind"] for x in m] == ["plane", "pole", "line", "line", "cone"]
+    assert (m[0]["a"], m[0]["b"], m[0]["label"]) == (120.0, 40.0, "Bedding S0")
+    assert m[1]["color"] == "#c0392b" and m[1]["a"] == pytest.approx(120.0)  # N30E/40SE: dip direction 120
+    assert (m[2]["a"], m[2]["b"]) == (90.0, 30.0) and (m[3]["a"], m[3]["b"]) == (90.0, 30.0)
+    assert m[4]["half"] == 15.0 and m[4]["label"] == "Cone"
+    for bad in ("plane", "spiral 1/2", "plane abc", "cone 30/090"):
+        with pytest.raises(ValueError):
+            parse_marks(bad)
+
+
+def test_marks_follow_the_view(project):
+    from openstereo.plotting.composition import frame_figure
+    fig = new_figure()
+    f = fig.add("plot", [0, 0, 60, 60], {"source": "stereonet", "keys": "none", "marks": "line 0/090 E end"})
+    env = env_of(project)
+
+    def mark_xy(frame):
+        mf = frame_figure(frame, fig, env, dpi=40)
+        lines = [ln for ln in mf.axes[0].lines if ln.get_marker() == "^"]
+        return lines[0].get_xydata()[0]
+    assert mark_xy(f) == pytest.approx([1.0, 0.0], abs=1e-6)  # horizontal, toward east: on the primitive, right
+    f.content["hemisphere"] = "upper"
+    assert mark_xy(f)[0] == pytest.approx(-1.0, abs=1e-6)  # seen from above: on the left
+
+
+def test_map_frame(contoured):
+    from openstereo.plotting.composition import frame_figure, parse_stations
+    assert parse_stations("name\tx\ty\nNE\t1\t2\nW;3;4;S\n5 6 7") == [
+        ("NE", 1.0, 2.0, "NE"), ("W", 3.0, 4.0, "S"), ("5", 6.0, 7.0, "5")]
+    with pytest.raises(ValueError):
+        parse_stations("A 1 2\nB x y")
+    fig = new_figure()
+    f = fig.add("map", [0, 0, 120, 80], {"stations": "NE 0 0\nS 1000 500\nnowhere 400 400", "radius": 8,
+                                         "scale": 500, "units": "m"})
+    mf = frame_figure(f, fig, env_of(contoured), dpi=40)
+    assert len(mf.subfigs) == 2  # one net per station with a dataset
+    labels = [t.get_text() for t in mf.texts]
+    assert "NE" in labels and "nowhere (?)" in labels
+    assert any(t.get_text() == "500 m" for t in mf.axes[0].texts)
+
+
+def test_simulate_vision():
+    from openstereo.plotting.composition import simulate_vision
+    img = np.zeros((1, 3, 4), np.uint8)
+    img[0, 0] = [220, 30, 30, 255]  # red
+    img[0, 1] = [30, 160, 30, 255]  # green
+    img[0, 2] = [30, 30, 220, 128]  # blue, half transparent
+    g = simulate_vision(img, "greyscale")
+    assert (g[..., 0] == g[..., 1]).all() and (g[..., 1] == g[..., 2]).all() and g[0, 2, 3] == 128
+    d = simulate_vision(img, "deuteranopia").astype(int)
+    assert abs(d[0, 0, 0] - d[0, 1, 0]) < abs(int(img[0, 0, 0]) - int(img[0, 1, 0]))  # red and green converge
+    assert (simulate_vision(img, "") == img).all()
+
+
+def test_check_figure(project, tmp_path):
+    from matplotlib.image import imsave
+    from openstereo.composition import limits
+    from openstereo.plotting.composition import check_figure, image_src
+    fig = new_figure(height=120)
+    fig.props["journal"] = "elsevier"
+    assert limits(fig)["max_height"] == 240 and limits(fig)["min_font"] == 6.0
+    fig.props["min_font"] = 7
+    assert limits(fig)["min_font"] == 7.0
+    fig.add("plot", [5, 5, 80, 80], {"source": "stereonet", "keys": "none"})
+    fig.add("plot", [60, 5, 60, 60], {"source": "stereonet", "datasets": ["nothing"]})  # overlaps, empty
+    fig.add("text", [5, 90, 50, 10], {"md": "tiny {nope}", "size": 4})
+    fig.add("text", [150, 110, 60, 20], {"md": "off the page"})
+    imsave(tmp_path / "small.png", np.zeros((20, 20, 3)))
+    fig.add("image", [100, 70, 40, 40], {"src": image_src(tmp_path / "small.png")})
+    issues = check_figure(fig, env_of(project))
+    by = {(i["frame"], i["message"].split()[0]) for i in issues}
+    msgs = " | ".join(f"{i['frame']}: {i['message']}" for i in issues)
+    assert ("text-1", "1") in by or any(i["frame"] == "text-1" and "smaller than 7" in i["message"] for i in issues), msgs
+    assert any(i["frame"] == "text-1" and "{nope}" in i["message"] for i in issues), msgs
+    assert any(i["frame"] == "text-2" and i["level"] == "error" for i in issues), msgs
+    assert any(i["frame"] == "plot-1" and "overlaps plot-2" in i["message"] for i in issues), msgs
+    assert any(i["frame"] == "plot-2" and "no data" in i["message"] for i in issues), msgs
+    assert any(i["frame"] == "image-1" and "dpi" in i["message"] for i in issues), msgs
+    fig.page.height = 260
+    assert any(i["frame"] is None and "240" in i["message"] for i in check_figure(fig, env_of(project)))
+    clean = new_figure(height=90)
+    clean.add("plot", [5, 5, 80, 80], {"source": "stereonet", "keys": "none"})
+    assert [i for i in check_figure(clean, env_of(project)) if i["level"] == "error"] == []
+
+
+def test_equal_spacing_snap():
+    fig = new_figure(height=60)
+    fig.page.grid["snap"] = False
+    fig.add("plot", [10, 10, 20, 20])
+    fig.add("plot", [40, 10, 20, 20])  # a 10 mm gap
+    box, guides = snap_box([71.5, 12, 20, 20], fig, tol=2.0)
+    assert box[0] == pytest.approx(70.0)  # the same 10 mm gap after the second frame
+    fig.add("plot", [100, 10, 20, 20])
+    box, _g = snap_box([69, 40, 20, 20], fig, tol=2.0)  # another row: no gap snapping there
+    assert box[0] == pytest.approx(69.0) or box[0] != pytest.approx(70.0)
+
+
+def test_atlas(project, tmp_path):
+    import shutil
+    import subprocess
+    from openstereo.plotting.composition import export_atlas, figures_from_pdf, read_figures_file
+    f1 = new_figure("One", height=60)
+    f1.add("plot", [5, 5, 50, 50], {"source": "stereonet", "keys": "none"})
+    f1.add("text", [60, 5, 100, 10], {"md": "**Figure {fig}.** first"})
+    f2 = new_figure("Two", height=60)
+    f2.add("text", [5, 5, 100, 10], {"md": "**Figure {fig}.** second, page {page} of {pages}"})
+    pdf = export_atlas([f1, f2], project, tmp_path / "atlas.pdf", header="{title}")
+    data = pdf.read_bytes()
+    assert len(re.findall(rb"/Type\s*/Page\b(?!s)", data)) == 2
+    back = figures_from_pdf(pdf)
+    assert [f.title for f in back] == ["One", "Two"] and len(read_figures_file(pdf)) == 2
+    if shutil.which("pdftotext"):
+        txt = subprocess.run(["pdftotext", str(pdf), "-"], capture_output=True, text=True).stdout
+        flat = re.sub(r"\s+", "", txt)  # (pdftotext does not keep the gaps between separately drawn words)
+        assert "Figure2.second,page2of2" in flat and "1/2" in flat and "2/2" in flat and "One" in txt
+
+
+def test_figures_tab_round_three(contoured, tmp_path):
+    pytest.importorskip("PySide6")
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QMessageBox
+    app = QApplication.instance() or QApplication([])
+    QMessageBox.warning = staticmethod(lambda *a, **k: None)
+    from openstereo.gui.main_window import MainWindow
+    w = MainWindow()
+    try:
+        w.resize(1300, 850)
+        w.show()
+        for it in contoured.items:
+            w.ctl.add_item(it.name, it.data)
+        app.processEvents()
+        w.show_panel("figures")
+        P = w.figures
+        net = P.add_plot("stereonet")
+        made = P.small_multiples(net.id, ["NE", "S"], cols=2)
+        shares = {P.fig.frame(i).content.get("share") for i in made if P.fig.frame(i).kind == "plot"}
+        assert len(shares) == 1 and None not in shares
+        m = P.add_map()
+        assert m.kind == "map" and "draft" in m.content
+        for mode in range(P.preview.count()):
+            P.preview.setCurrentIndex(mode)
+            P.render_frames()
+        assert all(P.items[f.id].image is not None for f in P.fig.frames if not f.hidden)
+        assert isinstance(P.check(), list)
+        # a guide dragged out of the left ruler, at x = 50 mm
+        app.processEvents()
+        v = P.view
+        target = v.mapFromScene(50.2, 40)
+        QTest.mousePress(v.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(5, 300))
+        QTest.mouseMove(v.viewport(), target)
+        QTest.mouseRelease(v.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, target)
+        assert P.fig.page.guides["x"] and abs(P.fig.page.guides["x"][-1] - 50) <= 1.0
+        # copy and paste the frames
+        P.select(made[:2])
+        n = len(P.fig.frames)
+        P.copy_selected()
+        P.paste()
+        assert len(P.fig.frames) == n + 2
+        # an atlas opens as figures
+        from openstereo.plotting.composition import export_atlas
+        P.new_from_builtin("one_column")
+        pdf = export_atlas(w.ctl.project.figures, w.ctl.project, tmp_path / "a.pdf")
+        before = len(w.ctl.project.figures)
+        P.open_figure(pdf)
+        assert len(w.ctl.project.figures) == 2 * before
     finally:
         w.ctl.modified = False
         w.close()

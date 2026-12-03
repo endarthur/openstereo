@@ -17,6 +17,18 @@ msgstr ""
 msgid "2 columns"
 msgstr ""
 
+#: composition.py
+msgid "Any journal"
+msgstr ""
+
+#: composition.py
+msgid "Elsevier"
+msgstr ""
+
+#: composition.py
+msgid "Springer"
+msgstr ""
+
 #: composition.py gui/composition.py
 #, python-brace-format
 msgid "**Figure {fig}.** Poles of {n} measurements ({datasets}), {projection} net, {hemisphere}."
@@ -256,6 +268,10 @@ msgid "drawing…"
 msgstr ""
 
 #: gui/composition.py
+msgid "Clear the guides"
+msgstr ""
+
+#: gui/composition.py
 msgid "Duplicate"
 msgstr ""
 
@@ -400,6 +416,14 @@ msgid "Add an image (a photograph, a map)"
 msgstr ""
 
 #: gui/composition.py
+msgid "Map"
+msgstr ""
+
+#: gui/composition.py
+msgid "Add a map: small nets at the stations' coordinates, over a map image or plain axes"
+msgstr ""
+
+#: gui/composition.py
 msgid "Text"
 msgstr ""
 
@@ -457,6 +481,38 @@ msgstr ""
 
 #: gui/composition.py
 msgid "Repeat the selected plot once per dataset, in a grid"
+msgstr ""
+
+#: gui/composition.py
+msgid "Check"
+msgstr ""
+
+#: gui/composition.py
+msgid "Check the figure for a journal: type and line sizes, image resolution, frames off the page or overlapping, empty fields"
+msgstr ""
+
+#: gui/composition.py
+msgid "Colours"
+msgstr ""
+
+#: gui/composition.py
+msgid "Greyscale (print)"
+msgstr ""
+
+#: gui/composition.py
+msgid "Deuteranopia"
+msgstr ""
+
+#: gui/composition.py
+msgid "Protanopia"
+msgstr ""
+
+#: gui/composition.py
+msgid "Tritanopia"
+msgstr ""
+
+#: gui/composition.py
+msgid "Preview the page as printed in greyscale or as seen with a colour-vision deficiency (the screen only; exports keep the colours)"
 msgstr ""
 
 #: gui/composition.py
@@ -519,6 +575,36 @@ msgid "Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif *.webp)"
 msgstr ""
 
 #: gui/composition.py
+msgid "station\tx\ty\tdataset"
+msgstr ""
+
+#: gui/composition.py
+msgid "Check the figure"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "Nothing to report for {journal}."
+msgstr ""
+
+#: gui/composition.py
+msgid "page"
+msgstr ""
+
+#: gui/composition.py
+msgid "Double-click a line to select its frame."
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "{n} frames copied (as frames and as a picture)"
+msgstr ""
+
+#: gui/composition.py gui/main_window.py
+msgid "pasted"
+msgstr ""
+
+#: gui/composition.py
 msgid "Select two frames or more to align them."
 msgstr ""
 
@@ -549,6 +635,11 @@ msgstr ""
 
 #: gui/composition.py
 #, python-brace-format
+msgid "Shared scales: {err}"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
 msgid "Frame {id} could not be drawn: {err}"
 msgstr ""
 
@@ -569,6 +660,11 @@ msgstr ""
 #: gui/composition.py
 #, python-brace-format
 msgid "image {name}"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "map, {n} stations"
 msgstr ""
 
 #: gui/composition.py
@@ -658,6 +754,31 @@ msgstr ""
 
 #: gui/composition.py
 msgid "Net radius"
+msgstr ""
+
+#: gui/composition.py
+msgid "its own"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "a new one ({n})"
+msgstr ""
+
+#: gui/composition.py
+msgid "Nets on one shared scale get the same contour levels and colours, so equal colours mean equal densities (small multiples share one)"
+msgstr ""
+
+#: gui/composition.py
+msgid "Contour scale"
+msgstr ""
+
+#: gui/composition.py
+msgid "Marks pinned to the sphere, one a line: plane DD/D, pole DD/D, line P/T (or T->P), cone P/T angle; then a colour (#rrggbb) and a label, both optional. They follow the projection, hemisphere and rotation."
+msgstr ""
+
+#: gui/composition.py
+msgid "Marks"
 msgstr ""
 
 #: gui/composition.py project.py
@@ -821,11 +942,75 @@ msgid "Replace the image"
 msgstr ""
 
 #: gui/composition.py
+msgid "One station a line: name, x, y and the dataset drawn there (default: the dataset of the station's name), separated by tabs (paste from a spreadsheet), ';' or spaces. x and y in the map's units (metres, degrees)."
+msgstr ""
+
+#: gui/composition.py
+msgid "Stations"
+msgstr ""
+
+#: gui/composition.py
+msgid "List the datasets (then type their x and y)"
+msgstr ""
+
+#: gui/composition.py
+msgid "x min, x max, y min, y max (empty: around the stations)"
+msgstr ""
+
+#: gui/composition.py
+msgid "Extent"
+msgstr ""
+
+#: gui/composition.py
+msgid "Map image…"
+msgstr ""
+
+#: gui/composition.py
+msgid "Replace the map image…"
+msgstr ""
+
+#: gui/composition.py
+msgid "Map image"
+msgstr ""
+
+#: gui/composition.py
+msgid "No image"
+msgstr ""
+
+#: gui/composition.py
+msgid "Nets draw"
+msgstr ""
+
+#: gui/composition.py
+msgid "Scale bar"
+msgstr ""
+
+#: gui/composition.py
+msgid "Units"
+msgstr ""
+
+#: gui/composition.py
+msgid "North arrow"
+msgstr ""
+
+#: gui/composition.py
+msgid "Station names"
+msgstr ""
+
+#: gui/composition.py
 msgid "Page"
 msgstr ""
 
 #: gui/composition.py
 msgid "No frame selected: these are the page's settings. Click a frame (or pick it in the list above) to see its own."
+msgstr ""
+
+#: gui/composition.py
+msgid "Its column widths in Size, and what Check asks for (widths and heights from the publishers' artwork guides; check your journal's)"
+msgstr ""
+
+#: gui/composition.py
+msgid "Journal"
 msgstr ""
 
 #: gui/composition.py
@@ -895,11 +1080,47 @@ msgid "Drag frames to move them, the handles to resize (Shift keeps the shape, A
 msgstr ""
 
 #: gui/composition.py
-msgid "Export the figure"
+msgid "PDF (*.pdf)"
 msgstr ""
 
 #: gui/composition.py
-msgid "PDF (*.pdf);;SVG (*.svg);;EPS (*.eps);;PNG, 300 dpi (*.png);;TIFF, 300 dpi (*.tif);;Figure (*.compo.json);;PDF without the caption, for LaTeX (*.pdf);;PGF without the caption, for LaTeX (*.pgf);;LaTeX macros: statistics and captions (*.tex)"
+msgid "SVG (*.svg)"
+msgstr ""
+
+#: gui/composition.py
+msgid "EPS (*.eps)"
+msgstr ""
+
+#: gui/composition.py
+msgid "PNG, 300 dpi (*.png)"
+msgstr ""
+
+#: gui/composition.py
+msgid "TIFF, 300 dpi (*.tif)"
+msgstr ""
+
+#: gui/composition.py
+msgid "Figure (*.compo.json)"
+msgstr ""
+
+#: gui/composition.py
+msgid "PDF without the caption, for LaTeX (*.pdf)"
+msgstr ""
+
+#: gui/composition.py
+msgid "PGF without the caption, for LaTeX (*.pgf)"
+msgstr ""
+
+#: gui/composition.py
+msgid "LaTeX macros: statistics and captions (*.tex)"
+msgstr ""
+
+#: gui/composition.py
+msgid "All the figures, one a page (*.pdf)"
+msgstr ""
+
+#: gui/composition.py
+msgid "Export the figure"
 msgstr ""
 
 #: gui/composition.py
@@ -1673,10 +1894,6 @@ msgstr ""
 #: gui/main_window.py
 #, python-brace-format
 msgid "{reader}: format check failed ({error})"
-msgstr ""
-
-#: gui/main_window.py
-msgid "pasted"
 msgstr ""
 
 #: gui/main_window.py
@@ -2588,6 +2805,11 @@ msgid "upper hemisphere"
 msgstr ""
 
 #: plotting/composition.py
+#, python-brace-format
+msgid "{units}, shared scale"
+msgstr ""
+
+#: plotting/composition.py
 msgid "Mean"
 msgstr ""
 
@@ -2614,7 +2836,63 @@ msgstr ""
 
 #: plotting/composition.py
 #, python-brace-format
+msgid "the page is {h:g} mm high; the journal allows {m:g} mm"
+msgstr ""
+
+#: plotting/composition.py
+#, python-brace-format
+msgid "the page is {w:g} mm wide; the journal's widths are {ws} mm"
+msgstr ""
+
+#: plotting/composition.py
+#, python-brace-format
+msgid "{n} texts smaller than {m:g} pt (the smallest {s:g} pt)"
+msgstr ""
+
+#: plotting/composition.py
+#, python-brace-format
+msgid "{n} lines thinner than {m:g} pt (the thinnest {s:g} pt)"
+msgstr ""
+
+#: plotting/composition.py
+msgid "the frame reaches past the page's edge"
+msgstr ""
+
+#: plotting/composition.py
+msgid "the frame reaches into the margins"
+msgstr ""
+
+#: plotting/composition.py
+msgid "the image cannot be read"
+msgstr ""
+
+#: plotting/composition.py
+#, python-brace-format
+msgid "the image prints at {d:.0f} dpi (at least {m:g} wanted)"
+msgstr ""
+
+#: plotting/composition.py
+#, python-brace-format
+msgid "fields not filled: {f}"
+msgstr ""
+
+#: plotting/composition.py
+#, python-brace-format
 msgid "unknown plot {key!r}"
+msgstr ""
+
+#: plotting/composition.py
+msgid "the plot shows no data"
+msgstr ""
+
+#: plotting/composition.py
+#, python-brace-format
+msgid "overlaps {other}"
+msgstr ""
+
+#: plotting/composition.py
+#, python-brace-format
+msgid "the shared scale {name!r} mixes counting methods: each net keeps its own"
 msgstr ""
 
 #: plotting/composition.py

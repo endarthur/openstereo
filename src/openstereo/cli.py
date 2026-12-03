@@ -77,6 +77,21 @@ def _figures(args) -> int:
     if not figs:
         print("the project has no figures (make them in the Figures tab)", file=sys.stderr)
         return 1
+    if args.check:
+        from .plotting.composition import check_figure
+        errors = 0
+        for fig in figs:
+            for iss in check_figure(fig, {"project": project, "fields": host_fields(project, fig)}):
+                errors += iss["level"] == "error"
+                print(f"{fig.title}\t{iss['level']}\t{iss['frame'] or 'page'}\t{iss['message']}")
+        return 1 if errors else 0
+    if args.atlas:
+        from .plotting.composition import export_atlas
+        export_atlas(figs, project, args.atlas, header=args.header or "", footer=args.footer,
+                     without_caption=args.no_caption)
+        if not args.quiet:
+            print(args.atlas)
+        return 0
     out = Path(args.output) if args.output else Path(".")
     ext = args.format
     single = len(figs) == 1 and out.suffix and not out.is_dir()
@@ -121,6 +136,12 @@ def parser() -> argparse.ArgumentParser:
     f.add_argument("--no-caption", action="store_true", help="leave out the caption frame (the document "
                    "typesets it: \\caption{\\oscaption{title}} from 'openstereo fields')")
     f.add_argument("--list", action="store_true", help="list the figures and stop")
+    f.add_argument("--check", action="store_true", help="check the figures for their journal (text and line "
+                   "sizes, resolution, frames off the page...): one problem a line; exit 1 on errors")
+    f.add_argument("--atlas", metavar="PDF", help="all the figures (or those of -f) as the pages of one PDF")
+    f.add_argument("--header", help="atlas: text above each page (fields: {page}, {pages}, {title}...)")
+    f.add_argument("--footer", default="{page} / {pages}", help="atlas: text below each page "
+                   "(default: '{page} / {pages}')")
     f.add_argument("-q", "--quiet", action="store_true")
     f.set_defaults(run=_figures)
     m = sub.add_parser("fields", help="statistics and captions as LaTeX macros")

@@ -40,6 +40,32 @@ PAGE_SIZES: dict[str, tuple[float, float]] = {
 }
 JOURNAL_WIDTHS: dict[str, float] = {N_("1 column"): 90.0, N_("1.5 columns"): 140.0, N_("2 columns"): 190.0}
 
+# Journals: column widths (mm), the tallest figure (mm) and what the figure
+# check asks for. Widths and heights are those of the publishers' artwork
+# guides; the type and line limits are common minimums. Check your journal's
+# guide: these change.
+JOURNALS: dict[str, tuple[str, dict]] = {
+    "generic": (N_("Any journal"), {"widths": JOURNAL_WIDTHS, "max_height": None, "min_font": 6.0,
+                                    "min_line": 0.25, "min_dpi": 300.0}),
+    "elsevier": (N_("Elsevier"), {"widths": {N_("1 column"): 90.0, N_("1.5 columns"): 140.0,
+                                             N_("2 columns"): 190.0},
+                                  "max_height": 240.0, "min_font": 6.0, "min_line": 0.25, "min_dpi": 300.0}),
+    "springer": (N_("Springer"), {"widths": {N_("1 column"): 84.0, N_("1.5 columns"): 129.0,
+                                             N_("2 columns"): 174.0},
+                                  "max_height": 234.0, "min_font": 6.0, "min_line": 0.25, "min_dpi": 300.0}),
+}
+
+
+def limits(fig: "Figure") -> dict:
+    """What the figure check asks for: the figure's journal (props
+    "journal"), with ``props`` "min_font", "min_line", "min_dpi" overriding."""
+    lim = dict(JOURNALS.get(fig.props.get("journal", "generic"), JOURNALS["generic"])[1])
+    for k in ("min_font", "min_line", "min_dpi", "max_height"):
+        if fig.props.get(k) is not None:
+            lim[k] = float(fig.props[k])
+    return lim
+
+
 ID_RE = re.compile(r"^[A-Za-z0-9_.\-]+$")
 ID_PREFIX = {"plot": "plot", "text": "text", "key": "key", "table": "table"}
 
@@ -520,6 +546,28 @@ def _lines(box) -> tuple[list[float], list[float]]:
     return [x, x + w / 2, x + w], [y, y + h / 2, y + h]
 
 
+def _gap_starts(box, others, k: int) -> list[float]:
+    """Where a box moving along axis ``k`` (0: x, 1: y) would start to keep
+    an equal spacing: after or before a neighbour of its row (column) by a gap
+    that already exists between two of them, or centred between two."""
+    o = 1 - k
+    lo, hi = box[o], box[o] + box[o + 2]
+    row = sorted((b for b in others if b[o] < hi and b[o] + b[o + 2] > lo), key=lambda b: b[k])
+    gaps = [row[i + 1][k] - (row[i][k] + row[i][k + 2]) for i in range(len(row) - 1)]
+    gaps = [g for g in gaps if g > 0.1]
+    size = box[k + 2]
+    out = []
+    for b in row:
+        for g in gaps:
+            out += [b[k] + b[k + 2] + g, b[k] - g - size]
+    for a in row:
+        for b in row:
+            left, right = a[k] + a[k + 2], b[k]
+            if right - left > size:
+                out.append(left + (right - left - size) / 2)
+    return out
+
+
 def snap_box(box, fig: Figure, moving_ids=(), tol: float = 2.0, edges=("x0", "xc", "x1", "y0", "yc", "y1"),
              ) -> tuple[list[float], list[tuple[str, float]]]:
     """Snap a box being moved (all six lines) or resized (the dragged edges
@@ -532,12 +580,15 @@ def snap_box(box, fig: Figure, moving_ids=(), tol: float = 2.0, edges=("x0", "xc
     cx, cy, cw, ch = page.content_box()
     xs = [0.0, pw, pw / 2, cx, cx + cw] + list(page.guides.get("x", []))
     ys = [0.0, ph, ph / 2, cy, cy + ch] + list(page.guides.get("y", []))
+    others = []
     for f in fig.frames:
         if f.id in moving_ids or f.hidden:
             continue
         fx, fy = _lines(f.box)
         xs += fx
         ys += fy
+        if not f.content.get("letter"):
+            others.append(f.box)
     x, y, w, h = box
     guides = []
     moving = "x0" in edges and "x1" in edges  # a move keeps the size
@@ -552,6 +603,11 @@ def snap_box(box, fig: Figure, moving_ids=(), tol: float = 2.0, edges=("x0", "xc
                 d = c - v
                 if abs(d) <= tol and (best is None or abs(d) < abs(best[0])):
                     best = (d, nm, c)
+        if moving:  # equal spacing: the gaps that already exist between the neighbours of its row/column
+            for start in _gap_starts([x, y, w, h], others, 0 if axis == "x" else 1):
+                d = start - pos
+                if abs(d) <= tol and (best is None or abs(d) < abs(best[0]) - 1e-9):
+                    best = (d, names[0], start)
         grid = page.grid
         if best is None and grid.get("snap") and grid.get("size", 0) > 0:
             g = float(grid["size"])
