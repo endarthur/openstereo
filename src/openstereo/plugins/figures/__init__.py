@@ -1,6 +1,6 @@
 """Figures: compose publication figures in millimetres, with stereonets,
 roses, fabric diagrams, the 3-D view, paleostress and the plots of other
-plugins on one page, beside text, keys, tables and images (a port of
+plugins on one page, beside text, keys, tables, images and maps (a port of
 ``@gcu/compo``). Export to PDF, SVG, EPS, PNG, TIFF and PGF.
 
 Files: model.py (pages and frames, no Qt nor matplotlib), draw.py
@@ -16,8 +16,8 @@ from openstereo.i18n import N_
 NAME = N_("Figures")
 VERSION = "1.0"
 API_VERSION = 2
-DESCRIPTION = N_("Compose publication figures in millimetres: plots of the project, text, keys, tables and images "
-                 "on one page; export to PDF, SVG, EPS, PNG, TIFF and PGF.")
+DESCRIPTION = N_("Compose publication figures in millimetres: plots of the project, text, keys, tables, images "
+                 "and maps on one page; export to PDF, SVG, EPS, PNG, TIFF and PGF.")
 
 # the base program's plots (other plugins register theirs with api.figure_source)
 BASE_SOURCES = (("stereonet", N_("Stereonet"), {"keys_option": True}),

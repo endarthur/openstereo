@@ -722,6 +722,22 @@ def test_marks_follow_the_view(project):
     assert mark_xy(f)[0] == pytest.approx(-1.0, abs=1e-6)  # seen from above: on the left
 
 
+def test_map_frame(contoured):
+    from openstereo_plugins.figures.draw import frame_figure, parse_stations
+    assert parse_stations("name\tx\ty\nNE\t1\t2\nW;3;4;S\n5 6 7") == [
+        ("NE", 1.0, 2.0, "NE"), ("W", 3.0, 4.0, "S"), ("5", 6.0, 7.0, "5")]
+    with pytest.raises(ValueError):
+        parse_stations("A 1 2\nB x y")
+    fig = new_figure()
+    f = fig.add("map", [0, 0, 120, 80], {"stations": "NE 0 0\nS 1000 500\nnowhere 400 400", "radius": 8,
+                                         "scale": 500, "units": "m"})
+    mf = frame_figure(f, fig, env_of(contoured), dpi=40)
+    assert len(mf.subfigs) == 2  # one net per station with a dataset
+    labels = [t.get_text() for t in mf.texts]
+    assert "NE" in labels and "nowhere (?)" in labels
+    assert any(t.get_text() == "500 m" for t in mf.axes[0].texts)
+
+
 def test_simulate_vision():
     from openstereo_plugins.figures.draw import simulate_vision
     img = np.zeros((1, 3, 4), np.uint8)
@@ -819,6 +835,8 @@ def test_figures_tab_round_three(contoured, tmp_path):
         made = P.small_multiples(net.id, ["NE", "S"], cols=2)
         shares = {P.fig.frame(i).content.get("share") for i in made if P.fig.frame(i).kind == "plot"}
         assert len(shares) == 1 and None not in shares
+        m = P.add_map()
+        assert m.kind == "map" and "draft" in m.content
         for mode in range(P.preview.count()):
             P.preview.setCurrentIndex(mode)
             P.render_all()
@@ -905,6 +923,100 @@ def test_large_densities_are_counted_in_the_background(contoured, monkeypatch):
         assert all(P.cache[i][0] is not None for i in plots)  # complete now, kept
         from openstereo_plugins.figures.draw import shared_levels
         assert shared_levels(P.fig, w.ctl.project, pending=[]) != {}  # the shared scale is made
+    finally:
+        w.ctl.modified = False
+        w.close()
+
+
+# ====================================================================== maps: lines, world files, grid, spread nets
+def test_world_files(tmp_path):
+    from matplotlib.image import imsave
+    from openstereo_plugins.figures.draw import world_extent, world_file
+    imsave(tmp_path / "map.png", np.zeros((200, 300, 3)))
+    assert world_file(tmp_path / "map.png") is None and world_extent(tmp_path / "map.png", 300, 200) is None
+    # 10 m pixels, the upper-left pixel's centre at (500005, 7600995)
+    (tmp_path / "map.pgw").write_text("10\n0\n0\n-10\n500005\n7600995\n")
+    assert world_extent(tmp_path / "map.png", 300, 200) == pytest.approx([500000, 503000, 7599000, 7601000])
+    (tmp_path / "map.pgw").unlink()
+    (tmp_path / "map.wld").write_text("10 0 0 -10 500005 7600995")
+    assert world_file(tmp_path / "map.png").name == "map.wld"
+    (tmp_path / "map.wld").write_text("10 0.5 0.5 -10 500005 7600995")
+    with pytest.raises(ValueError):
+        world_extent(tmp_path / "map.png", 300, 200)  # rotated
+
+
+def test_map_lines_from_gis_files(tmp_path):
+    from openstereo_plugins.figures.draw import read_map_lines
+    from test_vector_io import LINES, UTM23S, write_gpkg, write_shp
+    write_gpkg(tmp_path / "geo.gpkg", UTM23S, LINES)
+    lines = read_map_lines(tmp_path / "geo.gpkg")
+    assert len(lines) == 3 and lines[0] == [[700000.0, 7400000.0], [700500.0, 7401000.0]]
+    write_shp(tmp_path / "faults.shp", [[LINES[0]], [LINES[1], LINES[2]]])
+    assert len(read_map_lines(tmp_path / "faults.shp")) == 3  # the second feature has two parts
+
+
+def test_spread_nets():
+    from openstereo_plugins.figures.draw import spread_nets
+    apart = [(20, 20), (80, 20)]
+    assert spread_nets(apart, 8, [0, 0, 100, 100]) == [(20.0, 20.0), (80.0, 20.0)]  # far apart: unchanged
+    out = spread_nets([(50, 50), (55, 50), (50, 50)], 8, [0, 0, 100, 100])
+    for i in range(3):
+        for j in range(i + 1, 3):
+            assert np.hypot(out[i][0] - out[j][0], out[i][1] - out[j][1]) >= 16.9
+    assert all(8 - 1e-9 <= x <= 92 + 1e-9 and 8 - 1e-9 <= y <= 92 + 1e-9 for x, y in out)
+
+
+def test_map_draws_lines_grid_and_leaders(contoured, tmp_path):
+    from matplotlib.collections import LineCollection
+    from openstereo_plugins.figures.draw import frame_figure
+    fig = new_figure()
+    f = fig.add("map", [0, 0, 120, 90], {
+        "stations": "NE 1000 1000\nS 1020 1000\nW 3000 2500",  # NE and S nearly at one place
+        "radius": 8, "vectors": [{"name": "contacts", "color": "#c0392b", "width": 1.0,
+                                  "lines": [[[0, 0], [3500, 3000]], [[0, 3000], [3500, 0]]]}]})
+    mf = frame_figure(f, fig, env_of(contoured), dpi=40)
+    ax = mf.axes[0]
+    assert any(isinstance(c, LineCollection) and len(c.get_segments()) == 2 for c in ax.collections)
+    assert ax.xaxis._major_tick_kw.get("gridOn") or any(g.get_visible() for g in ax.get_xgridlines())
+    from openstereo.plotting.stereonet import PRIMITIVE_Z
+    nets = [a for sf in mf.subfigs for a in sf.axes]
+    assert nets and not [c for a in nets for c in a.collections
+                         if isinstance(c, LineCollection) and c.get_zorder() == PRIMITIVE_Z + 1]  # no ticks
+    leaders = [a for a in mf.artists if a.__class__.__name__ == "Line2D" and len(a.get_xdata()) == 2]
+    assert len(leaders) == 2  # NE and S moved apart, each with a leader; W stays
+    f.content["spread"] = False
+    mf2 = frame_figure(f, fig, env_of(contoured), dpi=40)
+    assert not [a for a in mf2.artists if a.__class__.__name__ == "Line2D" and len(a.get_xdata()) == 2]
+
+
+def test_map_tools_in_the_tab(contoured, tmp_path):
+    pytest.importorskip("PySide6")
+    from matplotlib.image import imsave
+    from PySide6.QtWidgets import QApplication, QMessageBox
+    from test_vector_io import LINES, UTM23S, write_gpkg
+    app = QApplication.instance() or QApplication([])
+    QMessageBox.warning = staticmethod(lambda *a, **k: None)
+    from openstereo.gui.main_window import MainWindow
+    w = MainWindow()
+    try:
+        w.show()
+        for it in contoured.items:
+            w.ctl.add_item(it.name, it.data)
+        app.processEvents()
+        w.show_panel("figures")
+        P = w.panels["figures"]
+        m = P.add_map()
+        imsave(tmp_path / "geo.png", np.zeros((100, 100, 3)))
+        (tmp_path / "geo.pgw").write_text("20\n0\n0\n-20\n640010\n7402990\n")
+        P.set_map_image(m, tmp_path / "geo.png")
+        assert m.content["extent"] == pytest.approx([640000, 642000, 7401000, 7403000])
+        write_gpkg(tmp_path / "geo.gpkg", UTM23S, LINES)
+        P.add_map_lines(m, tmp_path / "geo.gpkg")
+        P.add_map_lines(m, tmp_path / "geo.gpkg")
+        assert [v["name"] for v in m.content["vectors"]] == ["geo", "geo"]
+        assert m.content["vectors"][0]["color"] != m.content["vectors"][1]["color"]
+        P.render_all()
+        assert P.items[m.id].image is not None
     finally:
         w.ctl.modified = False
         w.close()

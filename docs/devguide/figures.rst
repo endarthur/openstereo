@@ -125,8 +125,8 @@ writes the figure alone, to exchange with the GCU tools. Templates are
 ``.compo.json`` files marked ``"template": true``, kept in the user's data
 folder (``figure-templates``); four built-in layouts come with the program.
 
-Shared scales and marks
------------------------
+Shared scales, marks and maps
+-----------------------------
 
 **Shared contour scales.** Stereonet frames whose ``share`` names the same
 scale get the same contour levels (``shared_levels``: from the first contour
@@ -140,6 +140,23 @@ line, ``plane 120/40 S0``, ``pole N30E/40SE``, ``line 30/090 Fold axis`` (or
 ``090->30``), ``cone 30/090 15``; a ``#rrggbb`` colour and a label are
 optional. They are pinned to the sphere: they follow the frame's projection,
 hemisphere and rotation, so a regenerated figure needs no touching up.
+
+**Map frames** (``kind: "map"``): ``stations`` (name, x, y and the dataset
+drawn there; tab-, ``;``- or space-separated), an optional georeferenced
+image (``src``, ``extent`` = [x0, x1, y0, y1]), and at each station a small
+net (``radius`` mm, ``layers``), its name, a north arrow and a scale bar
+(``scale``, ``units``). Datasets keep no coordinates, so the stations table
+says where each one goes.
+
+The image is placed by its world file (``.pgw``, ``.jgw``, ``.tfw``,
+``.wld``, as QGIS writes beside an exported map) when it has one
+(``world_extent``); a rotated world file is refused. ``vectors`` holds line
+layers read from a GeoPackage or shapefile with the GDAL-free readers of
+``core.vector_io`` (``read_map_lines``): name, colour, width, visibility and
+the polylines themselves, so the figure no longer depends on the file. A
+light coordinate ``grid`` is on by default. With ``spread`` (on by default),
+``spread_nets`` moves nets that would overlap apart, each one that moves
+going clear of its station, with a leader from the station to its rim.
 
 Checking and previews
 ---------------------

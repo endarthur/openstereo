@@ -90,10 +90,12 @@ from .draw import (
     host_fields,
     image_src,
     parse_marks,
+    parse_stations,
     read_figure_file,
     read_figures_file,
     shared_levels,
     simulate_vision,
+    world_extent,
 )
 from .icons import install as _install_icons
 
@@ -771,6 +773,8 @@ class FigurePanel(QWidget):
         tb.add_tool("add_table", _("Table"), _("Add a table: eigenvectors, Fisher statistics, or your own"),
                     self.add_table)
         tb.add_tool("add_image", _("Image"), _("Add an image (a photograph, a map)"), self.add_image_dialog)
+        tb.add_tool("add_map", _("Map"), _("Add a map: small nets at the stations' coordinates, over a map "
+                                           "image or plain axes"), self.add_map)
         tb.add_tool("add_text", _("Text"), _("Add a text frame"), self.add_text)
         tb.add_tool("add_caption", _("Caption"), _("Add a caption across the page, below the frames"),
                     self.add_caption)
@@ -1042,6 +1046,39 @@ class FigurePanel(QWidget):
                                                  _("Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif *.webp)"))
         if path:
             self.add_image(path)
+
+    def add_map(self):
+        """A map frame, its stations listed from the datasets (coordinates to fill)."""
+        rows = [_("station\tx\ty\tdataset")] + [f"{it.name}\t\t\t{it.name}" for it in self.ctl.project.items]
+        cw = self.fig.page.content_box()[2]
+        return self._add("map", cw, min(cw * 0.7, 120.0), {"stations": "\n".join(rows[:1]), "radius": 8.0,
+                                                           "north": True, "labels": True,
+                                                           "draft": "\n".join(rows)})
+
+    LINE_COLOURS = ["#1b1b1b", "#c0392b", "#1f78b4", "#33a02c", "#6a3d9a", "#b15928"]
+
+    def set_map_image(self, frame, path):
+        """A map frame's image; placed by its world file when it has one."""
+        from PIL import Image
+        with Image.open(path) as im:
+            w, h = im.size
+        ext = world_extent(path, w, h)
+        frame.content["src"] = image_src(path)
+        if ext is not None:
+            frame.content["extent"] = ext
+            self.ctl.status.emit(_("Map image placed by its world file"))
+        self.edited()
+
+    def add_map_lines(self, frame, path, layer=None):
+        """A line layer of a GeoPackage or shapefile, kept in the map frame."""
+        from .draw import read_map_lines
+        lines = read_map_lines(path, layer)
+        if not lines:
+            raise ValueError(_("no lines in {name}").format(name=Path(path).name))
+        vec = frame.content.setdefault("vectors", [])
+        vec.append({"name": layer or Path(path).stem, "lines": lines, "width": 0.8,
+                    "color": self.LINE_COLOURS[len(vec) % len(self.LINE_COLOURS)]})
+        self.edited()
 
     def check(self) -> list[dict]:
         return check_figure(self.fig, self.env())
@@ -1380,7 +1417,7 @@ class FigurePanel(QWidget):
                 continue
             d = f.to_dict()
             d["box"] = [round(f.box[2], 1), round(f.box[3], 1)]  # moving keeps the picture
-            uses_project = f.kind in ("plot", "key", "table") or "{" in str(f.content.get("md", ""))
+            uses_project = f.kind in ("plot", "key", "table", "map") or "{" in str(f.content.get("md", ""))
             key = (json.dumps(d, sort_keys=True, default=str), round(dpi), state if uses_project else "",
                    others if f.kind in ("text", "key", "table") else "", self.fig.title, self.fig.font_size,
                    shared if f.kind in ("plot", "key") else "", mode)
@@ -1429,6 +1466,12 @@ class FigurePanel(QWidget):
             return _("table: {what}").format(what=_(TABLES.get(f.content.get("table", ""), ("?",))[0]))
         if f.kind == "image":
             return _("image {name}").format(name=f.content.get("name", ""))
+        if f.kind == "map":
+            try:
+                n = len(parse_stations(f.content.get("stations", "")))
+            except ValueError:
+                n = 0
+            return _("map, {n} stations").format(n=n)
         return f.kind
 
     def _refresh_list(self):
@@ -1568,7 +1611,7 @@ class FigurePanel(QWidget):
         rl.addWidget(lock)
         self.form.addRow(row)
         forms = {"plot": self._plot_form, "text": self._text_form, "key": self._key_form,
-                 "table": self._table_form, "image": self._image_form}
+                 "table": self._table_form, "image": self._image_form, "map": self._map_form}
         if f.kind in forms:
             forms[f.kind](f)
 
@@ -1815,6 +1858,168 @@ class FigurePanel(QWidget):
                 self.edited()
         replace.clicked.connect(pick)
         self.form.addRow("", replace)
+
+    def _map_form(self, f):
+        c = f.content
+        edit = QPlainTextEdit(str(c.get("stations", "")))
+        edit.setMinimumHeight(110)
+        edit.setToolTip(_("One station a line: name, x, y and the dataset drawn there (default: the dataset of "
+                          "the station's name), separated by tabs (paste from a spreadsheet), ';' or spaces. "
+                          "x and y in the map's units (metres, degrees)."))
+        problem = QLabel("")
+        problem.setStyleSheet("color: #b2182b;")
+        problem.setWordWrap(True)
+        timer = QTimer(edit)
+        timer.setSingleShot(True)
+        timer.setInterval(500)
+
+        def apply_stations():
+            try:
+                parse_stations(edit.toPlainText())
+            except ValueError as exc:
+                problem.setText(str(exc))
+                return
+            problem.setText("")
+            c["stations"] = edit.toPlainText()
+        timer.timeout.connect(self._set(apply_stations))
+        edit.textChanged.connect(timer.start)
+        self.form.addRow(_("Stations"), edit)
+        self.form.addRow("", problem)
+        if c.get("draft"):
+            fill = QPushButton(_("List the datasets (then type their x and y)"))
+
+            def do_fill():
+                edit.setPlainText(c.pop("draft"))
+            fill.clicked.connect(do_fill)
+            self.form.addRow("", fill)
+        ext = QLineEdit(", ".join(f"{v:g}" for v in c.get("extent") or []))
+        ext.setPlaceholderText(_("x min, x max, y min, y max (empty: around the stations)"))
+
+        def set_extent():
+            try:
+                vals = [float(v) for v in ext.text().replace(";", ",").split(",") if v.strip()]
+            except ValueError:
+                vals = None
+            if vals and len(vals) == 4 and vals[0] < vals[1] and vals[2] < vals[3]:
+                c["extent"] = vals
+            elif not ext.text().strip():
+                c.pop("extent", None)
+        ext.editingFinished.connect(self._set(set_extent))
+        self.form.addRow(_("Extent"), ext)
+        bg = QPushButton(_("Map image…") if not c.get("src") else _("Replace the map image…"))
+
+        def pick():
+            path, _flt = QFileDialog.getOpenFileName(self, _("Map image"), "",
+                                                     _("Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif "
+                                                       "*.webp)"))
+            if path:
+                try:
+                    self.set_map_image(f, path)
+                except ValueError as exc:
+                    QMessageBox.warning(self, _("Map image"), str(exc))
+        bg.clicked.connect(pick)
+        row = QWidget()
+        rl = QHBoxLayout(row)
+        rl.setContentsMargins(0, 0, 0, 0)
+        rl.addWidget(bg)
+        if c.get("src"):
+            drop = QPushButton(_("No image"))
+            drop.clicked.connect(self._set(lambda: c.pop("src", None)))
+            rl.addWidget(drop)
+        self.form.addRow("", row)
+        # line layers: contacts, faults, rivers... from a GeoPackage or a shapefile
+        vlist = QListWidget()
+        for k, v in enumerate(c.get("vectors") or []):
+            it = QListWidgetItem(f"{v.get('name', '?')}  ({len(v.get('lines', []))})")
+            it.setData(Qt.ItemDataRole.UserRole, k)
+            it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            it.setCheckState(Qt.CheckState.Checked if v.get("visible", True) else Qt.CheckState.Unchecked)
+            it.setForeground(QColor(v.get("color", "#333333")))
+            it.setToolTip(_("Untick to hide; double-click for its colour"))
+            vlist.addItem(it)
+        vlist.setMaximumHeight(min(22 * max(vlist.count(), 1) + 6, 120))
+
+        def toggled(it):
+            v = c["vectors"][it.data(Qt.ItemDataRole.UserRole)]
+            on = it.checkState() == Qt.CheckState.Checked
+            if v.get("visible", True) != on:
+                v["visible"] = on
+        vlist.itemChanged.connect(self._set(toggled))
+
+        def recolour(it):
+            from PySide6.QtWidgets import QColorDialog
+            v = c["vectors"][it.data(Qt.ItemDataRole.UserRole)]
+            col = QColorDialog.getColor(QColor(v.get("color", "#333333")), self, _("Line colour"))
+            if col.isValid():
+                v["color"] = col.name()
+                self.edited()
+        vlist.itemDoubleClicked.connect(recolour)
+        self.form.addRow(_("Lines"), vlist)
+        lrow = QWidget()
+        ll = QHBoxLayout(lrow)
+        ll.setContentsMargins(0, 0, 0, 0)
+        add_lines = QPushButton(_("Add lines…"))
+        add_lines.setToolTip(_("Line features of a GeoPackage or shapefile (contacts, faults, rivers, roads), "
+                               "in the map's coordinates; they are kept in the project"))
+
+        def pick_lines():
+            path, _flt = QFileDialog.getOpenFileName(self, _("Add lines"), "",
+                                                     _("Line layers (*.gpkg *.shp)"))
+            if not path:
+                return
+            layer = None
+            if path.lower().endswith(".gpkg"):
+                from openstereo.core.vector_io import geopackage_layers
+                names = [t for t, *_rest in geopackage_layers(path)]
+                if len(names) > 1:
+                    layer, ok = QInputDialog.getItem(self, _("Add lines"), _("Layer"), names, 0, False)
+                    if not ok:
+                        return
+            try:
+                self.add_map_lines(f, path, layer)
+            except (ValueError, OSError) as exc:
+                QMessageBox.warning(self, _("Add lines"), str(exc))
+        add_lines.clicked.connect(pick_lines)
+        ll.addWidget(add_lines)
+        remove = QPushButton(_("Remove"))
+
+        def remove_lines():
+            rows = sorted((i.data(Qt.ItemDataRole.UserRole) for i in vlist.selectedItems()), reverse=True)
+            for k in rows:
+                del c["vectors"][k]
+            if not c.get("vectors"):
+                c.pop("vectors", None)
+        remove.clicked.connect(self._set(remove_lines))
+        ll.addWidget(remove)
+        self.form.addRow("", lrow)
+        self.form.addRow(_("Net radius"), self._spin(float(c.get("radius") or 8.0), 2.0, 60.0, 0.5, " mm",
+                                                     self._set(lambda v: c.__setitem__("radius", v))))
+        layers = QListWidget()
+        shown = c.get("layers") or ["poles", "contours"]
+        for kind, label in self._layer_choices():
+            item = QListWidgetItem(label)
+            item.setData(Qt.ItemDataRole.UserRole, kind)
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(Qt.CheckState.Checked if kind in shown else Qt.CheckState.Unchecked)
+            layers.addItem(item)
+        layers.setMaximumHeight(min(22 * max(layers.count(), 1) + 6, 140))
+        layers.itemChanged.connect(self._set(lambda _i: c.__setitem__("layers", [
+            layers.item(i).data(Qt.ItemDataRole.UserRole) for i in range(layers.count())
+            if layers.item(i).checkState() == Qt.CheckState.Checked])))
+        self.form.addRow(_("Nets draw"), layers)
+        self.form.addRow(_("Scale bar"), self._spin(float(c.get("scale") or 0.0), 0.0, 1e9, 100.0, "",
+                                                    self._set(lambda v: c.__setitem__("scale", v) if v
+                                                              else c.pop("scale", None)), decimals=2))
+        units = QLineEdit(str(c.get("units", "m")))
+        units.editingFinished.connect(self._set(lambda: c.__setitem__("units", units.text().strip())))
+        self.form.addRow(_("Units"), units)
+        for name, label in (("north", _("North arrow")), ("labels", _("Station names")),
+                            ("grid", _("Coordinate grid")),
+                            ("spread", _("Move overlapping nets apart (with a leader to the station)"))):
+            cb = QCheckBox(label)
+            cb.setChecked(bool(c.get(name, True)))
+            cb.toggled.connect(self._set(lambda on, n=name: c.__setitem__(n, on)))
+            self.form.addRow(cb)
 
     def _page_form(self):
         fig, page = self.fig, self.fig.page

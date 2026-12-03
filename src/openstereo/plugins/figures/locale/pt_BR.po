@@ -12,8 +12,8 @@ msgid "Figures"
 msgstr "Figuras"
 
 #: __init__.py
-msgid "Compose publication figures in millimetres: plots of the project, text, keys, tables and images on one page; export to PDF, SVG, EPS, PNG, TIFF and PGF."
-msgstr "Componha figuras para publicação em milímetros: gráficos do projeto, texto, chaves, tabelas e imagens numa página; exporte para PDF, SVG, EPS, PNG, TIFF e PGF."
+msgid "Compose publication figures in millimetres: plots of the project, text, keys, tables, images and maps on one page; export to PDF, SVG, EPS, PNG, TIFF and PGF."
+msgstr "Componha figuras para publicação em milímetros: gráficos do projeto, texto, chaves, tabelas, imagens e mapas numa página; exporte para PDF, SVG, EPS, PNG, TIFF e PGF."
 
 #: __init__.py panel.py
 msgid "Stereonet"
@@ -454,6 +454,14 @@ msgid "Add an image (a photograph, a map)"
 msgstr "Incluir uma imagem (uma foto, um mapa)"
 
 #: panel.py
+msgid "Map"
+msgstr "Mapa"
+
+#: panel.py
+msgid "Add a map: small nets at the stations' coordinates, over a map image or plain axes"
+msgstr "Incluir um mapa: pequenas redes nas coordenadas das estações, sobre uma imagem de mapa ou eixos simples"
+
+#: panel.py
 msgid "Text"
 msgstr "Texto"
 
@@ -605,6 +613,19 @@ msgid "Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif *.webp)"
 msgstr "Imagens (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif *.webp)"
 
 #: panel.py
+msgid "station\tx\ty\tdataset"
+msgstr "estação\tx\ty\tconjunto"
+
+#: panel.py
+msgid "Map image placed by its world file"
+msgstr "Imagem do mapa posicionada pelo seu arquivo de georreferência"
+
+#: panel.py
+#, python-brace-format
+msgid "no lines in {name}"
+msgstr "nenhuma linha em {name}"
+
+#: panel.py
 msgid "Check the figure"
 msgstr "Verificar a figura"
 
@@ -687,6 +708,11 @@ msgstr "tabela: {what}"
 #, python-brace-format
 msgid "image {name}"
 msgstr "imagem {name}"
+
+#: panel.py
+#, python-brace-format
+msgid "map, {n} stations"
+msgstr "mapa, {n} estações"
 
 #: panel.py
 msgid "Untick to hide the frame (hidden frames are not printed)"
@@ -961,6 +987,106 @@ msgstr "Trocar a imagem…"
 #: panel.py
 msgid "Replace the image"
 msgstr "Trocar a imagem"
+
+#: panel.py
+msgid "One station a line: name, x, y and the dataset drawn there (default: the dataset of the station's name), separated by tabs (paste from a spreadsheet), ';' or spaces. x and y in the map's units (metres, degrees)."
+msgstr "Uma estação por linha: nome, x, y e o conjunto desenhado ali (por padrão, o conjunto com o nome da estação), separados por tabulação (cole de uma planilha), ';' ou espaços. x e y nas unidades do mapa (metros, graus)."
+
+#: panel.py
+msgid "Stations"
+msgstr "Estações"
+
+#: panel.py
+msgid "List the datasets (then type their x and y)"
+msgstr "Listar os conjuntos (depois digite x e y)"
+
+#: panel.py
+msgid "x min, x max, y min, y max (empty: around the stations)"
+msgstr "x mín, x máx, y mín, y máx (vazio: em volta das estações)"
+
+#: panel.py
+msgid "Extent"
+msgstr "Extensão"
+
+#: panel.py
+msgid "Map image…"
+msgstr "Imagem do mapa…"
+
+#: panel.py
+msgid "Replace the map image…"
+msgstr "Trocar a imagem do mapa…"
+
+#: panel.py
+msgid "Map image"
+msgstr "Imagem do mapa"
+
+#: panel.py
+msgid "No image"
+msgstr "Sem imagem"
+
+#: panel.py
+msgid "Untick to hide; double-click for its colour"
+msgstr "Desmarque para ocultar; clique duas vezes para mudar a cor"
+
+#: panel.py
+msgid "Line colour"
+msgstr "Cor da linha"
+
+#: panel.py
+msgid "Lines"
+msgstr "Linhas"
+
+#: panel.py
+msgid "Add lines…"
+msgstr "Incluir linhas…"
+
+#: panel.py
+msgid "Line features of a GeoPackage or shapefile (contacts, faults, rivers, roads), in the map's coordinates; they are kept in the project"
+msgstr "Feições lineares de um GeoPackage ou shapefile (contatos, falhas, rios, estradas), nas coordenadas do mapa; ficam guardadas no projeto"
+
+#: panel.py
+msgid "Add lines"
+msgstr "Incluir linhas"
+
+#: panel.py
+msgid "Line layers (*.gpkg *.shp)"
+msgstr "Camadas de linhas (*.gpkg *.shp)"
+
+#: panel.py
+msgid "Layer"
+msgstr "Camada"
+
+#: panel.py
+msgid "Remove"
+msgstr "Remover"
+
+#: panel.py
+msgid "Nets draw"
+msgstr "As redes desenham"
+
+#: panel.py
+msgid "Scale bar"
+msgstr "Barra de escala"
+
+#: panel.py
+msgid "Units"
+msgstr "Unidades"
+
+#: panel.py
+msgid "North arrow"
+msgstr "Seta do norte"
+
+#: panel.py
+msgid "Station names"
+msgstr "Nomes das estações"
+
+#: panel.py
+msgid "Coordinate grid"
+msgstr "Grade de coordenadas"
+
+#: panel.py
+msgid "Move overlapping nets apart (with a leader to the station)"
+msgstr "Afastar redes sobrepostas (com uma linha até a estação)"
 
 #: panel.py
 msgid "Page"

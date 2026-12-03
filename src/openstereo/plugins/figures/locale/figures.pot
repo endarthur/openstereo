@@ -10,7 +10,7 @@ msgid "Figures"
 msgstr ""
 
 #: __init__.py
-msgid "Compose publication figures in millimetres: plots of the project, text, keys, tables and images on one page; export to PDF, SVG, EPS, PNG, TIFF and PGF."
+msgid "Compose publication figures in millimetres: plots of the project, text, keys, tables, images and maps on one page; export to PDF, SVG, EPS, PNG, TIFF and PGF."
 msgstr ""
 
 #: __init__.py panel.py
@@ -452,6 +452,14 @@ msgid "Add an image (a photograph, a map)"
 msgstr ""
 
 #: panel.py
+msgid "Map"
+msgstr ""
+
+#: panel.py
+msgid "Add a map: small nets at the stations' coordinates, over a map image or plain axes"
+msgstr ""
+
+#: panel.py
 msgid "Text"
 msgstr ""
 
@@ -603,6 +611,19 @@ msgid "Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif *.webp)"
 msgstr ""
 
 #: panel.py
+msgid "station\tx\ty\tdataset"
+msgstr ""
+
+#: panel.py
+msgid "Map image placed by its world file"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "no lines in {name}"
+msgstr ""
+
+#: panel.py
 msgid "Check the figure"
 msgstr ""
 
@@ -684,6 +705,11 @@ msgstr ""
 #: panel.py
 #, python-brace-format
 msgid "image {name}"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "map, {n} stations"
 msgstr ""
 
 #: panel.py
@@ -958,6 +984,106 @@ msgstr ""
 
 #: panel.py
 msgid "Replace the image"
+msgstr ""
+
+#: panel.py
+msgid "One station a line: name, x, y and the dataset drawn there (default: the dataset of the station's name), separated by tabs (paste from a spreadsheet), ';' or spaces. x and y in the map's units (metres, degrees)."
+msgstr ""
+
+#: panel.py
+msgid "Stations"
+msgstr ""
+
+#: panel.py
+msgid "List the datasets (then type their x and y)"
+msgstr ""
+
+#: panel.py
+msgid "x min, x max, y min, y max (empty: around the stations)"
+msgstr ""
+
+#: panel.py
+msgid "Extent"
+msgstr ""
+
+#: panel.py
+msgid "Map image…"
+msgstr ""
+
+#: panel.py
+msgid "Replace the map image…"
+msgstr ""
+
+#: panel.py
+msgid "Map image"
+msgstr ""
+
+#: panel.py
+msgid "No image"
+msgstr ""
+
+#: panel.py
+msgid "Untick to hide; double-click for its colour"
+msgstr ""
+
+#: panel.py
+msgid "Line colour"
+msgstr ""
+
+#: panel.py
+msgid "Lines"
+msgstr ""
+
+#: panel.py
+msgid "Add lines…"
+msgstr ""
+
+#: panel.py
+msgid "Line features of a GeoPackage or shapefile (contacts, faults, rivers, roads), in the map's coordinates; they are kept in the project"
+msgstr ""
+
+#: panel.py
+msgid "Add lines"
+msgstr ""
+
+#: panel.py
+msgid "Line layers (*.gpkg *.shp)"
+msgstr ""
+
+#: panel.py
+msgid "Layer"
+msgstr ""
+
+#: panel.py
+msgid "Remove"
+msgstr ""
+
+#: panel.py
+msgid "Nets draw"
+msgstr ""
+
+#: panel.py
+msgid "Scale bar"
+msgstr ""
+
+#: panel.py
+msgid "Units"
+msgstr ""
+
+#: panel.py
+msgid "North arrow"
+msgstr ""
+
+#: panel.py
+msgid "Station names"
+msgstr ""
+
+#: panel.py
+msgid "Coordinate grid"
+msgstr ""
+
+#: panel.py
+msgid "Move overlapping nets apart (with a leader to the station)"
 msgstr ""
 
 #: panel.py

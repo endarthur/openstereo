@@ -49,6 +49,9 @@ ICONS = {
     # small multiples: a grid of nets
     "multiples": f'<circle cx="7" cy="7" r="4" {_S}/><circle cx="17" cy="7" r="4" {_S}/>'
                  f'<circle cx="7" cy="17" r="4" {_S}/><circle cx="17" cy="17" r="4" {_S}/>',
+    # a map: a folded map with two small nets
+    "add_map": f'<path d="M3 6 L9 4 L15 6 L21 4 L21 18 L15 20 L9 18 L3 20 Z" {_S}/>'
+               f'<circle cx="8" cy="10" r="2.4" {_S}/><circle cx="15.5" cy="13" r="2.4" {_S}/>',
     # check: a tick in a circle
     "check": f'<circle cx="12" cy="12" r="9" {_S}/><path d="M7.5 12.5 L10.5 15.5 L16.5 8.5" {_S}/>',
     # fit the page in the window: four corners
