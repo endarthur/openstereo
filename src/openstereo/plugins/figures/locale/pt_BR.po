@@ -1,0 +1,1090 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: OpenStereo figures\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: pt_BR\n"
+"X-Language-Name: Português (Brasil)\n"
+
+#: __init__.py
+msgid "Figures"
+msgstr "Figuras"
+
+#: __init__.py
+msgid "Compose publication figures in millimetres: plots of the project, text, keys, tables and images on one page; export to PDF, SVG, EPS, PNG, TIFF and PGF."
+msgstr "Componha figuras para publicação em milímetros: gráficos do projeto, texto, chaves, tabelas e imagens numa página; exporte para PDF, SVG, EPS, PNG, TIFF e PGF."
+
+#: __init__.py panel.py
+msgid "Stereonet"
+msgstr "Estereograma"
+
+#: __init__.py panel.py
+msgid "Rose diagram"
+msgstr "Diagrama de roseta"
+
+#: __init__.py panel.py
+msgid "Fabric diagrams"
+msgstr "Diagramas de trama"
+
+#: __init__.py
+msgid "3D"
+msgstr "3D"
+
+#: __init__.py
+msgid "Paleostress"
+msgstr "Paleotensão"
+
+#: draw.py
+msgid "counting the density…"
+msgstr "contando a densidade…"
+
+#: draw.py
+msgid "right dihedra"
+msgstr "diedros retos"
+
+#: draw.py
+msgid "inversion"
+msgstr "inversão"
+
+#: draw.py
+msgid "equal-area"
+msgstr "de igual área"
+
+#: draw.py
+msgid "equal-angle"
+msgstr "de igual ângulo"
+
+#: draw.py
+msgid "lower hemisphere"
+msgstr "hemisfério inferior"
+
+#: draw.py
+msgid "upper hemisphere"
+msgstr "hemisfério superior"
+
+#: draw.py
+#, python-brace-format
+msgid "{units}, shared scale"
+msgstr "{units}, escala compartilhada"
+
+#: draw.py
+msgid "Dataset"
+msgstr "Conjunto de dados"
+
+#: draw.py
+msgid "Mean"
+msgstr "Média"
+
+#: draw.py
+msgid "Eigenvectors and fabric (per dataset)"
+msgstr "Autovetores e trama (por conjunto)"
+
+#: draw.py
+msgid "Fisher statistics (per dataset)"
+msgstr "Estatística de Fisher (por conjunto)"
+
+#: draw.py
+msgid "Your own (tab- or ';'-separated text)"
+msgstr "A sua (texto separado por tabulação ou ';')"
+
+#: draw.py
+#, python-brace-format
+msgid "… {n} more rows"
+msgstr "… mais {n} linhas"
+
+#: draw.py
+msgid "no image"
+msgstr "sem imagem"
+
+#: draw.py
+#, python-brace-format
+msgid "the page is {h:g} mm high; the journal allows {m:g} mm"
+msgstr "a página tem {h:g} mm de altura; a revista permite {m:g} mm"
+
+#: draw.py
+#, python-brace-format
+msgid "the page is {w:g} mm wide; the journal's widths are {ws} mm"
+msgstr "a página tem {w:g} mm de largura; as larguras da revista são {ws} mm"
+
+#: draw.py
+#, python-brace-format
+msgid "{n} texts smaller than {m:g} pt (the smallest {s:g} pt)"
+msgstr "{n} textos menores que {m:g} pt (o menor com {s:g} pt)"
+
+#: draw.py
+#, python-brace-format
+msgid "{n} lines thinner than {m:g} pt (the thinnest {s:g} pt)"
+msgstr "{n} linhas mais finas que {m:g} pt (a mais fina com {s:g} pt)"
+
+#: draw.py
+msgid "the frame reaches past the page's edge"
+msgstr "o quadro passa da borda da página"
+
+#: draw.py
+msgid "the frame reaches into the margins"
+msgstr "o quadro invade as margens"
+
+#: draw.py
+msgid "the image cannot be read"
+msgstr "a imagem não pode ser lida"
+
+#: draw.py
+#, python-brace-format
+msgid "the image prints at {d:.0f} dpi (at least {m:g} wanted)"
+msgstr "a imagem sai com {d:.0f} dpi (pede-se pelo menos {m:g})"
+
+#: draw.py
+#, python-brace-format
+msgid "fields not filled: {f}"
+msgstr "campos não preenchidos: {f}"
+
+#: draw.py
+#, python-brace-format
+msgid "unknown plot {key!r}"
+msgstr "desenho desconhecido {key!r}"
+
+#: draw.py
+msgid "the plot shows no data"
+msgstr "o desenho não mostra dados"
+
+#: draw.py
+#, python-brace-format
+msgid "overlaps {other}"
+msgstr "sobrepõe {other}"
+
+#: draw.py
+#, python-brace-format
+msgid "the shared scale {name!r} mixes counting methods: each net keeps its own"
+msgstr "a escala compartilhada {name!r} mistura métodos de contagem: cada rede fica com a sua"
+
+#: draw.py
+#, python-brace-format
+msgid "{kind} (not drawn by OpenStereo)"
+msgstr "{kind} (não desenhado pelo OpenStereo)"
+
+#: model.py
+msgid "1 column"
+msgstr "1 coluna"
+
+#: model.py
+msgid "1.5 columns"
+msgstr "1,5 coluna"
+
+#: model.py
+msgid "2 columns"
+msgstr "2 colunas"
+
+#: model.py
+msgid "Any journal"
+msgstr "Qualquer revista"
+
+#: model.py
+msgid "Elsevier"
+msgstr "Elsevier"
+
+#: model.py
+msgid "Springer"
+msgstr "Springer"
+
+#: model.py panel.py
+#, python-brace-format
+msgid "**Figure {fig}.** Poles of {n} measurements ({datasets}), {projection} net, {hemisphere}."
+msgstr "**Figura {fig}.** Polos de {n} medidas ({datasets}), rede {projection}, {hemisphere}."
+
+#: model.py
+#, python-brace-format
+msgid "**Figure {fig}.** {datasets}, n = {n}."
+msgstr "**Figura {fig}.** {datasets}, n = {n}."
+
+#: model.py
+#, python-brace-format
+msgid "**Figure {fig}.** Choose each net's datasets in the inspector (Datasets): one net per set or per station."
+msgstr "**Figura {fig}.** Escolha os conjuntos de cada rede no inspetor (Conjuntos): uma rede por família ou por estação."
+
+#: model.py
+#, python-brace-format
+msgid "**Figure {fig}.** {datasets}: poles and eigenvectors (left), fabric shape (right)."
+msgstr "**Figura {fig}.** {datasets}: polos e autovetores (à esquerda), forma da trama (à direita)."
+
+#: model.py
+msgid "Net, key and rose (2 columns)"
+msgstr "Rede, chave e roseta (2 colunas)"
+
+#: model.py
+msgid "Net and key (1 column)"
+msgstr "Rede e chave (1 coluna)"
+
+#: model.py
+msgid "Three nets in a row (2 columns)"
+msgstr "Três redes lado a lado (2 colunas)"
+
+#: model.py
+msgid "Net and fabric diagrams (2 columns)"
+msgstr "Rede e diagramas de trama (2 colunas)"
+
+#: panel.py
+msgid "figure number (captions counted in reading order)"
+msgstr "número da figura (legendas contadas na ordem de leitura)"
+
+#: panel.py
+#, python-brace-format
+msgid "measurements in the visible datasets ({n:name} for one dataset)"
+msgstr "medidas dos conjuntos visíveis ({n:name} para um conjunto, pelo nome)"
+
+#: panel.py
+msgid "names of the visible datasets"
+msgstr "nomes dos conjuntos visíveis"
+
+#: panel.py
+msgid "the net's projection"
+msgstr "a projeção da rede"
+
+#: panel.py
+msgid "the net's hemisphere"
+msgstr "o hemisfério da rede"
+
+#: panel.py
+#, python-brace-format
+msgid "Fisher mean of the first dataset ({mean:name} for another)"
+msgstr "média de Fisher do primeiro conjunto ({mean:name} para outro, pelo nome)"
+
+#: panel.py
+msgid "Fisher κ"
+msgstr "κ de Fisher"
+
+#: panel.py
+msgid "Fisher cone of confidence α95 (degrees)"
+msgstr "cone de confiança α95 de Fisher (graus)"
+
+#: panel.py
+#, python-brace-format
+msgid "first eigenvector ({v2}, {v3} the others)"
+msgstr "primeiro autovetor ({v2}, {v3} os outros)"
+
+#: panel.py
+#, python-brace-format
+msgid "first eigenvalue, normalised ({s2}, {s3} the others)"
+msgstr "primeiro autovalor, normalizado ({s2}, {s3} os outros)"
+
+#: panel.py
+msgid "Woodcock K"
+msgstr "K de Woodcock"
+
+#: panel.py
+msgid "Woodcock C"
+msgstr "C de Woodcock"
+
+#: panel.py
+msgid "the figure's title"
+msgstr "o título da figura"
+
+#: panel.py
+#, python-brace-format
+msgid "today (e.g. {date:DD/MM/YYYY})"
+msgstr "hoje (por ex. {date:DD/MM/YYYY})"
+
+#: panel.py
+#, python-brace-format
+msgid "**bold**, *italic*, $math$ (e.g. $\\sigma_1$, $\\kappa$), new lines, and fields such as {fig} or {n}. A field ending in @id is about that frame ({n@plot-2}); a text frame that refers to a plot (Refers to) gets its fields from that plot."
+msgstr "**negrito**, *itálico*, $matemática$ (por ex. $\\sigma_1$, $\\kappa$), quebras de linha e campos como {fig} ou {n}. Um campo que termina em @id é sobre aquele quadro ({n@plot-2}); um quadro de texto que se refere a um desenho (Refere-se a) tira seus campos desse desenho."
+
+#: panel.py
+msgid "Align left edges"
+msgstr "Alinhar as bordas esquerdas"
+
+#: panel.py
+msgid "Align centres (horizontal)"
+msgstr "Alinhar os centros (horizontal)"
+
+#: panel.py
+msgid "Align right edges"
+msgstr "Alinhar as bordas direitas"
+
+#: panel.py
+msgid "Align top edges"
+msgstr "Alinhar as bordas de cima"
+
+#: panel.py
+msgid "Align middles (vertical)"
+msgstr "Alinhar os meios (vertical)"
+
+#: panel.py
+msgid "Align bottom edges"
+msgstr "Alinhar as bordas de baixo"
+
+#: panel.py
+msgid "drawing…"
+msgstr "desenhando…"
+
+#: panel.py
+msgid "Clear the guides"
+msgstr "Limpar as guias"
+
+#: panel.py
+msgid "Duplicate"
+msgstr "Duplicar"
+
+#: panel.py
+msgid "Small multiples…"
+msgstr "Múltiplos pequenos…"
+
+#: panel.py
+msgid "Group"
+msgstr "Agrupar"
+
+#: panel.py
+msgid "Ungroup"
+msgstr "Desagrupar"
+
+#: panel.py
+msgid "Bring to front"
+msgstr "Trazer para a frente"
+
+#: panel.py
+msgid "Send to back"
+msgstr "Enviar para trás"
+
+#: panel.py
+msgid "Unlock"
+msgstr "Destravar"
+
+#: panel.py
+msgid "Lock"
+msgstr "Travar"
+
+#: panel.py
+msgid "Delete"
+msgstr "Apagar"
+
+#: panel.py
+msgid "Small multiples"
+msgstr "Múltiplos pequenos"
+
+#: panel.py
+msgid "One plot per dataset"
+msgstr "Um desenho por conjunto"
+
+#: panel.py
+msgid "Columns"
+msgstr "Colunas"
+
+#: panel.py
+msgid "A caption above each, with its dataset's name"
+msgstr "Uma legenda acima de cada, com o nome do conjunto"
+
+#: panel.py
+msgid "The same net radius in every copy"
+msgstr "O mesmo raio da rede em todas as cópias"
+
+#: panel.py
+msgid "Frames (front first)"
+msgstr "Quadros (os da frente primeiro)"
+
+#: panel.py
+msgid "The figure shown"
+msgstr "A figura mostrada"
+
+#: panel.py
+msgid "New figure"
+msgstr "Nova figura"
+
+#: panel.py
+msgid "New figure: blank, or from a template"
+msgstr "Nova figura: em branco ou a partir de um modelo"
+
+#: panel.py
+msgid "Open a figure"
+msgstr "Abrir uma figura"
+
+#: panel.py
+msgid "Open a figure: a .compo.json file, or a PDF exported by OpenStereo (it carries its figure)"
+msgstr "Abrir uma figura: um arquivo .compo.json, ou um PDF exportado pelo OpenStereo (ele leva a figura)"
+
+#: panel.py
+msgid "Delete figure"
+msgstr "Apagar figura"
+
+#: panel.py
+msgid "Delete this figure"
+msgstr "Apagar esta figura"
+
+#: panel.py
+msgid "Add the stereonet"
+msgstr "Incluir o estereograma"
+
+#: panel.py
+msgid "Add the rose diagram"
+msgstr "Incluir o diagrama de roseta"
+
+#: panel.py
+msgid "Add the fabric diagrams (Vollmer, Woodcock)"
+msgstr "Incluir os diagramas de trama (Vollmer, Woodcock)"
+
+#: panel.py
+msgid "More plots"
+msgstr "Mais desenhos"
+
+#: panel.py
+msgid "Add another plot: 3D, paleostress, and the plugins' plots"
+msgstr "Incluir outro desenho: 3D, paleotensão e os desenhos dos plug-ins"
+
+#: panel.py
+msgid "Key"
+msgstr "Chave"
+
+#: panel.py
+msgid "Add a key: the legend and colour bars of the nearest stereonet"
+msgstr "Incluir uma chave: a legenda e as barras de cores do estereograma mais próximo"
+
+#: panel.py
+msgid "Table"
+msgstr "Tabela"
+
+#: panel.py
+msgid "Add a table: eigenvectors, Fisher statistics, or your own"
+msgstr "Incluir uma tabela: autovetores, estatística de Fisher ou a sua própria"
+
+#: panel.py
+msgid "Image"
+msgstr "Imagem"
+
+#: panel.py
+msgid "Add an image (a photograph, a map)"
+msgstr "Incluir uma imagem (uma foto, um mapa)"
+
+#: panel.py
+msgid "Text"
+msgstr "Texto"
+
+#: panel.py
+msgid "Add a text frame"
+msgstr "Incluir um quadro de texto"
+
+#: panel.py
+msgid "Caption"
+msgstr "Legenda da figura"
+
+#: panel.py
+msgid "Add a caption across the page, below the frames"
+msgstr "Incluir uma legenda na largura da página, abaixo dos quadros"
+
+#: panel.py
+msgid "Panel letters"
+msgstr "Letras dos painéis"
+
+#: panel.py
+msgid "Letter the plots (a), (b), … in reading order"
+msgstr "Marcar os desenhos com (a), (b), … na ordem de leitura"
+
+#: panel.py
+msgid "Distribute horizontally"
+msgstr "Distribuir na horizontal"
+
+#: panel.py
+msgid "Distribute vertically"
+msgstr "Distribuir na vertical"
+
+#: panel.py
+msgid "Same width (as the first selected)"
+msgstr "Mesma largura (do primeiro selecionado)"
+
+#: panel.py
+msgid "Same height (as the first selected)"
+msgstr "Mesma altura (do primeiro selecionado)"
+
+#: panel.py
+msgid "Same size (as the first selected)"
+msgstr "Mesmo tamanho (do primeiro selecionado)"
+
+#: panel.py
+msgid "Same net size (the largest all hold)"
+msgstr "Mesmo tamanho de rede (o maior que todos comportam)"
+
+#: panel.py
+msgid "Arrange"
+msgstr "Organizar"
+
+#: panel.py
+msgid "Align, distribute, match sizes, group (a locked frame is the reference)"
+msgstr "Alinhar, distribuir, igualar tamanhos, agrupar (um quadro travado é a referência)"
+
+#: panel.py
+msgid "Repeat the selected plot once per dataset, in a grid"
+msgstr "Repetir o desenho selecionado uma vez por conjunto, em grade"
+
+#: panel.py
+msgid "Check"
+msgstr "Verificar"
+
+#: panel.py
+msgid "Check the figure for a journal: type and line sizes, image resolution, frames off the page or overlapping, empty fields"
+msgstr "Verificar a figura para uma revista: tamanhos de letra e de linha, resolução das imagens, quadros fora da página ou sobrepostos, campos vazios"
+
+#: panel.py
+msgid "Colours"
+msgstr "Cores"
+
+#: panel.py
+msgid "Greyscale (print)"
+msgstr "Tons de cinza (impressão)"
+
+#: panel.py
+msgid "Deuteranopia"
+msgstr "Deuteranopia"
+
+#: panel.py
+msgid "Protanopia"
+msgstr "Protanopia"
+
+#: panel.py
+msgid "Tritanopia"
+msgstr "Tritanopia"
+
+#: panel.py
+msgid "Preview the page as printed in greyscale or as seen with a colour-vision deficiency (the screen only; exports keep the colours)"
+msgstr "Ver a página impressa em tons de cinza ou como a vê quem tem deficiência na visão de cores (só na tela; as exportações mantêm as cores)"
+
+#: panel.py
+msgid "Fit"
+msgstr "Ajustar"
+
+#: panel.py
+msgid "Fit the page in the window"
+msgstr "Ajustar a página à janela"
+
+#: panel.py
+msgid "Export"
+msgstr "Exportar"
+
+#: panel.py
+msgid "Export the figure: PDF (it carries the figure), SVG, EPS, PNG, TIFF, or the figure alone (.compo.json)"
+msgstr "Exportar a figura: PDF (ele leva a figura), SVG, EPS, PNG, TIFF, ou só a figura (.compo.json)"
+
+#: panel.py
+msgid "Blank page, 2 columns wide"
+msgstr "Página em branco, 2 colunas de largura"
+
+#: panel.py
+msgid "Save this figure as a template…"
+msgstr "Salvar esta figura como modelo…"
+
+#: panel.py
+#, python-brace-format
+msgid "Figure {n}"
+msgstr "Figura {n}"
+
+#: panel.py
+#, python-brace-format
+msgid "Delete the figure {title!r} and its frames?"
+msgstr "Apagar a figura {title!r} e seus quadros?"
+
+#: panel.py
+msgid "Save as a template"
+msgstr "Salvar como modelo"
+
+#: panel.py
+msgid "Template name"
+msgstr "Nome do modelo"
+
+#: panel.py
+#, python-brace-format
+msgid "Template saved: {path}"
+msgstr "Modelo salvo: {path}"
+
+#: panel.py
+msgid "Figures (*.compo.json *.pdf);;All files (*)"
+msgstr "Figuras (*.compo.json *.pdf);;Todos os arquivos (*)"
+
+#: panel.py
+msgid "Add an image"
+msgstr "Incluir uma imagem"
+
+#: panel.py
+msgid "Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif *.webp)"
+msgstr "Imagens (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif *.webp)"
+
+#: panel.py
+msgid "Check the figure"
+msgstr "Verificar a figura"
+
+#: panel.py
+#, python-brace-format
+msgid "Nothing to report for {journal}."
+msgstr "Nada a apontar para {journal}."
+
+#: panel.py
+msgid "page"
+msgstr "página"
+
+#: panel.py
+msgid "Double-click a line to select its frame."
+msgstr "Clique duas vezes numa linha para selecionar o quadro."
+
+#: panel.py
+#, python-brace-format
+msgid "{n} frames copied (as frames and as a picture)"
+msgstr "{n} quadros copiados (como quadros e como imagem)"
+
+#: panel.py
+msgid "pasted"
+msgstr "colado"
+
+#: panel.py
+msgid "Select two frames or more to align them."
+msgstr "Selecione dois quadros ou mais para alinhá-los."
+
+#: panel.py
+msgid "Select three frames or more to distribute them."
+msgstr "Selecione três quadros ou mais para distribuí-los."
+
+#: panel.py
+msgid "Select two frames or more: the first one gives the size."
+msgstr "Selecione dois quadros ou mais: o primeiro dá o tamanho."
+
+#: panel.py
+msgid "No stereonet among the frames."
+msgstr "Nenhum estereograma entre os quadros."
+
+#: panel.py
+#, python-brace-format
+msgid "Net radius {r:g} mm in {n} frames"
+msgstr "Raio da rede {r:g} mm em {n} quadros"
+
+#: panel.py
+msgid "Select two frames or more to group them."
+msgstr "Selecione dois quadros ou mais para agrupá-los."
+
+#: panel.py
+msgid "Select one plot frame to repeat it."
+msgstr "Selecione um quadro de desenho para repeti-lo."
+
+#: panel.py
+#, python-brace-format
+msgid "Shared scales: {err}"
+msgstr "Escalas compartilhadas: {err}"
+
+#: panel.py
+#, python-brace-format
+msgid "Frame {id} could not be drawn: {err}"
+msgstr "Não foi possível desenhar o quadro {id}: {err}"
+
+#: panel.py
+#, python-brace-format
+msgid "key of {of}"
+msgstr "chave de {of}"
+
+#: panel.py
+msgid "the nearest stereonet"
+msgstr "o estereograma mais próximo"
+
+#: panel.py
+#, python-brace-format
+msgid "table: {what}"
+msgstr "tabela: {what}"
+
+#: panel.py
+#, python-brace-format
+msgid "image {name}"
+msgstr "imagem {name}"
+
+#: panel.py
+msgid "Untick to hide the frame (hidden frames are not printed)"
+msgstr "Desmarque para esconder o quadro (quadros escondidos não são impressos)"
+
+#: panel.py
+#, python-brace-format
+msgid "in {group}"
+msgstr "em {group}"
+
+#: panel.py
+#, python-brace-format
+msgid "{n} frames selected"
+msgstr "{n} quadros selecionados"
+
+#: panel.py
+msgid "Arrange (toolbar) aligns, distributes and matches their sizes; Ctrl+G groups them."
+msgstr "Organizar (barra de ferramentas) alinha, distribui e iguala os tamanhos; Ctrl+G os agrupa."
+
+#: panel.py
+msgid "Locked"
+msgstr "Travado"
+
+#: panel.py
+#, python-brace-format
+msgid "Not renamed: {why}"
+msgstr "Não renomeado: {why}"
+
+#: panel.py
+msgid "Id"
+msgstr "Id"
+
+#: panel.py
+msgid "Box width"
+msgstr "Largura do quadro"
+
+#: panel.py
+msgid "Box height"
+msgstr "Altura do quadro"
+
+#: panel.py
+msgid "Border"
+msgstr "Borda"
+
+#: panel.py
+#, python-brace-format
+msgid "as the figure ({pt:g} pt)"
+msgstr "como na figura ({pt:g} pt)"
+
+#: panel.py
+msgid "None ticked: the visible datasets, as the project shows them"
+msgstr "Nenhum marcado: os conjuntos visíveis, como o projeto os mostra"
+
+#: panel.py
+msgid "Plot"
+msgstr "Desenho"
+
+#: panel.py
+msgid "Shows"
+msgstr "Mostra"
+
+#: panel.py
+msgid "the first one"
+msgstr "o primeiro"
+
+#: panel.py
+msgid "Keys"
+msgstr "Chaves"
+
+#: panel.py
+msgid "the plot alone (add a key frame)"
+msgstr "só o desenho (inclua um quadro de chave)"
+
+#: panel.py
+msgid "legend and colour bars beside it"
+msgstr "legenda e barras de cores ao lado"
+
+#: panel.py
+#, python-brace-format
+msgid "fills the frame ({r:.1f} mm)"
+msgstr "ocupa o quadro ({r:.1f} mm)"
+
+#: panel.py
+msgid "A fixed primitive radius, so nets in different frames are the same size (Arrange → Same net size sets it for several)"
+msgstr "Um raio fixo do círculo primitivo, para que redes em quadros diferentes tenham o mesmo tamanho (Organizar → Mesmo tamanho de rede o define para várias)"
+
+#: panel.py
+msgid "Net radius"
+msgstr "Raio da rede"
+
+#: panel.py
+msgid "its own"
+msgstr "a própria"
+
+#: panel.py
+#, python-brace-format
+msgid "a new one ({n})"
+msgstr "uma nova ({n})"
+
+#: panel.py
+msgid "Nets on one shared scale get the same contour levels and colours, so equal colours mean equal densities (small multiples share one)"
+msgstr "Redes numa escala compartilhada têm os mesmos níveis e cores de contorno, então cores iguais são densidades iguais (múltiplos pequenos compartilham uma)"
+
+#: panel.py
+msgid "Contour scale"
+msgstr "Escala dos contornos"
+
+#: panel.py
+msgid "Marks pinned to the sphere, one a line: plane DD/D, pole DD/D, line P/T (or T->P), cone P/T angle; then a colour (#rrggbb) and a label, both optional. They follow the projection, hemisphere and rotation."
+msgstr "Marcas presas à esfera, uma por linha: plane DD/D, pole DD/D, line P/T (ou T->P), cone P/T ângulo; depois uma cor (#rrggbb) e um rótulo, ambos opcionais. Elas acompanham a projeção, o hemisfério e a rotação."
+
+#: panel.py
+msgid "Marks"
+msgstr "Marcas"
+
+#: panel.py
+msgid "Font size"
+msgstr "Tamanho da fonte"
+
+#: panel.py
+msgid "What it shows"
+msgstr "O que mostra"
+
+#: panel.py
+msgid "Datasets"
+msgstr "Conjuntos"
+
+#: panel.py
+msgid "The layers this frame draws (the project's own choice until you tick here)"
+msgstr "As camadas que este quadro desenha (as do projeto até você marcar aqui)"
+
+#: panel.py
+msgid "Layers"
+msgstr "Camadas"
+
+#: panel.py
+msgid "Layers as in the project"
+msgstr "Camadas como no projeto"
+
+#: panel.py
+msgid "as the project"
+msgstr "como no projeto"
+
+#: panel.py
+msgid "Projection"
+msgstr "Projeção"
+
+#: panel.py
+msgid "Equal-area (Schmidt)"
+msgstr "Igual-área (Schmidt)"
+
+#: panel.py
+msgid "Equal-angle (Wulff)"
+msgstr "Igual-ângulo (Wulff)"
+
+#: panel.py
+msgid "Hemisphere"
+msgstr "Hemisfério"
+
+#: panel.py
+msgid "Lower"
+msgstr "Inferior"
+
+#: panel.py
+msgid "Upper"
+msgstr "Superior"
+
+#: panel.py
+msgid "Rotation"
+msgstr "Rotação"
+
+#: panel.py
+msgid "none (north up, unrotated)"
+msgstr "nenhuma (norte para cima, sem rotação)"
+
+#: panel.py
+msgid "Net grid"
+msgstr "Grade da rede"
+
+#: panel.py
+msgid "shown"
+msgstr "mostrada"
+
+#: panel.py
+msgid "hidden"
+msgstr "escondida"
+
+#: panel.py
+msgid "Insert field…"
+msgstr "Inserir campo…"
+
+#: panel.py
+msgid "**bold**, *italic*, $math$ ($\\sigma_1$)"
+msgstr "**negrito**, *itálico*, $matemática$ ($\\sigma_1$)"
+
+#: panel.py
+msgid "Size"
+msgstr "Tamanho"
+
+#: panel.py
+msgid "Align"
+msgstr "Alinhamento"
+
+#: panel.py
+msgid "Left"
+msgstr "Esquerda"
+
+#: panel.py
+msgid "Centre"
+msgstr "Centro"
+
+#: panel.py
+msgid "Right"
+msgstr "Direita"
+
+#: panel.py
+msgid "Refers to"
+msgstr "Refere-se a"
+
+#: panel.py
+msgid "the whole project"
+msgstr "o projeto todo"
+
+#: panel.py
+msgid "Key of"
+msgstr "Chave de"
+
+#: panel.py
+msgid "Legend"
+msgstr "Legenda"
+
+#: panel.py
+msgid "Colour bars"
+msgstr "Barras de cores"
+
+#: panel.py
+msgid "The first line is the header; columns separated by tabs (paste from a spreadsheet) or by ';'"
+msgstr "A primeira linha é o cabeçalho; colunas separadas por tabulação (cole de uma planilha) ou por ';'"
+
+#: panel.py
+msgid "Rows"
+msgstr "Linhas"
+
+#: panel.py
+msgid "Title"
+msgstr "Título"
+
+#: panel.py
+msgid "Note"
+msgstr "Nota"
+
+#: panel.py
+msgid "Striped rows"
+msgstr "Linhas listradas"
+
+#: panel.py
+msgid "whole image, centred"
+msgstr "imagem inteira, centrada"
+
+#: panel.py
+msgid "fill the frame (cropped)"
+msgstr "ocupar o quadro (recortada)"
+
+#: panel.py
+msgid "stretched to the frame"
+msgstr "esticada no quadro"
+
+#: panel.py
+msgid "Replace the image…"
+msgstr "Trocar a imagem…"
+
+#: panel.py
+msgid "Replace the image"
+msgstr "Trocar a imagem"
+
+#: panel.py
+msgid "Page"
+msgstr "Página"
+
+#: panel.py
+msgid "No frame selected: these are the page's settings. Click a frame (or pick it in the list above) to see its own."
+msgstr "Nenhum quadro selecionado: estas são as configurações da página. Clique num quadro (ou escolha-o na lista acima) para ver as dele."
+
+#: panel.py
+msgid "Its column widths in Size, and what Check asks for (widths and heights from the publishers' artwork guides; check your journal's)"
+msgstr "Suas larguras de coluna em Tamanho e o que Verificar exige (larguras e alturas dos guias de arte das editoras; confira o da sua revista)"
+
+#: panel.py
+msgid "Journal"
+msgstr "Revista"
+
+#: panel.py
+#, python-brace-format
+msgid "Journal, {name} ({w:g} mm)"
+msgstr "Revista, {name} ({w:g} mm)"
+
+#: panel.py
+msgid "Custom (any width and height)"
+msgstr "Personalizado (qualquer largura e altura)"
+
+#: panel.py
+msgid "Orientation"
+msgstr "Orientação"
+
+#: panel.py
+msgid "Portrait"
+msgstr "Retrato"
+
+#: panel.py
+msgid "Landscape"
+msgstr "Paisagem"
+
+#: panel.py
+msgid "Page width"
+msgstr "Largura da página"
+
+#: panel.py
+msgid "Page height"
+msgstr "Altura da página"
+
+#: panel.py
+msgid "Fit the height to the frames"
+msgstr "Ajustar a altura aos quadros"
+
+#: panel.py
+msgid "Margins"
+msgstr "Margens"
+
+#: panel.py
+#, python-brace-format
+msgid "as the project ({pt:g} pt)"
+msgstr "como no projeto ({pt:g} pt)"
+
+#: panel.py
+msgid "One type size for the whole figure (journals ask for 7 to 9 pt); frames with their own size keep it"
+msgstr "Um tamanho de letra para a figura toda (revistas pedem de 7 a 9 pt); quadros com tamanho próprio o mantêm"
+
+#: panel.py
+msgid "Type size"
+msgstr "Tamanho da letra"
+
+#: panel.py
+msgid "Grid"
+msgstr "Grade"
+
+#: panel.py
+msgid "Show the grid"
+msgstr "Mostrar a grade"
+
+#: panel.py
+msgid "Snap to the grid"
+msgstr "Encaixar na grade"
+
+#: panel.py
+msgid "Drag frames to move them, the handles to resize (Shift keeps the shape, Alt does not snap). Arrows nudge 0.5 mm, Shift+arrows 5 mm. Plots follow the project: change the data or the layers and the figure follows."
+msgstr "Arraste os quadros para movê-los e as alças para redimensioná-los (Shift mantém a proporção, Alt não encaixa). As setas movem 0,5 mm, Shift+setas 5 mm. Os desenhos acompanham o projeto: mude os dados ou as camadas e a figura acompanha."
+
+#: panel.py
+msgid "PDF (*.pdf)"
+msgstr "PDF (*.pdf)"
+
+#: panel.py
+msgid "SVG (*.svg)"
+msgstr "SVG (*.svg)"
+
+#: panel.py
+msgid "EPS (*.eps)"
+msgstr "EPS (*.eps)"
+
+#: panel.py
+msgid "PNG, 300 dpi (*.png)"
+msgstr "PNG, 300 dpi (*.png)"
+
+#: panel.py
+msgid "TIFF, 300 dpi (*.tif)"
+msgstr "TIFF, 300 dpi (*.tif)"
+
+#: panel.py
+msgid "Figure (*.compo.json)"
+msgstr "Figura (*.compo.json)"
+
+#: panel.py
+msgid "PDF without the caption, for LaTeX (*.pdf)"
+msgstr "PDF sem a legenda, para LaTeX (*.pdf)"
+
+#: panel.py
+msgid "PGF without the caption, for LaTeX (*.pgf)"
+msgstr "PGF sem a legenda, para LaTeX (*.pgf)"
+
+#: panel.py
+msgid "All the figures, one a page (*.pdf)"
+msgstr "Todas as figuras, uma por página (*.pdf)"
+
+#: panel.py
+msgid "Export the figure"
+msgstr "Exportar a figura"
+
+#: panel.py
+#, python-brace-format
+msgid "Figure written to {path}"
+msgstr "Figura gravada em {path}"

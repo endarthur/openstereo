@@ -1,0 +1,1088 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: OpenStereo figures\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: __init__.py
+msgid "Figures"
+msgstr ""
+
+#: __init__.py
+msgid "Compose publication figures in millimetres: plots of the project, text, keys, tables and images on one page; export to PDF, SVG, EPS, PNG, TIFF and PGF."
+msgstr ""
+
+#: __init__.py panel.py
+msgid "Stereonet"
+msgstr ""
+
+#: __init__.py panel.py
+msgid "Rose diagram"
+msgstr ""
+
+#: __init__.py panel.py
+msgid "Fabric diagrams"
+msgstr ""
+
+#: __init__.py
+msgid "3D"
+msgstr ""
+
+#: __init__.py
+msgid "Paleostress"
+msgstr ""
+
+#: draw.py
+msgid "counting the density…"
+msgstr ""
+
+#: draw.py
+msgid "right dihedra"
+msgstr ""
+
+#: draw.py
+msgid "inversion"
+msgstr ""
+
+#: draw.py
+msgid "equal-area"
+msgstr ""
+
+#: draw.py
+msgid "equal-angle"
+msgstr ""
+
+#: draw.py
+msgid "lower hemisphere"
+msgstr ""
+
+#: draw.py
+msgid "upper hemisphere"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "{units}, shared scale"
+msgstr ""
+
+#: draw.py
+msgid "Dataset"
+msgstr ""
+
+#: draw.py
+msgid "Mean"
+msgstr ""
+
+#: draw.py
+msgid "Eigenvectors and fabric (per dataset)"
+msgstr ""
+
+#: draw.py
+msgid "Fisher statistics (per dataset)"
+msgstr ""
+
+#: draw.py
+msgid "Your own (tab- or ';'-separated text)"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "… {n} more rows"
+msgstr ""
+
+#: draw.py
+msgid "no image"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "the page is {h:g} mm high; the journal allows {m:g} mm"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "the page is {w:g} mm wide; the journal's widths are {ws} mm"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "{n} texts smaller than {m:g} pt (the smallest {s:g} pt)"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "{n} lines thinner than {m:g} pt (the thinnest {s:g} pt)"
+msgstr ""
+
+#: draw.py
+msgid "the frame reaches past the page's edge"
+msgstr ""
+
+#: draw.py
+msgid "the frame reaches into the margins"
+msgstr ""
+
+#: draw.py
+msgid "the image cannot be read"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "the image prints at {d:.0f} dpi (at least {m:g} wanted)"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "fields not filled: {f}"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "unknown plot {key!r}"
+msgstr ""
+
+#: draw.py
+msgid "the plot shows no data"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "overlaps {other}"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "the shared scale {name!r} mixes counting methods: each net keeps its own"
+msgstr ""
+
+#: draw.py
+#, python-brace-format
+msgid "{kind} (not drawn by OpenStereo)"
+msgstr ""
+
+#: model.py
+msgid "1 column"
+msgstr ""
+
+#: model.py
+msgid "1.5 columns"
+msgstr ""
+
+#: model.py
+msgid "2 columns"
+msgstr ""
+
+#: model.py
+msgid "Any journal"
+msgstr ""
+
+#: model.py
+msgid "Elsevier"
+msgstr ""
+
+#: model.py
+msgid "Springer"
+msgstr ""
+
+#: model.py panel.py
+#, python-brace-format
+msgid "**Figure {fig}.** Poles of {n} measurements ({datasets}), {projection} net, {hemisphere}."
+msgstr ""
+
+#: model.py
+#, python-brace-format
+msgid "**Figure {fig}.** {datasets}, n = {n}."
+msgstr ""
+
+#: model.py
+#, python-brace-format
+msgid "**Figure {fig}.** Choose each net's datasets in the inspector (Datasets): one net per set or per station."
+msgstr ""
+
+#: model.py
+#, python-brace-format
+msgid "**Figure {fig}.** {datasets}: poles and eigenvectors (left), fabric shape (right)."
+msgstr ""
+
+#: model.py
+msgid "Net, key and rose (2 columns)"
+msgstr ""
+
+#: model.py
+msgid "Net and key (1 column)"
+msgstr ""
+
+#: model.py
+msgid "Three nets in a row (2 columns)"
+msgstr ""
+
+#: model.py
+msgid "Net and fabric diagrams (2 columns)"
+msgstr ""
+
+#: panel.py
+msgid "figure number (captions counted in reading order)"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "measurements in the visible datasets ({n:name} for one dataset)"
+msgstr ""
+
+#: panel.py
+msgid "names of the visible datasets"
+msgstr ""
+
+#: panel.py
+msgid "the net's projection"
+msgstr ""
+
+#: panel.py
+msgid "the net's hemisphere"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "Fisher mean of the first dataset ({mean:name} for another)"
+msgstr ""
+
+#: panel.py
+msgid "Fisher κ"
+msgstr ""
+
+#: panel.py
+msgid "Fisher cone of confidence α95 (degrees)"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "first eigenvector ({v2}, {v3} the others)"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "first eigenvalue, normalised ({s2}, {s3} the others)"
+msgstr ""
+
+#: panel.py
+msgid "Woodcock K"
+msgstr ""
+
+#: panel.py
+msgid "Woodcock C"
+msgstr ""
+
+#: panel.py
+msgid "the figure's title"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "today (e.g. {date:DD/MM/YYYY})"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "**bold**, *italic*, $math$ (e.g. $\\sigma_1$, $\\kappa$), new lines, and fields such as {fig} or {n}. A field ending in @id is about that frame ({n@plot-2}); a text frame that refers to a plot (Refers to) gets its fields from that plot."
+msgstr ""
+
+#: panel.py
+msgid "Align left edges"
+msgstr ""
+
+#: panel.py
+msgid "Align centres (horizontal)"
+msgstr ""
+
+#: panel.py
+msgid "Align right edges"
+msgstr ""
+
+#: panel.py
+msgid "Align top edges"
+msgstr ""
+
+#: panel.py
+msgid "Align middles (vertical)"
+msgstr ""
+
+#: panel.py
+msgid "Align bottom edges"
+msgstr ""
+
+#: panel.py
+msgid "drawing…"
+msgstr ""
+
+#: panel.py
+msgid "Clear the guides"
+msgstr ""
+
+#: panel.py
+msgid "Duplicate"
+msgstr ""
+
+#: panel.py
+msgid "Small multiples…"
+msgstr ""
+
+#: panel.py
+msgid "Group"
+msgstr ""
+
+#: panel.py
+msgid "Ungroup"
+msgstr ""
+
+#: panel.py
+msgid "Bring to front"
+msgstr ""
+
+#: panel.py
+msgid "Send to back"
+msgstr ""
+
+#: panel.py
+msgid "Unlock"
+msgstr ""
+
+#: panel.py
+msgid "Lock"
+msgstr ""
+
+#: panel.py
+msgid "Delete"
+msgstr ""
+
+#: panel.py
+msgid "Small multiples"
+msgstr ""
+
+#: panel.py
+msgid "One plot per dataset"
+msgstr ""
+
+#: panel.py
+msgid "Columns"
+msgstr ""
+
+#: panel.py
+msgid "A caption above each, with its dataset's name"
+msgstr ""
+
+#: panel.py
+msgid "The same net radius in every copy"
+msgstr ""
+
+#: panel.py
+msgid "Frames (front first)"
+msgstr ""
+
+#: panel.py
+msgid "The figure shown"
+msgstr ""
+
+#: panel.py
+msgid "New figure"
+msgstr ""
+
+#: panel.py
+msgid "New figure: blank, or from a template"
+msgstr ""
+
+#: panel.py
+msgid "Open a figure"
+msgstr ""
+
+#: panel.py
+msgid "Open a figure: a .compo.json file, or a PDF exported by OpenStereo (it carries its figure)"
+msgstr ""
+
+#: panel.py
+msgid "Delete figure"
+msgstr ""
+
+#: panel.py
+msgid "Delete this figure"
+msgstr ""
+
+#: panel.py
+msgid "Add the stereonet"
+msgstr ""
+
+#: panel.py
+msgid "Add the rose diagram"
+msgstr ""
+
+#: panel.py
+msgid "Add the fabric diagrams (Vollmer, Woodcock)"
+msgstr ""
+
+#: panel.py
+msgid "More plots"
+msgstr ""
+
+#: panel.py
+msgid "Add another plot: 3D, paleostress, and the plugins' plots"
+msgstr ""
+
+#: panel.py
+msgid "Key"
+msgstr ""
+
+#: panel.py
+msgid "Add a key: the legend and colour bars of the nearest stereonet"
+msgstr ""
+
+#: panel.py
+msgid "Table"
+msgstr ""
+
+#: panel.py
+msgid "Add a table: eigenvectors, Fisher statistics, or your own"
+msgstr ""
+
+#: panel.py
+msgid "Image"
+msgstr ""
+
+#: panel.py
+msgid "Add an image (a photograph, a map)"
+msgstr ""
+
+#: panel.py
+msgid "Text"
+msgstr ""
+
+#: panel.py
+msgid "Add a text frame"
+msgstr ""
+
+#: panel.py
+msgid "Caption"
+msgstr ""
+
+#: panel.py
+msgid "Add a caption across the page, below the frames"
+msgstr ""
+
+#: panel.py
+msgid "Panel letters"
+msgstr ""
+
+#: panel.py
+msgid "Letter the plots (a), (b), … in reading order"
+msgstr ""
+
+#: panel.py
+msgid "Distribute horizontally"
+msgstr ""
+
+#: panel.py
+msgid "Distribute vertically"
+msgstr ""
+
+#: panel.py
+msgid "Same width (as the first selected)"
+msgstr ""
+
+#: panel.py
+msgid "Same height (as the first selected)"
+msgstr ""
+
+#: panel.py
+msgid "Same size (as the first selected)"
+msgstr ""
+
+#: panel.py
+msgid "Same net size (the largest all hold)"
+msgstr ""
+
+#: panel.py
+msgid "Arrange"
+msgstr ""
+
+#: panel.py
+msgid "Align, distribute, match sizes, group (a locked frame is the reference)"
+msgstr ""
+
+#: panel.py
+msgid "Repeat the selected plot once per dataset, in a grid"
+msgstr ""
+
+#: panel.py
+msgid "Check"
+msgstr ""
+
+#: panel.py
+msgid "Check the figure for a journal: type and line sizes, image resolution, frames off the page or overlapping, empty fields"
+msgstr ""
+
+#: panel.py
+msgid "Colours"
+msgstr ""
+
+#: panel.py
+msgid "Greyscale (print)"
+msgstr ""
+
+#: panel.py
+msgid "Deuteranopia"
+msgstr ""
+
+#: panel.py
+msgid "Protanopia"
+msgstr ""
+
+#: panel.py
+msgid "Tritanopia"
+msgstr ""
+
+#: panel.py
+msgid "Preview the page as printed in greyscale or as seen with a colour-vision deficiency (the screen only; exports keep the colours)"
+msgstr ""
+
+#: panel.py
+msgid "Fit"
+msgstr ""
+
+#: panel.py
+msgid "Fit the page in the window"
+msgstr ""
+
+#: panel.py
+msgid "Export"
+msgstr ""
+
+#: panel.py
+msgid "Export the figure: PDF (it carries the figure), SVG, EPS, PNG, TIFF, or the figure alone (.compo.json)"
+msgstr ""
+
+#: panel.py
+msgid "Blank page, 2 columns wide"
+msgstr ""
+
+#: panel.py
+msgid "Save this figure as a template…"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "Figure {n}"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "Delete the figure {title!r} and its frames?"
+msgstr ""
+
+#: panel.py
+msgid "Save as a template"
+msgstr ""
+
+#: panel.py
+msgid "Template name"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "Template saved: {path}"
+msgstr ""
+
+#: panel.py
+msgid "Figures (*.compo.json *.pdf);;All files (*)"
+msgstr ""
+
+#: panel.py
+msgid "Add an image"
+msgstr ""
+
+#: panel.py
+msgid "Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif *.webp)"
+msgstr ""
+
+#: panel.py
+msgid "Check the figure"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "Nothing to report for {journal}."
+msgstr ""
+
+#: panel.py
+msgid "page"
+msgstr ""
+
+#: panel.py
+msgid "Double-click a line to select its frame."
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "{n} frames copied (as frames and as a picture)"
+msgstr ""
+
+#: panel.py
+msgid "pasted"
+msgstr ""
+
+#: panel.py
+msgid "Select two frames or more to align them."
+msgstr ""
+
+#: panel.py
+msgid "Select three frames or more to distribute them."
+msgstr ""
+
+#: panel.py
+msgid "Select two frames or more: the first one gives the size."
+msgstr ""
+
+#: panel.py
+msgid "No stereonet among the frames."
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "Net radius {r:g} mm in {n} frames"
+msgstr ""
+
+#: panel.py
+msgid "Select two frames or more to group them."
+msgstr ""
+
+#: panel.py
+msgid "Select one plot frame to repeat it."
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "Shared scales: {err}"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "Frame {id} could not be drawn: {err}"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "key of {of}"
+msgstr ""
+
+#: panel.py
+msgid "the nearest stereonet"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "table: {what}"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "image {name}"
+msgstr ""
+
+#: panel.py
+msgid "Untick to hide the frame (hidden frames are not printed)"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "in {group}"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "{n} frames selected"
+msgstr ""
+
+#: panel.py
+msgid "Arrange (toolbar) aligns, distributes and matches their sizes; Ctrl+G groups them."
+msgstr ""
+
+#: panel.py
+msgid "Locked"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "Not renamed: {why}"
+msgstr ""
+
+#: panel.py
+msgid "Id"
+msgstr ""
+
+#: panel.py
+msgid "Box width"
+msgstr ""
+
+#: panel.py
+msgid "Box height"
+msgstr ""
+
+#: panel.py
+msgid "Border"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "as the figure ({pt:g} pt)"
+msgstr ""
+
+#: panel.py
+msgid "None ticked: the visible datasets, as the project shows them"
+msgstr ""
+
+#: panel.py
+msgid "Plot"
+msgstr ""
+
+#: panel.py
+msgid "Shows"
+msgstr ""
+
+#: panel.py
+msgid "the first one"
+msgstr ""
+
+#: panel.py
+msgid "Keys"
+msgstr ""
+
+#: panel.py
+msgid "the plot alone (add a key frame)"
+msgstr ""
+
+#: panel.py
+msgid "legend and colour bars beside it"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "fills the frame ({r:.1f} mm)"
+msgstr ""
+
+#: panel.py
+msgid "A fixed primitive radius, so nets in different frames are the same size (Arrange → Same net size sets it for several)"
+msgstr ""
+
+#: panel.py
+msgid "Net radius"
+msgstr ""
+
+#: panel.py
+msgid "its own"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "a new one ({n})"
+msgstr ""
+
+#: panel.py
+msgid "Nets on one shared scale get the same contour levels and colours, so equal colours mean equal densities (small multiples share one)"
+msgstr ""
+
+#: panel.py
+msgid "Contour scale"
+msgstr ""
+
+#: panel.py
+msgid "Marks pinned to the sphere, one a line: plane DD/D, pole DD/D, line P/T (or T->P), cone P/T angle; then a colour (#rrggbb) and a label, both optional. They follow the projection, hemisphere and rotation."
+msgstr ""
+
+#: panel.py
+msgid "Marks"
+msgstr ""
+
+#: panel.py
+msgid "Font size"
+msgstr ""
+
+#: panel.py
+msgid "What it shows"
+msgstr ""
+
+#: panel.py
+msgid "Datasets"
+msgstr ""
+
+#: panel.py
+msgid "The layers this frame draws (the project's own choice until you tick here)"
+msgstr ""
+
+#: panel.py
+msgid "Layers"
+msgstr ""
+
+#: panel.py
+msgid "Layers as in the project"
+msgstr ""
+
+#: panel.py
+msgid "as the project"
+msgstr ""
+
+#: panel.py
+msgid "Projection"
+msgstr ""
+
+#: panel.py
+msgid "Equal-area (Schmidt)"
+msgstr ""
+
+#: panel.py
+msgid "Equal-angle (Wulff)"
+msgstr ""
+
+#: panel.py
+msgid "Hemisphere"
+msgstr ""
+
+#: panel.py
+msgid "Lower"
+msgstr ""
+
+#: panel.py
+msgid "Upper"
+msgstr ""
+
+#: panel.py
+msgid "Rotation"
+msgstr ""
+
+#: panel.py
+msgid "none (north up, unrotated)"
+msgstr ""
+
+#: panel.py
+msgid "Net grid"
+msgstr ""
+
+#: panel.py
+msgid "shown"
+msgstr ""
+
+#: panel.py
+msgid "hidden"
+msgstr ""
+
+#: panel.py
+msgid "Insert field…"
+msgstr ""
+
+#: panel.py
+msgid "**bold**, *italic*, $math$ ($\\sigma_1$)"
+msgstr ""
+
+#: panel.py
+msgid "Size"
+msgstr ""
+
+#: panel.py
+msgid "Align"
+msgstr ""
+
+#: panel.py
+msgid "Left"
+msgstr ""
+
+#: panel.py
+msgid "Centre"
+msgstr ""
+
+#: panel.py
+msgid "Right"
+msgstr ""
+
+#: panel.py
+msgid "Refers to"
+msgstr ""
+
+#: panel.py
+msgid "the whole project"
+msgstr ""
+
+#: panel.py
+msgid "Key of"
+msgstr ""
+
+#: panel.py
+msgid "Legend"
+msgstr ""
+
+#: panel.py
+msgid "Colour bars"
+msgstr ""
+
+#: panel.py
+msgid "The first line is the header; columns separated by tabs (paste from a spreadsheet) or by ';'"
+msgstr ""
+
+#: panel.py
+msgid "Rows"
+msgstr ""
+
+#: panel.py
+msgid "Title"
+msgstr ""
+
+#: panel.py
+msgid "Note"
+msgstr ""
+
+#: panel.py
+msgid "Striped rows"
+msgstr ""
+
+#: panel.py
+msgid "whole image, centred"
+msgstr ""
+
+#: panel.py
+msgid "fill the frame (cropped)"
+msgstr ""
+
+#: panel.py
+msgid "stretched to the frame"
+msgstr ""
+
+#: panel.py
+msgid "Replace the image…"
+msgstr ""
+
+#: panel.py
+msgid "Replace the image"
+msgstr ""
+
+#: panel.py
+msgid "Page"
+msgstr ""
+
+#: panel.py
+msgid "No frame selected: these are the page's settings. Click a frame (or pick it in the list above) to see its own."
+msgstr ""
+
+#: panel.py
+msgid "Its column widths in Size, and what Check asks for (widths and heights from the publishers' artwork guides; check your journal's)"
+msgstr ""
+
+#: panel.py
+msgid "Journal"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "Journal, {name} ({w:g} mm)"
+msgstr ""
+
+#: panel.py
+msgid "Custom (any width and height)"
+msgstr ""
+
+#: panel.py
+msgid "Orientation"
+msgstr ""
+
+#: panel.py
+msgid "Portrait"
+msgstr ""
+
+#: panel.py
+msgid "Landscape"
+msgstr ""
+
+#: panel.py
+msgid "Page width"
+msgstr ""
+
+#: panel.py
+msgid "Page height"
+msgstr ""
+
+#: panel.py
+msgid "Fit the height to the frames"
+msgstr ""
+
+#: panel.py
+msgid "Margins"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "as the project ({pt:g} pt)"
+msgstr ""
+
+#: panel.py
+msgid "One type size for the whole figure (journals ask for 7 to 9 pt); frames with their own size keep it"
+msgstr ""
+
+#: panel.py
+msgid "Type size"
+msgstr ""
+
+#: panel.py
+msgid "Grid"
+msgstr ""
+
+#: panel.py
+msgid "Show the grid"
+msgstr ""
+
+#: panel.py
+msgid "Snap to the grid"
+msgstr ""
+
+#: panel.py
+msgid "Drag frames to move them, the handles to resize (Shift keeps the shape, Alt does not snap). Arrows nudge 0.5 mm, Shift+arrows 5 mm. Plots follow the project: change the data or the layers and the figure follows."
+msgstr ""
+
+#: panel.py
+msgid "PDF (*.pdf)"
+msgstr ""
+
+#: panel.py
+msgid "SVG (*.svg)"
+msgstr ""
+
+#: panel.py
+msgid "EPS (*.eps)"
+msgstr ""
+
+#: panel.py
+msgid "PNG, 300 dpi (*.png)"
+msgstr ""
+
+#: panel.py
+msgid "TIFF, 300 dpi (*.tif)"
+msgstr ""
+
+#: panel.py
+msgid "Figure (*.compo.json)"
+msgstr ""
+
+#: panel.py
+msgid "PDF without the caption, for LaTeX (*.pdf)"
+msgstr ""
+
+#: panel.py
+msgid "PGF without the caption, for LaTeX (*.pgf)"
+msgstr ""
+
+#: panel.py
+msgid "All the figures, one a page (*.pdf)"
+msgstr ""
+
+#: panel.py
+msgid "Export the figure"
+msgstr ""
+
+#: panel.py
+#, python-brace-format
+msgid "Figure written to {path}"
+msgstr ""

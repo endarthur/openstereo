@@ -38,6 +38,7 @@ conventions are in :doc:`conventions`.
    project-model
    plotting
    gui
+   figures
    plugins
    plugin-tutorial
    conventions

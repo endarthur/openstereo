@@ -3,8 +3,8 @@
 A plugin adds features to OpenStereo without changing the program: new
 kinds of data, new layers on the stereonet and in the 3-D view, import
 formats, plot tabs, menu entries, context-menu actions and sections of the
-Statistics report. Seismology (focal mechanisms), paleomagnetism and the
-kinematic analysis of slopes are themselves plugins, in
+Statistics report. Seismology (focal mechanisms), paleomagnetism, the
+kinematic analysis of slopes and the Figures tab are themselves plugins, in
 `src/openstereo/plugins/` (`kinematics/` is a compact model: a menu entry, a
 context-menu action, a dialog, one layer and a report section). The base
 program keeps the stereonets, rose and fabric diagrams, the 3-D view,

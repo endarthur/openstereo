@@ -7,7 +7,8 @@ Why plugins
 The base program has the stereonets, rose and fabric diagrams, the 3-D view,
 statistics, fault analysis and paleostress. Everything else is a plugin, in
 ``src/openstereo/plugins/``: **seismology** (focal mechanisms),
-**paleomag** (paleomagnetism and AMS), **kinematics** (slope stability) and
+**paleomag** (paleomagnetism and AMS), **kinematics** (slope stability),
+**figures** (publication figures, :doc:`figures`) and
 **openstereo2_import** (projects of OpenStereo 2). Their science, drawing,
 interface and sample data live inside each plugin and the base program does
 not import them. A new optional feature should be a plugin: it can be
@@ -259,3 +260,7 @@ The built-in plugins as models
    * - ``openstereo2_import``
      - a file reader that builds projects from another program's format and
        reports what could not be converted.
+   * - ``figures``
+     - a large interface plugin: a tab, data of its own in the project
+       (``api.project_data``), command-line commands (``api.cli_command``)
+       and figure sources for the base program's plots.
