@@ -7,7 +7,8 @@ project with the last snapshot and, if anything differs, pushes a step that
 holds both states. Undo and redo put a state back.
 
 A snapshot copies what can be edited - the list of items with their names,
-visibility, layers and styles, and the view settings - but not the datasets:
+visibility, layers and styles, the view settings and the data plugins keep
+in the project (``Project.extras``) - but not the datasets:
 datasets are immutable (an operation makes a new one), so the snapshot keeps
 a reference to the same object, caches included.
 
@@ -23,6 +24,7 @@ from dataclasses import asdict
 
 from PySide6.QtGui import QUndoCommand, QUndoStack
 
+from .. import registry as R
 from ..i18n import _
 
 __all__ = ["ProjectState", "UndoHistory"]
@@ -41,6 +43,28 @@ def _item_key(it):
             [_layer_key(lyr) for lyr in it.layers], it.unavailable_layers)
 
 
+def _saved_extras(project) -> dict:
+    """The plugin data as saved, for every registered key: a key a plugin has
+    not used yet counts as its default, so first use is not an edit."""
+    return {k: t.save(project.extras[k] if k in project.extras else t.default())
+            for k, t in R.PROJECT_DATA.items()}
+
+
+def _put(extras: dict, key, value):
+    """Set ``extras[key]``, keeping the list or dictionary object a panel may
+    hold (as the view settings are updated in place)."""
+    old = extras.get(key)
+    if isinstance(old, list) and isinstance(value, list):
+        old[:] = value
+    elif isinstance(old, dict) and isinstance(value, dict):
+        old.clear()
+        old.update(value)
+    elif value is None:
+        extras.pop(key, None)
+    else:
+        extras[key] = value
+
+
 class ProjectState:
     """What of a project can be edited, with the datasets shared."""
 
@@ -49,12 +73,13 @@ class ProjectState:
         self.view = copy.deepcopy(project.view)
         self.view3d = copy.deepcopy(project.view3d)
         self.unavailable = copy.deepcopy(project.unavailable)
+        self.extras = copy.deepcopy(project.extras)
         self.key = self.key_of(project)
 
     @staticmethod
     def key_of(project):
         return ([_item_key(it) for it in project.items], asdict(project.view), asdict(project.view3d),
-                len(project.unavailable))
+                len(project.unavailable), _saved_extras(project))
 
     @staticmethod
     def _copy_items(items):
@@ -69,15 +94,32 @@ class ProjectState:
             for k, v in vars(copy.deepcopy(src)).items():
                 setattr(target, k, v)
         project.unavailable[:] = copy.deepcopy(self.unavailable)
+        for key in set(project.extras) - set(self.extras):  # made after this state: back to the default
+            _put(project.extras, key, R.PROJECT_DATA[key].default() if key in R.PROJECT_DATA else None)
+        for key, value in self.extras.items():
+            _put(project.extras, key, copy.deepcopy(value))
 
     def changed_parts(self, other: "ProjectState"):
         """What differs from ``other``: a frozenset of ("layer", uid, i) /
-        ("item", uid) / ("view",) / ("structure",) entries."""
-        a_items, a_view, a_v3d, a_un = self.key
-        b_items, b_view, b_v3d, b_un = other.key
+        ("item", uid) / ("view",) / ("extra", key[, i]) / ("structure",)
+        entries. Plugin data saved as a list gives ("extra", key, i) for each
+        element that changed, and ("structure",) when its length changes."""
+        a_items, a_view, a_v3d, a_un, a_ex = self.key
+        b_items, b_view, b_v3d, b_un, b_ex = other.key
         parts = set()
         if a_view != b_view or a_v3d != b_v3d:
             parts.add(("view",))
+        for key in set(a_ex) | set(b_ex):
+            x, y = a_ex.get(key), b_ex.get(key)
+            if x == y:
+                continue
+            if isinstance(x, list) and isinstance(y, list):
+                if len(x) != len(y):
+                    parts.add(("structure",))
+                else:
+                    parts.update(("extra", key, i) for i, (u, v) in enumerate(zip(x, y)) if u != v)
+            else:
+                parts.add(("extra", key))
         if [k[0] for k in a_items] != [k[0] for k in b_items] or a_un != b_un:
             return frozenset(parts | {("structure",)})
         for ka, kb in zip(a_items, b_items):

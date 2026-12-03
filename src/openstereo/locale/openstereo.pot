@@ -3461,6 +3461,18 @@ msgid "plot tabs"
 msgstr ""
 
 #: registry.py
+msgid "figure sources"
+msgstr ""
+
+#: registry.py
+msgid "project data"
+msgstr ""
+
+#: registry.py
+msgid "commands"
+msgstr ""
+
+#: registry.py
 msgid "menu entries"
 msgstr ""
 

@@ -716,6 +716,36 @@ class Project:
         # datasets saved by a plugin that is not loaded now: kept as read
         # (raw dictionaries), written back on save, listed by unavailable_note()
         self.unavailable: list[dict] = []
+        # data kept by plugins (registry.ProjectData), by key: extra(key);
+        # saved values of keys no loaded plugin registers stay as read
+        self.extras: dict = {}
+        self.unavailable_extras: dict = {}
+
+    # ------------------------------------------------------------ plugin data
+    def extra(self, key: str):
+        """The value a plugin keeps in the project under ``key`` (created
+        empty, with the registered ``default()``, the first time)."""
+        if key not in self.extras:
+            try:
+                t = R.PROJECT_DATA[key]
+            except KeyError:
+                raise KeyError(f"no project data {key!r} is registered (is its plugin loaded?)") from None
+            self.extras[key] = t.default()
+        return self.extras[key]
+
+    def saved_extras(self) -> dict:
+        """``{key: saved value}`` of the plugin data, as written to the file
+        (keys whose value is still the default are left out)."""
+        out = {}
+        for key, value in self.extras.items():
+            t = R.PROJECT_DATA.get(key)
+            if t is None:
+                continue
+            saved = t.save(value)
+            if saved != t.save(t.default()):
+                out[key] = saved
+        out.update(self.unavailable_extras)
+        return out
 
     # ------------------------------------------------------------ items
     def add(self, name: str, data, source: dict | None = None) -> DatasetItem:
@@ -743,6 +773,8 @@ class Project:
             parts.append(f"{len(self.unavailable)} dataset(s) of a type no loaded plugin provides "
                          f"({', '.join(sorted({str(d['data'].get('kind')) for d in self.unavailable}))}): "
                          + ", ".join(repr(d.get("name", "?")) for d in self.unavailable))
+        if self.unavailable_extras:
+            parts.append("data of plugins that are not loaded (" + ", ".join(sorted(self.unavailable_extras)) + ")")
         n = sum(len(it.unavailable_layers) for it in self.items)
         if n:
             kinds = sorted({str(x.get("kind")) for it in self.items for x in it.unavailable_layers})
@@ -766,13 +798,17 @@ class Project:
             }
             for it in self.items
         ]
-        return {
+        d = {
             "format": "openstereo-project",
             "version": FILE_VERSION,
             "view": asdict(self.view),
             "view3d": asdict(self.view3d),
             "items": items + list(self.unavailable),
         }
+        extras = self.saved_extras()
+        if extras:  # (older versions ignore the key)
+            d["extras"] = extras
+        return d
 
     def save(self, path: str | Path):
         path = Path(path)
@@ -811,6 +847,12 @@ class Project:
                                                             if k in {f.name for f in fields(TraverseSettings)}}),
                                unavailable_layers=missing)
             p.items.append(item)
+        for key, saved in d.get("extras", {}).items():
+            t = R.PROJECT_DATA.get(key)
+            if t is None:
+                p.unavailable_extras[key] = saved
+            else:
+                p.extras[key] = t.load(saved)
         p.path = path
         return p
 

@@ -121,6 +121,10 @@ class PluginAPI:
     def panel(self, key: str, title: str, factory, order: int = 500):
         return R.register_panel(R.PanelType(key, title, factory, order, self.name))
 
+    def figure_source(self, key: str, title: str, draw, **kw) -> R.FigureSource:
+        """A plot that figures can show (see :class:`openstereo.registry.FigureSource`)."""
+        return R.register_figure_source(R.FigureSource(key, title, draw, plugin=self.name, **kw))
+
     def menu_action(self, menu: str, text: str, callback, shortcut: str | None = None, order: int = 500):
         return R.register_menu_action(R.MenuAction(menu, text, callback, shortcut, order, self.name))
 
@@ -130,6 +134,18 @@ class PluginAPI:
 
     def sample_folder(self, title: str, path) -> R.SampleFolder:
         return R.register_sample_folder(R.SampleFolder(title, Path(path), self.name))
+
+    # project and command line
+    def project_data(self, key: str, default, save=None, load=None) -> R.ProjectData:
+        """Data kept in the project, ``project.extra(key)`` (see
+        :class:`openstereo.registry.ProjectData`)."""
+        kw = {k: v for k, v in (("save", save), ("load", load)) if v is not None}
+        return R.register_project_data(R.ProjectData(key, default, plugin=self.name, **kw))
+
+    def cli_command(self, name: str, help: str, configure, run) -> R.CliCommand:
+        """``openstereo NAME ...`` without a window (see
+        :class:`openstereo.registry.CliCommand`)."""
+        return R.register_cli_command(R.CliCommand(name, help, configure, run, plugin=self.name))
 
 
 _loaded: list[PluginInfo] | None = None

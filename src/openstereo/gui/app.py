@@ -7,6 +7,11 @@ import sys
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv if argv is None else argv
+    from ..cli import is_command
+
+    if is_command(argv[1:]):  # "openstereo NAME ...": a plugin's command, no window (cli.py)
+        from ..cli import main as cli_main
+        return cli_main(argv[1:])
     os.environ.setdefault("QT_API", "pyside6")
     from PySide6.QtCore import QSettings
 

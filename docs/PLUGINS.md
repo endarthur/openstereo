@@ -86,6 +86,9 @@ The fields are documented in `src/openstereo/registry.py`.
 | `api.context_action(key, text, when, callback, order)` | an entry in the layer-tree context menu: shown when `when(item, layer)` is true (`layer` is `None` on a dataset row); `callback(window, item, layer)` |
 | `api.sample_folder(title, path)` | example files, listed under Help → Sample data |
 | `api.style(cls)` | a style dataclass that is not tied to a layer type |
+| `api.figure_source(key, title, draw, keys_option, data_options, targets)` | a plot that figures (pages of several plots) can show: `draw(target, project, options)` draws on a matplotlib `Figure` or `SubFigure` (API 2) |
+| `api.project_data(key, default, save, load)` | data kept in the project outside the datasets, `project.extra(key)`: saved under `"extras"`, part of undo, kept when the plugin is missing (API 2) |
+| `api.cli_command(name, help, configure, run)` | `openstereo NAME ...` without a window: `configure(parser)` adds `argparse` arguments, `run(args)` returns the exit status (API 2) |
 
 `api.folder` is the plugin's own folder. Use it to find files that ship
 with the plugin.

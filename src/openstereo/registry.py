@@ -1,6 +1,7 @@
 """Registries of what OpenStereo can handle: dataset types, layer types,
-import types, file readers, report sections and - for the interface -
-plot panels, menu entries and context-menu actions.
+import types, file readers, report sections, data that plugins keep in the
+project, command-line commands and - for the interface - plot panels,
+figure sources, menu entries and context-menu actions.
 
 The base program registers its own types here (project.py) and plugins add
 theirs through :class:`openstereo.plugin_loader.PluginAPI`, which calls the
@@ -15,7 +16,7 @@ from typing import Any, Callable
 
 from .i18n import N_  # labels translated where shown
 
-API_VERSION = 1
+API_VERSION = 2  # 2: figure_source, project_data, cli_command
 BASE = "OpenStereo"  # owner of the types registered by the base program
 
 
@@ -156,6 +157,27 @@ class PanelType:
 
 
 @dataclass
+class FigureSource:
+    """A plot that figures (a page of several plots, such as the Figures
+    tab's) can show. ``draw(target, project, options)`` draws ``project`` on
+    ``target``, a matplotlib ``Figure`` or ``SubFigure`` covering exactly the
+    frame (stay inside it: what falls outside is clipped on screen and runs
+    over the neighbouring frames on the page); ``options`` is the frame's
+    content. ``keys_option``: offers drawing the plot alone or with its legend
+    beside it (``options["keys"]`` "none"/"beside"). ``data_options``: the
+    frame may choose its datasets, layers and view. ``targets``:
+    ``targets(project) -> [(label, value)]``, the choices of
+    ``options["target"]`` (a dataset, an analysis)."""
+    key: str
+    title: str
+    draw: Callable
+    keys_option: bool = False
+    data_options: bool = True
+    targets: Callable | None = None
+    plugin: str = BASE
+
+
+@dataclass
 class MenuAction:
     """Main-menu entry: ``callback(window)``. ``menu``: "File", "Data",
     "Analysis" or "View"; in the File menu entries go to the import section."""
@@ -187,6 +209,35 @@ class SampleFolder:
     plugin: str = BASE
 
 
+# ====================================================================== project data, command line
+@dataclass
+class ProjectData:
+    """Data a plugin keeps in the project (``project.extra(key)``), outside
+    the datasets: figures, notes, settings of an analysis. ``default()``
+    makes the value of a project that has none; ``save(value)`` returns
+    something JSON can write and ``load(saved)`` reads it back. The value is
+    saved under ``"extras": {key: ...}`` and is part of undo (it is copied
+    with ``copy.deepcopy``). A project whose plugin is not loaded keeps the
+    saved value as read and writes it back unchanged."""
+    key: str
+    default: Callable
+    save: Callable = lambda v: v
+    load: Callable = lambda d: d
+    plugin: str = BASE
+
+
+@dataclass
+class CliCommand:
+    """``openstereo NAME ...``: a command run without a window.
+    ``configure(parser)`` adds the arguments to an ``argparse`` sub-parser and
+    ``run(args) -> int`` runs it (the exit status). Nothing should import Qt."""
+    name: str
+    help: str
+    configure: Callable
+    run: Callable
+    plugin: str = BASE
+
+
 # ====================================================================== the registries
 DATASET_TYPES: dict[str, DatasetType] = {}
 LAYER_TYPES: dict[str, LayerType] = {}
@@ -197,6 +248,9 @@ FILE_READERS: list[FileReader] = []
 TABLE_HANDLERS: list[TableHandler] = []
 REPORT_SECTIONS: list[ReportSection] = []
 PANELS: dict[str, PanelType] = {}
+FIGURE_SOURCES: dict[str, FigureSource] = {}
+PROJECT_DATA: dict[str, ProjectData] = {}
+CLI_COMMANDS: dict[str, CliCommand] = {}
 MENU_ACTIONS: list[MenuAction] = []
 CONTEXT_ACTIONS: dict[str, ContextAction] = {}
 SAMPLE_FOLDERS: list[SampleFolder] = []
@@ -280,6 +334,26 @@ def register_panel(p: PanelType) -> PanelType:
     return p
 
 
+def register_figure_source(s: FigureSource) -> FigureSource:
+    _unique(FIGURE_SOURCES, s.key, "figure source", s.plugin)
+    FIGURE_SOURCES[s.key] = s
+    return s
+
+
+def register_project_data(d: ProjectData) -> ProjectData:
+    _unique(PROJECT_DATA, d.key, "project data", d.plugin)
+    PROJECT_DATA[d.key] = d
+    return d
+
+
+def register_cli_command(c: CliCommand) -> CliCommand:
+    if c.name.startswith("-") or "." in c.name or "/" in c.name or "\\" in c.name:
+        raise RegistryError(f"command name {c.name!r}: a plain word (it must not look like a file or an option)")
+    _unique(CLI_COMMANDS, c.name, "command", c.plugin)
+    CLI_COMMANDS[c.name] = c
+    return c
+
+
 def register_menu_action(a: MenuAction) -> MenuAction:
     if a.menu not in ("File", "Data", "Analysis", "View"):
         raise RegistryError(f"menu must be File, Data, Analysis or View, not {a.menu!r}")
@@ -337,6 +411,9 @@ def owned_by(plugin: str) -> dict[str, list[str]]:
         N_("file formats"): [r.name for r in FILE_READERS if r.plugin == plugin]
                         + [h.name for h in TABLE_HANDLERS if h.plugin == plugin],
         N_("plot tabs"): [p.title for p in PANELS.values() if p.plugin == plugin],
+        N_("figure sources"): [f.title for f in FIGURE_SOURCES.values() if f.plugin == plugin],
+        N_("project data"): [d.key for d in PROJECT_DATA.values() if d.plugin == plugin],
+        N_("commands"): ["openstereo " + c.name for c in CLI_COMMANDS.values() if c.plugin == plugin],
         N_("menu entries"): [a.text.replace("&", "") for a in MENU_ACTIONS if a.plugin == plugin],
         N_("context actions"): [a.text for a in CONTEXT_ACTIONS.values() if a.plugin == plugin],
         N_("report sections"): [", ".join(c.__name__ for c in s.classes) if s.classes else N_("all datasets")
@@ -351,7 +428,8 @@ def unregister_plugin(plugin: str) -> None:
     own_kinds = {t.kind for t in DATASET_TYPES.values() if t.plugin == plugin and t.default_layers is not None}
     for k in own_kinds:  # S20: defined by register_dataset_type, so it must go with the type
         DEFAULT_LAYERS.pop(k, None)
-    for reg in (DATASET_TYPES, LAYER_TYPES, IMPORT_TYPES, PANELS, CONTEXT_ACTIONS):
+    for reg in (DATASET_TYPES, LAYER_TYPES, IMPORT_TYPES, PANELS, CONTEXT_ACTIONS, FIGURE_SOURCES,
+                PROJECT_DATA, CLI_COMMANDS):
         for k in [k for k, v in reg.items() if v.plugin == plugin]:
             del reg[k]
     for lst in (FILE_READERS, TABLE_HANDLERS, REPORT_SECTIONS, MENU_ACTIONS, SAMPLE_FOLDERS):

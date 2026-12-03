@@ -20,7 +20,7 @@ from openstereo.i18n import N_, _
 
 NAME = N_("Paleomagnetism")
 VERSION = "1.0"
-API_VERSION = 1
+API_VERSION = 2  # figure_source
 DESCRIPTION = N_("Paleomagnetic directions and anisotropy tensors (AMS): MagIC import, Fisher statistics, "
                  "tilt correction, VGPs, fold and reversal tests, Hext/Jelinek and bootstrap ellipses, Pj-T and "
                  "Flinn diagrams.")
@@ -227,6 +227,22 @@ def _panel(controller):
     return PaleomagPanel(controller)
 
 
+def _figure_targets(project):
+    from .plot import paleomag_targets
+    return [(f"{it.name} — {_(lyr.label)}", f"{it.name}|{lyr.kind}") for it, lyr in paleomag_targets(project)]
+
+
+def _figure(target, project, options):
+    """The panel's figure for the Figures tab: one fold test, reversal test or
+    AMS shape diagram ("dataset|layer kind"; default the first)."""
+    from .plot import PaleomagRenderer, paleomag_targets
+    targets = paleomag_targets(project)
+    name, _sep, kind = str(options.get("target", "")).partition("|")
+    chosen = next(((it, lyr) for it, lyr in targets if it.name == name and lyr.kind == kind),
+                  targets[0] if targets else None)
+    PaleomagRenderer(target).draw(project, chosen)
+
+
 def _sniff_magic(path: Path, head: str) -> bool:
     from .pmag_io import looks_like_magic
     return looks_like_magic(path)
@@ -294,6 +310,7 @@ def register(api):
     api.report_section(_report_directions, classes=[DirectionSet])
     api.report_section(_report_ams, classes=[AMSSet])
     api.panel("paleomag", N_("Paleomagnetism"), _panel, order=70)
+    api.figure_source("paleomag", N_("Paleomagnetism"), _figure, data_options=False, targets=_figure_targets)
     api.menu_action(N_("File"), N_("Import paleomagnetic &MagIC table (sites, specimens…)…"), _gui("import_magic"),
                     order=20)
 
