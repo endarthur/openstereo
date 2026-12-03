@@ -49,6 +49,7 @@ e está tudo bem assim).
   `git push origin main --tags` (a CI roda); release no GitHub só para versões
   entregues com `--all` (os três sistemas), com notas de mudança que o Claude
   redige e o usuário revisa. Alphas intermediárias só de Linux ficam só como tag.
+* Roteiro de PRs (merge com rebase) e releases no GitHub: `docs/GITHUB.md`.
 
 ## Comandos
 
