@@ -9,7 +9,7 @@ from matplotlib.figure import Figure  # noqa: E402
 
 from openstereo.core.io import read_table  # noqa: E402
 from openstereo.importers import ImportSpec, build_dataset  # noqa: E402
-from openstereo.plotting.stereonet import StereonetRenderer  # noqa: E402
+from openstereo.plotting.stereonet import PRIMITIVE_Z, StereonetRenderer  # noqa: E402
 from openstereo.project import Project  # noqa: E402
 from test_core import DATA  # noqa: E402
 
@@ -93,7 +93,7 @@ def _tick_count(**view):
     r.draw(proj)
     assert r.errors == []
     return sum(len(c.get_segments()) for c in r.ax.collections
-               if isinstance(c, LineCollection) and c.get_zorder() == 501)
+               if isinstance(c, LineCollection) and c.get_zorder() == PRIMITIVE_Z + 1)
 
 
 def test_cardinal_ticks_without_the_ten_degree_ticks():
