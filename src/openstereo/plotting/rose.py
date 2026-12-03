@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import numpy as np
+from matplotlib import patheffects
 
 from ..core.circular import bins_in_half, circular_stats, rose_histogram
 from ..i18n import N_, _
@@ -144,11 +145,22 @@ class RoseRenderer:
             rmax = 1.0
         ax.set_ylim(0, rmax * 1.05)
         # radial labels in % regardless of the petal scale
-        ticks_pct = np.linspace(0, (rmax ** 2 if area else rmax), 5)[1:]
+        # as many labels as the radius has room for (each about 2.5 lines of text apart), 2 to 4
+        root = self.fig.figure if getattr(self.fig, "figure", None) is not None else self.fig
+        radius_pt = self.fig.bbox.width / root.dpi * 72.0 * ax.get_position().width / 2
+        n_labels = int(np.clip(radius_pt // (2.5 * (fs - 1)), 2, 4))
+        ticks_pct = np.linspace(0, (rmax ** 2 if area else rmax), n_labels + 1)[1:]
         ticks_r = np.sqrt(ticks_pct) if area else ticks_pct
         ax.set_yticks(ticks_r)
-        ax.set_yticklabels([f"{t:.1f}%" for t in ticks_pct], fontsize=fs - 1)
-        ax.set_rlabel_position(85)
+        texts = [f"{t:.1f}%" for t in ticks_pct]
+        if n_labels < 4:  # small: the label on the rim would touch the angle labels; the inner ones give the scale
+            texts[-1] = ""
+        labels = ax.set_yticklabels(texts, fontsize=fs - 1)
+        # along 22.5 deg (between N and NE) the labels stack along a near-vertical line; along 85 deg
+        # they ran into each other and into "90°" on small plots (horizontal text along a horizontal line)
+        ax.set_rlabel_position(22.5)
+        for t in labels:  # readable over the petals
+            t.set_path_effects([patheffects.withStroke(linewidth=2.5, foreground="white")])
         if handles:
             ax.legend(handles=handles, loc="upper left", bbox_to_anchor=(1.08, 1.0), fontsize=fs, frameon=False)
         txt = "\n".join(info + self.errors)
