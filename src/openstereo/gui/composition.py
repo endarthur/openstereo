@@ -1,20 +1,23 @@
-"""The Figures tab: pages of plots, text and keys composed in millimetres.
+"""The Figures tab: pages of plots, keys, tables, images and text composed in
+millimetres.
 
 The editor of :mod:`openstereo.composition` (a port of ``@gcu/compo``'s
 editor): the page in the middle, the frames listed on the right above an
 inspector for the selected frame (or the page, when none is selected).
 
-* Click selects a frame, Shift+click adds to the selection; a drag moves the
-  selection, the eight handles of a single selected frame resize it (Shift on
-  a corner keeps the aspect ratio). Both snap to the page edges, margins and
-  centre, the other frames' edges and centres, and the grid; Alt turns
-  snapping off.
+* Click selects a frame (its whole group; Ctrl+click: the member alone),
+  Shift+click adds to the selection, a drag on the empty page selects the
+  frames wholly inside the box. A drag moves the selection; the eight
+  handles of a single selected frame resize it (Shift on a corner keeps the
+  aspect ratio). Both snap to the page edges, margins and centre, the other
+  frames' edges and centres, and the grid; Alt turns snapping off.
 * Arrows nudge 0.5 mm (Shift: 5 mm); Delete removes; Ctrl+D duplicates;
-  Ctrl+wheel zooms; the context menu stacks, locks and duplicates.
+  Ctrl+G groups, Ctrl+Shift+G ungroups; Ctrl+wheel zooms. The Arrange menu
+  aligns, distributes and matches sizes (a locked frame is the reference).
 * Frames show a picture of their content rendered at the screen's
-  resolution and kept until the frame, the plot it shows or the zoom
-  changes: moving a frame never redraws the plots. Exports draw the page
-  again in vectors (:func:`openstereo.plotting.composition.export_figure`).
+  resolution and kept until the frame, what it shows or the zoom changes:
+  moving a frame never redraws the plots. Exports draw the page again in
+  vectors (:func:`openstereo.plotting.composition.export_figure`).
 """
 # Written for OpenStereo by Arthur Endlein and contributors, 2026.
 # The OpenStereo authors may use, change and redistribute this code under any
@@ -23,12 +26,16 @@ from __future__ import annotations
 
 import copy
 import json
+import re
+from pathlib import Path
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import QAction, QBrush, QColor, QImage, QPainter, QPen
+from PySide6.QtCore import QPointF, QRectF, QStandardPaths, Qt, QTimer
+from PySide6.QtGui import QAction, QBrush, QColor, QImage, QKeySequence, QPainter, QPen, QShortcut
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
+    QDialog,
+    QDialogButtonBox,
     QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
@@ -36,6 +43,7 @@ from PySide6.QtWidgets import (
     QGraphicsScene,
     QGraphicsView,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QListWidget,
@@ -43,16 +51,38 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QPlainTextEdit,
+    QPushButton,
     QScrollArea,
+    QSpinBox,
     QSplitter,
     QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
-from ..composition import JOURNAL_WIDTHS, PAGE_SIZES, Figure, letter_frames, new_figure, snap_box
+from ..composition import (
+    BUILTIN_TEMPLATES,
+    JOURNAL_WIDTHS,
+    PAGE_SIZES,
+    Figure,
+    builtin_template,
+    from_template,
+    letter_frames,
+    multiples_grid,
+    new_figure,
+    snap_box,
+)
 from ..i18n import N_, _
-from ..plotting.composition import FIGURE_SOURCES, export_figure, frame_figure, host_fields
+from ..plotting.composition import (
+    FIGURE_SOURCES,
+    TABLES,
+    export_figure,
+    fit_radius,
+    frame_figure,
+    host_fields,
+    image_src,
+    read_figure_file,
+)
 from .icons import IconToolbar
 from .undo import ProjectState
 
@@ -69,11 +99,24 @@ FIELD_HELP = [
     ("{datasets}", N_("names of the visible datasets")),
     ("{projection}", N_("the net's projection")),
     ("{hemisphere}", N_("the net's hemisphere")),
+    ("{mean}", N_("Fisher mean of the first dataset ({mean:name} for another)")),
+    ("{kappa::.1f}", N_("Fisher κ")),
+    ("{a95::.1f}", N_("Fisher cone of confidence α95 (degrees)")),
+    ("{v1}", N_("first eigenvector ({v2}, {v3} the others)")),
+    ("{s1::.3f}", N_("first eigenvalue, normalised ({s2}, {s3} the others)")),
+    ("{K::.2f}", N_("Woodcock K")),
+    ("{C::.2f}", N_("Woodcock C")),
     ("{title}", N_("the figure's title")),
     ("{date}", N_("today (e.g. {date:DD/MM/YYYY})")),
 ]
+TEXT_HELP = N_("**bold**, *italic*, $math$ (e.g. $\\sigma_1$, $\\kappa$), new lines, and fields such as "
+               "{fig} or {n}. A field ending in @id is about that frame ({n@plot-2}); a text frame that "
+               "refers to a plot (Refers to) gets its fields from that plot.")
 
 CAPTION = N_("**Figure {fig}.** Poles of {n} measurements ({datasets}), {projection} net, {hemisphere}.")
+ALIGN = [("left", N_("Align left edges")), ("hcenter", N_("Align centres (horizontal)")),
+         ("right", N_("Align right edges")), ("top", N_("Align top edges")),
+         ("vcenter", N_("Align middles (vertical)")), ("bottom", N_("Align bottom edges"))]
 
 
 # ====================================================================== page items
@@ -109,8 +152,7 @@ class _PageItem(QGraphicsItem):
                 p.drawLine(QPointF(0, y), QPointF(w, y))
                 y += g
         cx, cy, cw, ch = page.content_box()
-        pen = QPen(QColor("#9ab"), 0, Qt.PenStyle.DashLine)
-        p.setPen(pen)
+        p.setPen(QPen(QColor("#9ab"), 0, Qt.PenStyle.DashLine))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRect(QRectF(cx, cy, cw, ch))
 
@@ -160,11 +202,13 @@ class _FrameItem(QGraphicsItem):
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRect(r)
         if sel:
-            p.setPen(QPen(SELECT_COLOR, 0))
+            grouped = f.extra.get("group") is not None
+            p.setPen(QPen(SELECT_COLOR, 0, Qt.PenStyle.DashLine if grouped else Qt.PenStyle.SolidLine))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRect(r)
             if len(self.panel.selected) == 1 and not f.locked:
                 s = self.panel.handle_mm()
+                p.setPen(QPen(SELECT_COLOR, 0))
                 p.setBrush(QColor("white"))
                 for hx, hy in _handle_points(w, h).values():
                     p.drawRect(QRectF(hx - s / 2, hy - s / 2, s, s))
@@ -189,7 +233,7 @@ class _PageView(QGraphicsView):
         self.setViewportUpdateMode(QGraphicsView.ViewportUpdateMode.FullViewportUpdate)
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.drag = None  # ("move", start, boxes) | ("resize", handle, start, box)
+        self.drag = None  # ("move", start, boxes) | ("resize", handle, start, box) | ("band", start, item, add)
         self.auto_fit = True
 
     def px_per_mm(self) -> float:
@@ -256,18 +300,27 @@ class _PageView(QGraphicsView):
             self.drag = ("resize", handle, pt, list(f.box))
             return
         fid = self._frame_at(pt)
-        shift = bool(e.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+        mods = e.modifiers()
+        shift = bool(mods & Qt.KeyboardModifier.ShiftModifier)
+        member = bool(mods & Qt.KeyboardModifier.ControlModifier)
         if fid is None:
             if not shift:
                 self.panel.select([])
-            self.drag = None
+            band = self.scene().addRect(QRectF(pt, pt), QPen(SELECT_COLOR, 0, Qt.PenStyle.DashLine),
+                                        QBrush(QColor(43, 123, 216, 30)))
+            band.setZValue(2000)
+            self.drag = ("band", pt, band, shift)
             return
+        unit = [fid] if member else self.panel.fig.group_of(fid)
         if shift:
             sel = list(self.panel.selected)
-            sel.remove(fid) if fid in sel else sel.append(fid)
+            if fid in sel:
+                sel = [i for i in sel if i not in unit]
+            else:
+                sel += [i for i in unit if i not in sel]
             self.panel.select(sel)
         elif fid not in self.panel.selected:
-            self.panel.select([fid])
+            self.panel.select(unit)
         movable = [i for i in self.panel.selected if not self.panel.fig.frame(i).locked]
         self.drag = ("move", pt, {i: list(self.panel.fig.frame(i).box) for i in movable}) if movable else None
 
@@ -283,6 +336,10 @@ class _PageView(QGraphicsView):
             return
         snap = not (e.modifiers() & Qt.KeyboardModifier.AltModifier)
         fig = self.panel.fig
+        if self.drag[0] == "band":
+            _k, start, band, _add = self.drag
+            band.setRect(QRectF(start, pt).normalized())
+            return
         if self.drag[0] == "move":
             _k, start, boxes = self.drag
             dx, dy = pt.x() - start.x(), pt.y() - start.y()
@@ -316,7 +373,8 @@ class _PageView(QGraphicsView):
             if "s" in handle:
                 h = h + dy
                 edges.append("y1")
-            if len(handle) == 2 and e.modifiers() & Qt.KeyboardModifier.ShiftModifier and b[3] > 0:
+            keep = len(handle) == 2 and bool(e.modifiers() & Qt.KeyboardModifier.ShiftModifier) and b[3] > 0
+            if keep:
                 ratio = b[2] / b[3]
                 if abs(w / ratio - b[3]) > abs(h * ratio - b[2]):
                     nh = w / ratio
@@ -330,7 +388,7 @@ class _PageView(QGraphicsView):
                     w = nw
             box = [x, y, max(w, 2.0), max(h, 2.0)]
             guides = []
-            if snap and len(handle) == 1 or (snap and not e.modifiers() & Qt.KeyboardModifier.ShiftModifier):
+            if snap and not keep:
                 box, guides = snap_box(box, fig, moving_ids={self.panel.selected[0]}, tol=self.panel.snap_mm(),
                                        edges=tuple(edges))
             fig.frame(self.panel.selected[0]).box = box
@@ -338,6 +396,18 @@ class _PageView(QGraphicsView):
         self.panel.sync_items(render=False)
 
     def mouseReleaseEvent(self, e):
+        if self.drag is not None and self.drag[0] == "band":
+            _k, _start, band, add = self.drag
+            r = band.rect()
+            self.scene().removeItem(band)
+            self.drag = None
+            if r.width() > 0.5 or r.height() > 0.5:
+                inside = [f.id for f in self.panel.fig.frames if not f.hidden
+                          and r.contains(QRectF(f.box[0], f.box[1], f.box[2], f.box[3]))]
+                units = [i for fid in inside for i in self.panel.fig.group_of(fid)]
+                sel = (list(self.panel.selected) if add else []) + units
+                self.panel.select(list(dict.fromkeys(sel)))
+            return
         if self.drag is not None:
             moved = self.drag[0] == "resize" or any(
                 self.panel.fig.frame(i).box != b for i, b in self.drag[2].items())
@@ -349,8 +419,10 @@ class _PageView(QGraphicsView):
 
     def mouseDoubleClickEvent(self, e):
         fid = self._frame_at(self._mm(e))
-        if fid is not None and self.panel.fig.frame(fid).kind == "text":
-            self.panel.focus_text_editor()
+        if fid is not None:
+            self.panel.select([fid])
+            if self.panel.fig.frame(fid).kind == "text":
+                self.panel.focus_text_editor()
 
     def keyPressEvent(self, e):
         step = 5.0 if e.modifiers() & Qt.KeyboardModifier.ShiftModifier else 0.5
@@ -365,10 +437,6 @@ class _PageView(QGraphicsView):
             self.panel.edited()
         elif e.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
             self.panel.delete_selected()
-        elif e.key() == Qt.Key.Key_D and e.modifiers() & Qt.KeyboardModifier.ControlModifier:
-            self.panel.duplicate_selected()
-        elif e.key() == Qt.Key.Key_A and e.modifiers() & Qt.KeyboardModifier.ControlModifier:
-            self.panel.select([f.id for f in self.panel.fig.frames if not f.hidden])
         elif e.key() == Qt.Key.Key_Escape:
             self.panel.select([])
         else:
@@ -379,9 +447,14 @@ class _PageView(QGraphicsView):
         if fid is None:
             return
         if fid not in self.panel.selected:
-            self.panel.select([fid])
+            self.panel.select(self.panel.fig.group_of(fid))
         m = QMenu(self)
         m.addAction(_("Duplicate"), self.panel.duplicate_selected)
+        if self.panel.fig.frame(fid).kind == "plot":
+            m.addAction(_("Small multiples…"), self.panel.small_multiples_dialog)
+        m.addSeparator()
+        m.addAction(_("Group"), self.panel.group_selected)
+        m.addAction(_("Ungroup"), self.panel.ungroup_selected)
         m.addSeparator()
         m.addAction(_("Bring to front"), lambda: self.panel.restack(True))
         m.addAction(_("Send to back"), lambda: self.panel.restack(False))
@@ -390,6 +463,42 @@ class _PageView(QGraphicsView):
         m.addAction(_("Unlock") if locked else _("Lock"), lambda: self.panel.set_locked(not locked))
         m.addAction(_("Delete"), self.panel.delete_selected)
         m.exec(e.globalPos())
+
+
+# ====================================================================== dialogs
+class _MultiplesDialog(QDialog):
+    """Small multiples of a plot frame: one copy per dataset, in a grid over
+    the frame's box."""
+
+    def __init__(self, names, chosen, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(_("Small multiples"))
+        lay = QFormLayout(self)
+        self.list = QListWidget()
+        for n in names:
+            it = QListWidgetItem(n)
+            it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            it.setCheckState(Qt.CheckState.Checked if n in chosen else Qt.CheckState.Unchecked)
+            self.list.addItem(it)
+        lay.addRow(_("One plot per dataset"), self.list)
+        self.cols = QSpinBox()
+        self.cols.setRange(1, 12)
+        self.cols.setValue(min(max(len(chosen), 1), 3))
+        lay.addRow(_("Columns"), self.cols)
+        self.captions = QCheckBox(_("A caption above each, with its dataset's name"))
+        self.captions.setChecked(True)
+        lay.addRow(self.captions)
+        self.same = QCheckBox(_("The same net radius in every copy"))
+        self.same.setChecked(True)
+        lay.addRow(self.same)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        lay.addRow(bb)
+
+    def names(self):
+        return [self.list.item(i).text() for i in range(self.list.count())
+                if self.list.item(i).checkState() == Qt.CheckState.Checked]
 
 
 # ====================================================================== the panel
@@ -406,6 +515,9 @@ class FigurePanel(QWidget):
         self._building_inspector = False
         self._scratch: Figure | None = None
         self._stale = False
+        self._text_edit = None
+        self.templates_dir = Path(QStandardPaths.writableLocation(
+            QStandardPaths.StandardLocation.AppDataLocation)) / "figure-templates"
 
         self.scene = QGraphicsScene(self)
         self.view = _PageView(self)
@@ -419,32 +531,7 @@ class FigurePanel(QWidget):
         self._render_timer.setInterval(120)
         self._render_timer.timeout.connect(self.render_frames)
 
-        # toolbar
-        tb = IconToolbar(self)
-        self.fig_combo = QComboBox()
-        self.fig_combo.setMinimumWidth(140)
-        self.fig_combo.setToolTip(_("The figure shown"))
-        self.fig_combo.activated.connect(self._figure_chosen)
-        tb.addWidget(self.fig_combo)
-        tb.add_tool("fig_new", _("New figure"), _("New figure: a page two journal columns wide"), self.new_figure)
-        tb.add_tool("fig_delete", _("Delete figure"), _("Delete this figure"), self.delete_figure)
-        tb.addSeparator()
-        tb.add_tool("add_net", _("Stereonet"), _("Add the stereonet"), lambda: self.add_plot("stereonet"))
-        tb.add_tool("add_rose", _("Rose diagram"), _("Add the rose diagram"), lambda: self.add_plot("rose"))
-        tb.add_tool("add_fabric", _("Fabric diagrams"), _("Add the fabric diagrams (Vollmer, Woodcock)"),
-                    lambda: self.add_plot("fabric"))
-        tb.add_tool("add_3d", _("3D"), _("Add the 3D view"), lambda: self.add_plot("3d"))
-        tb.add_tool("add_key", _("Key"), _("Add a key: the legend and colour bars of the nearest stereonet"),
-                    self.add_key)
-        tb.add_tool("add_text", _("Text"), _("Add a text frame"), self.add_text)
-        tb.add_tool("add_caption", _("Caption"), _("Add a caption across the page, below the frames"),
-                    self.add_caption)
-        tb.add_tool("letters", _("Panel letters"), _("Letter the plots (a), (b), … in reading order"),
-                    self.add_letters)
-        tb.addSeparator()
-        tb.add_tool("zoom_fit", _("Fit"), _("Fit the page in the window"), self.view.zoom_fit)
-        tb.add_tool("export", _("Export"), _("Export the figure: PDF, SVG, EPS (vectors) or PNG, TIFF"),
-                    self.export_dialog)
+        self._build_toolbar()
 
         # side: frame list and inspector
         self.frame_list = QListWidget()
@@ -465,22 +552,114 @@ class FigurePanel(QWidget):
         fl.addWidget(self.frame_list)
         side.addWidget(frames_box)
         side.addWidget(scroll)
-        side.setSizes([160, 420])
+        side.setSizes([150, 450])
 
         split = QSplitter(Qt.Orientation.Horizontal)
         split.addWidget(self.view)
         split.addWidget(side)
         split.setStretchFactor(0, 1)
-        split.setSizes([800, 290])
+        split.setSizes([800, 300])
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
-        lay.addWidget(tb)
+        lay.addWidget(self.toolbar)
         lay.addWidget(split)
+
+        for keys, slot in (("Ctrl+D", self.duplicate_selected), ("Ctrl+G", self.group_selected),
+                           ("Ctrl+Shift+G", self.ungroup_selected),
+                           ("Ctrl+A", lambda: self.select([f.id for f in self.fig.frames if not f.hidden]))):
+            sc = QShortcut(QKeySequence(keys), self.view)
+            sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            sc.activated.connect(slot)
 
         self.ctl.changed.connect(self._project_changed)
         self.ctl.structure_changed.connect(self._project_changed)
         self._project_changed()
+
+    # ------------------------------------------------------------ toolbar
+    def _menu_tool(self, tb, icon, text, tip, menu):
+        a = tb.add_tool(icon, text, tip)
+        a.setMenu(menu)
+        btn = tb.widgetForAction(a)
+        if isinstance(btn, QToolButton):
+            btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        return a
+
+    def _build_toolbar(self):
+        tb = self.toolbar = IconToolbar(self)
+        self.fig_combo = QComboBox()
+        self.fig_combo.setMinimumWidth(140)
+        self.fig_combo.setToolTip(_("The figure shown"))
+        self.fig_combo.activated.connect(self._figure_chosen)
+        tb.addWidget(self.fig_combo)
+        self.new_menu = QMenu(self)
+        self.new_menu.aboutToShow.connect(self._fill_new_menu)
+        self._menu_tool(tb, "fig_new", _("New figure"), _("New figure: blank, or from a template"), self.new_menu)
+        tb.add_tool("open", _("Open a figure"), _("Open a figure: a .compo.json file, or a PDF exported by "
+                                                  "OpenStereo (it carries its figure)"), self.open_figure_dialog)
+        tb.add_tool("fig_delete", _("Delete figure"), _("Delete this figure"), self.delete_figure)
+        tb.addSeparator()
+        tb.add_tool("add_net", _("Stereonet"), _("Add the stereonet"), lambda: self.add_plot("stereonet"))
+        tb.add_tool("add_rose", _("Rose diagram"), _("Add the rose diagram"), lambda: self.add_plot("rose"))
+        tb.add_tool("add_fabric", _("Fabric diagrams"), _("Add the fabric diagrams (Vollmer, Woodcock)"),
+                    lambda: self.add_plot("fabric"))
+        self.plot_menu = QMenu(self)
+        self.plot_menu.aboutToShow.connect(self._fill_plot_menu)
+        self._menu_tool(tb, "add_plot", _("More plots"), _("Add another plot: 3D, paleostress, and the plugins' "
+                                                           "plots"), self.plot_menu)
+        tb.add_tool("add_key", _("Key"), _("Add a key: the legend and colour bars of the nearest stereonet"),
+                    self.add_key)
+        tb.add_tool("add_table", _("Table"), _("Add a table: eigenvectors, Fisher statistics, or your own"),
+                    self.add_table)
+        tb.add_tool("add_image", _("Image"), _("Add an image (a photograph, a map)"), self.add_image_dialog)
+        tb.add_tool("add_text", _("Text"), _("Add a text frame"), self.add_text)
+        tb.add_tool("add_caption", _("Caption"), _("Add a caption across the page, below the frames"),
+                    self.add_caption)
+        tb.add_tool("letters", _("Panel letters"), _("Letter the plots (a), (b), … in reading order"),
+                    self.add_letters)
+        tb.addSeparator()
+        arrange = QMenu(self)
+        for how, label in ALIGN:
+            arrange.addAction(_(label), lambda h=how: self.align(h))
+        arrange.addSeparator()
+        arrange.addAction(_("Distribute horizontally"), lambda: self.distribute("h"))
+        arrange.addAction(_("Distribute vertically"), lambda: self.distribute("v"))
+        arrange.addSeparator()
+        arrange.addAction(_("Same width (as the first selected)"), lambda: self.match_size("width"))
+        arrange.addAction(_("Same height (as the first selected)"), lambda: self.match_size("height"))
+        arrange.addAction(_("Same size (as the first selected)"), lambda: self.match_size("both"))
+        arrange.addAction(_("Same net size (the largest all hold)"), self.same_net_size)
+        arrange.addSeparator()
+        arrange.addAction(_("Group") + "\tCtrl+G", self.group_selected)
+        arrange.addAction(_("Ungroup") + "\tCtrl+Shift+G", self.ungroup_selected)
+        self._menu_tool(tb, "arrange", _("Arrange"), _("Align, distribute, match sizes, group (a locked frame "
+                                                       "is the reference)"), arrange)
+        tb.add_tool("multiples", _("Small multiples"), _("Repeat the selected plot once per dataset, in a grid"),
+                    self.small_multiples_dialog)
+        tb.addSeparator()
+        tb.add_tool("zoom_fit", _("Fit"), _("Fit the page in the window"), self.view.zoom_fit)
+        tb.add_tool("export", _("Export"), _("Export the figure: PDF (it carries the figure), SVG, EPS, PNG, "
+                                             "TIFF, or the figure alone (.compo.json)"), self.export_dialog)
+
+    def _fill_plot_menu(self):
+        self.plot_menu.clear()
+        for key, src in FIGURE_SOURCES.items():
+            self.plot_menu.addAction(_(src.title), lambda k=key: self.add_plot(k))
+
+    def _fill_new_menu(self):
+        m = self.new_menu
+        m.clear()
+        m.addAction(_("Blank page, 2 columns wide"), self.new_figure)
+        m.addSeparator()
+        for key, (title, _fn) in BUILTIN_TEMPLATES.items():
+            m.addAction(_(title), lambda k=key: self.new_from_builtin(k))
+        user = self.user_templates()
+        if user:
+            m.addSeparator()
+            for _path, tpl in user:
+                m.addAction(tpl.title, lambda t=tpl: self.new_from_template(t))
+        m.addSeparator()
+        m.addAction(_("Save this figure as a template…"), self.save_template_dialog)
 
     # ------------------------------------------------------------ the figure
     @property
@@ -506,14 +685,18 @@ class FigurePanel(QWidget):
         return 6.0 / max(self.view.px_per_mm(), 1e-6)
 
     def env(self) -> dict:
-        return {"project": self.ctl.project, "fields": host_fields(self.ctl.project)}
+        return {"project": self.ctl.project, "fields": host_fields(self.ctl.project, self.fig),
+                "font_size": self.fig.font_size}
 
-    def edited(self):
-        """A change of the figure: one undo step, then the pictures."""
+    def _adopt_scratch(self):
         if not self.figures and self._scratch is not None:
             self.figures.append(self._scratch)
             self.index = 0
         self._scratch = None
+
+    def edited(self):
+        """A change of the figure: one undo step, then the pictures."""
+        self._adopt_scratch()
         self.sync_items(render=True)
         self._refresh_list()
         self._build_inspector()
@@ -549,22 +732,35 @@ class FigurePanel(QWidget):
         self.page_item.prepareGeometryChange()
         self.page_item.update()
 
-    def _figure_chosen(self, i):
-        self.index = i
+    def _show_figure(self, index):
+        self.index = index
         self.selected = []
         self.cache.clear()
+        for it in list(self.items.values()):
+            self.scene.removeItem(it)
+        self.items.clear()
         self._project_changed()
         self.view.zoom_fit()
 
-    def new_figure(self):
-        if not self.figures and self._scratch is not None:
-            self.figures.append(self._scratch)
-            self._scratch = None
-        self.figures.append(new_figure(_("Figure {n}").format(n=len(self.figures) + 1)))
-        self.index = len(self.figures) - 1
-        self.selected = []
+    def _figure_chosen(self, i):
+        self._show_figure(i)
+
+    def _add_figure(self, fig: Figure):
+        if self._scratch is not None and not self._scratch.frames:
+            self._scratch = None  # an untouched scratch page is not kept
+        self._adopt_scratch()
+        self.figures.append(fig)
         self.ctl.notify_structure()
-        self.view.zoom_fit()
+        self._show_figure(len(self.figures) - 1)
+
+    def new_figure(self):
+        self._add_figure(new_figure(_("Figure {n}").format(n=len(self.figures) + 1)))
+
+    def new_from_builtin(self, key: str):
+        self._add_figure(builtin_template(key, _("Figure {n}").format(n=len(self.figures) + 1), _))
+
+    def new_from_template(self, tpl: Figure):
+        self._add_figure(from_template(tpl, _("Figure {n}").format(n=len(self.figures) + 1)))
 
     def delete_figure(self):
         if not self.figures:
@@ -574,9 +770,51 @@ class FigurePanel(QWidget):
                     title=self.fig.title)) != QMessageBox.StandardButton.Yes:
             return
         del self.figures[self.index]
-        self.index = max(self.index - 1, 0)
-        self.selected = []
         self.ctl.notify_structure()
+        self._show_figure(max(self.index - 1, 0))
+
+    # ------------------------------------------------------------ templates and files
+    def user_templates(self) -> list:
+        out = []
+        if self.templates_dir.is_dir():
+            for path in sorted(self.templates_dir.glob("*.compo.json")):
+                try:
+                    out.append((path, read_figure_file(path)))
+                except (ValueError, OSError, KeyError):
+                    continue
+        return out
+
+    def save_template(self, name: str) -> Path:
+        tpl = Figure.from_dict(copy.deepcopy(self.fig.to_dict()))
+        tpl.title = name
+        tpl.template = True
+        self.templates_dir.mkdir(parents=True, exist_ok=True)
+        safe = re.sub(r"[^\w\- ]+", "_", name).strip() or "template"
+        path = self.templates_dir / f"{safe}.compo.json"
+        export_figure(tpl, self.env(), path)
+        return path
+
+    def save_template_dialog(self):
+        name, ok = QInputDialog.getText(self, _("Save as a template"), _("Template name"), text=self.fig.title)
+        if ok and name.strip():
+            path = self.save_template(name.strip())
+            self.ctl.status.emit(_("Template saved: {path}").format(path=path))
+
+    def open_figure(self, path) -> Figure:
+        fig = read_figure_file(path)
+        fig.template = False
+        self._add_figure(fig)
+        return fig
+
+    def open_figure_dialog(self):
+        path, _flt = QFileDialog.getOpenFileName(self, _("Open a figure"), "",
+                                                 _("Figures (*.compo.json *.pdf);;All files (*)"))
+        if not path:
+            return
+        try:
+            self.open_figure(path)
+        except (ValueError, OSError, KeyError) as exc:
+            QMessageBox.warning(self, _("Open a figure"), str(exc))
 
     # ------------------------------------------------------------ frames
     def _free_box(self, w, h) -> list[float]:
@@ -594,6 +832,7 @@ class FigurePanel(QWidget):
         return [cx, bottom + 2, min(w, cw), h]
 
     def _add(self, kind, w, h, content):
+        self._adopt_scratch()
         f = self.fig.add(kind, self._free_box(w, h), content)
         self.selected = [f.id]
         self.edited()
@@ -601,7 +840,8 @@ class FigurePanel(QWidget):
 
     def add_plot(self, source: str):
         cw = self.fig.page.content_box()[2]
-        size = {"stereonet": (80, 80), "rose": (56, 56), "fabric": (cw, 55), "3d": (70, 70)}.get(source, (62, 62))
+        size = {"stereonet": (80, 80), "rose": (56, 56), "fabric": (cw, 55), "3d": (70, 70),
+                "paleostress": (cw, 90)}.get(source, (90, 70))
         content = {"source": source}
         if FIGURE_SOURCES[source].keys_option:
             content["keys"] = "none"
@@ -612,19 +852,38 @@ class FigurePanel(QWidget):
         content = {"of": plots[-1].id} if plots else {}
         return self._add("key", 40, 62, content)
 
+    def add_table(self):
+        return self._add("table", self.fig.page.content_box()[2], 25, {"table": "eigen"})
+
+    def add_image(self, path):
+        from PIL import Image
+        with Image.open(path) as im:
+            iw, ih = im.size
+        w = min(60.0, self.fig.page.content_box()[2])
+        return self._add("image", w, w * ih / max(iw, 1), {"src": image_src(path), "fit": "contain",
+                                                           "name": Path(path).name})
+
+    def add_image_dialog(self):
+        path, _flt = QFileDialog.getOpenFileName(self, _("Add an image"), "",
+                                                 _("Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif *.webp)"))
+        if path:
+            self.add_image(path)
+
     def add_text(self):
-        return self._add("text", 60, 12, {"md": _("Text"), "size": 9.0, "align": "left"})
+        return self._add("text", 60, 12, {"md": _("Text"), "align": "left"})
 
     def add_caption(self):
+        self._adopt_scratch()
         cx, cy, cw, ch = self.fig.page.content_box()
         frames = [f for f in self.fig.frames if not f.hidden]
         y = max((f.box[1] + f.box[3] for f in frames), default=cy) + 2
-        f = self.fig.add("text", [cx, y, cw, 14], {"md": _(CAPTION), "size": 9.0, "align": "left"})
+        f = self.fig.add("text", [cx, y, cw, 12], {"md": _(CAPTION), "align": "left"})
         self.selected = [f.id]
         self.edited()
         return f
 
     def add_letters(self):
+        self._adopt_scratch()
         letter_frames(self.fig)
         self.selected = []
         self.edited()
@@ -638,11 +897,17 @@ class FigurePanel(QWidget):
 
     def duplicate_selected(self):
         new = []
+        groups = {}
         for fid in list(self.selected):
             f = self.fig.frame(fid)
+            extra = {k: v for k, v in f.extra.items() if k != "group"}
             g = self.fig.add(f.kind, [f.box[0] + 5, f.box[1] + 5, f.box[2], f.box[3]], copy.deepcopy(f.content),
-                             style=dict(f.style))
+                             style=dict(f.style), extra=extra)
+            if f.extra.get("group"):
+                groups.setdefault(f.extra["group"], []).append(g.id)
             new.append(g.id)
+        for ids in groups.values():  # a duplicated group is a new group
+            self.fig.group(ids)
         if new:
             self.selected = new
             self.edited()
@@ -662,6 +927,96 @@ class FigurePanel(QWidget):
         self.sync_items(render=False)
         self._sync_list_selection()
         self._build_inspector()
+
+    # ------------------------------------------------------------ arranging
+    def align(self, how: str):
+        if len(self.fig.units(self.selected)) < 2:
+            self.ctl.status.emit(_("Select two frames or more to align them."))
+            return
+        self.fig.align(self.selected, how)
+        self.edited()
+
+    def distribute(self, axis: str):
+        if len(self.fig.units(self.selected)) < 3:
+            self.ctl.status.emit(_("Select three frames or more to distribute them."))
+            return
+        self.fig.distribute(self.selected, axis)
+        self.edited()
+
+    def match_size(self, what: str):
+        if len(self.selected) < 2:
+            self.ctl.status.emit(_("Select two frames or more: the first one gives the size."))
+            return
+        self.fig.match_size(self.selected, what)
+        self.edited()
+
+    def same_net_size(self):
+        ids = self.selected or [f.id for f in self.fig.frames]
+        nets = [self.fig.frame(i) for i in ids
+                if self.fig.frame(i).kind == "plot" and self.fig.frame(i).content.get("source") == "stereonet"]
+        if not nets:
+            self.ctl.status.emit(_("No stereonet among the frames."))
+            return
+        r = round(min(fit_radius(f.box) for f in nets), 1)
+        for f in nets:
+            f.content["radius"] = r
+            f.content["keys"] = "none"
+        self.ctl.status.emit(_("Net radius {r:g} mm in {n} frames").format(r=r, n=len(nets)))
+        self.edited()
+
+    def group_selected(self):
+        if self.fig.group(self.selected) is None:
+            self.ctl.status.emit(_("Select two frames or more to group them."))
+            return
+        self.edited()
+
+    def ungroup_selected(self):
+        self.fig.ungroup(self.selected)
+        self.edited()
+
+    def small_multiples(self, fid: str, names: list, cols: int, captions: bool = True, same: bool = True):
+        """Repeat a plot frame once per dataset in a grid over its box: the
+        copies (and their captions) are grouped, the original goes."""
+        f = self.fig.frame(fid)
+        cap = 5.0 if captions else 0.0
+        boxes = multiples_grid(f.box, len(names), cols, gap=2.0, caption=cap)
+        made = []
+        r = min(fit_radius(b) for b in boxes)
+        for name, box in zip(names, boxes):
+            content = copy.deepcopy(f.content)
+            content["datasets"] = [name]
+            if content.get("source") == "stereonet":
+                content["keys"] = "none"
+                if same:
+                    content["radius"] = round(r, 1)
+            g = self.fig.add("plot", box, content)
+            made.append(g.id)
+            if captions:
+                t = self.fig.add("text", [box[0], box[1] - cap, box[2], cap],
+                                 {"md": "**{datasets}**", "align": "center", "of": g.id})
+                made.append(t.id)
+        self.fig.remove(fid)
+        self.fig.group(made)
+        self.selected = made
+        self.edited()
+        return made
+
+    def small_multiples_dialog(self):
+        plots = [i for i in self.selected if self.fig.frame(i).kind == "plot"]
+        if len(plots) != 1:
+            self.ctl.status.emit(_("Select one plot frame to repeat it."))
+            return
+        f = self.fig.frame(plots[0])
+        names = [it.name for it in self.ctl.project.items]
+        chosen = f.content.get("datasets") or [it.name for it in self.ctl.project.items if it.visible]
+        dlg = _MultiplesDialog(names, chosen, self)
+        if dlg.exec() != QDialog.DialogCode.Accepted or not dlg.names():
+            return
+        try:
+            self.small_multiples(f.id, dlg.names(), dlg.cols.value(), dlg.captions.isChecked(),
+                                 dlg.same.isChecked())
+        except ValueError as exc:
+            QMessageBox.warning(self, _("Small multiples"), str(exc))
 
     # ------------------------------------------------------------ the page on screen
     def show_guides(self, guides):
@@ -708,15 +1063,17 @@ class FigurePanel(QWidget):
             return
         state = self._plot_state()
         env = self.env()
+        # what text, keys and tables may read from the other frames (fields, "of")
+        others = json.dumps([[f.id, f.kind, f.content] for f in self.fig.frames], sort_keys=True, default=str)
         for f in self.fig.frames:
             it = self.items.get(f.id)
             if it is None:
                 continue
             d = f.to_dict()
             d["box"] = [round(f.box[2], 1), round(f.box[3], 1)]  # moving keeps the picture
-            uses_project = f.kind in ("plot", "key") or "{" in str(f.content.get("md", ""))
-            key = (json.dumps(d, sort_keys=True), round(dpi), state if uses_project else "",
-                   self.fig.title if f.kind == "text" else "")
+            uses_project = f.kind in ("plot", "key", "table") or "{" in str(f.content.get("md", ""))
+            key = (json.dumps(d, sort_keys=True, default=str), round(dpi), state if uses_project else "",
+                   others if f.kind in ("text", "key", "table") else "", self.fig.title, self.fig.font_size)
             cached = self.cache.get(f.id)
             if cached is not None and cached[0] == key:
                 it.image = cached[1]
@@ -739,23 +1096,35 @@ class FigurePanel(QWidget):
     def _describe(self, f) -> str:
         if f.kind == "plot":
             src = FIGURE_SOURCES.get(f.content.get("source", ""))
-            return _(src.title) if src else f.content.get("source", "?")
+            s = _(src.title) if src else f.content.get("source", "?")
+            if f.content.get("datasets"):
+                s += f" · {', '.join(f.content['datasets'])}"
+            return s
         if f.kind == "text":
             s = str(f.content.get("md", "")).replace("**", "").replace("\n", " ")
             return f"“{s[:30]}{'…' if len(s) > 30 else ''}”"
         if f.kind == "key":
             return _("key of {of}").format(of=f.content.get("of", _("the nearest stereonet")))
+        if f.kind == "table":
+            return _("table: {what}").format(what=_(TABLES.get(f.content.get("table", ""), ("?",))[0]))
+        if f.kind == "image":
+            return _("image {name}").format(name=f.content.get("name", ""))
         return f.kind
 
     def _refresh_list(self):
         self.frame_list.blockSignals(True)
         self.frame_list.clear()
         for f in reversed(self.fig.frames):
-            it = QListWidgetItem(f"{f.id}   {self._describe(f)}" + ("   🔒" if f.locked else ""))
+            g = f.extra.get("group")
+            it = QListWidgetItem(("   ▸ " if g else "") + f"{f.id}   {self._describe(f)}"
+                                 + ("   🔒" if f.locked else ""))
             it.setData(Qt.ItemDataRole.UserRole, f.id)
             it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             it.setCheckState(Qt.CheckState.Unchecked if f.hidden else Qt.CheckState.Checked)
-            it.setToolTip(_("Untick to hide the frame (hidden frames are not printed)"))
+            tip = _("Untick to hide the frame (hidden frames are not printed)")
+            if g:
+                tip += "\n" + _("in {group}").format(group=g)
+            it.setToolTip(tip)
             self.frame_list.addItem(it)
         self.frame_list.blockSignals(False)
         self._sync_list_selection()
@@ -779,9 +1148,8 @@ class FigurePanel(QWidget):
 
     # ------------------------------------------------------------ the inspector
     def focus_text_editor(self):
-        w = getattr(self, "_text_edit", None)
-        if w is not None:
-            w.setFocus()
+        if self._text_edit is not None:
+            self._text_edit.setFocus()
 
     def _clear_form(self):
         while self.form.rowCount():
@@ -799,6 +1167,17 @@ class FigurePanel(QWidget):
         s.valueChanged.connect(on_change)
         return s
 
+    def _combo(self, choices, current, on_change):
+        c = QComboBox()
+        for value, label in choices:
+            c.addItem(label, value)
+        c.setCurrentIndex(max(c.findData(current), 0))
+        c.currentIndexChanged.connect(lambda i: on_change(c.itemData(i)))
+        return c
+
+    def _heading(self, text):
+        self.form.addRow(QLabel(f"<b>{text}</b>"))
+
     def _build_inspector(self):
         self._building_inspector = True
         try:
@@ -806,10 +1185,15 @@ class FigurePanel(QWidget):
             if len(self.selected) == 1:
                 self._frame_form(self.fig.frame(self.selected[0]))
             elif self.selected:
-                self.form.addRow(QLabel(_("{n} frames selected").format(n=len(self.selected))))
+                self._heading(_("{n} frames selected").format(n=len(self.selected)))
+                hint = QLabel(_("Arrange (toolbar) aligns, distributes and matches their sizes; Ctrl+G groups "
+                                "them."))
+                hint.setWordWrap(True)
+                self.form.addRow(hint)
                 lock = QCheckBox(_("Locked"))
                 lock.setChecked(all(self.fig.frame(i).locked for i in self.selected))
-                lock.toggled.connect(self.set_locked)
+                lock.toggled.connect(self._set(lambda on: [setattr(self.fig.frame(i), "locked", on)
+                                                           for i in self.selected]))
                 self.form.addRow(lock)
             else:
                 self._page_form()
@@ -826,17 +1210,17 @@ class FigurePanel(QWidget):
         return slot
 
     def _frame_form(self, f):
-        head = QLabel(f"<b>{self._describe(f)}</b>")
-        self.form.addRow(head)
+        self._heading(self._describe(f))
         ident = QLineEdit(f.id)
 
         def rename():
-            why = self.fig.rename(f.id, ident.text().strip())
+            new = ident.text().strip()
+            why = self.fig.rename(f.id, new)
             if why:
                 self.ctl.status.emit(_("Not renamed: {why}").format(why=why))
                 ident.setText(f.id)
                 return
-            self.selected = [ident.text().strip()]
+            self.selected = [new]
             self.cache.clear()
             for it in list(self.items.values()):
                 self.scene.removeItem(it)
@@ -863,76 +1247,221 @@ class FigurePanel(QWidget):
         rl.addWidget(border)
         rl.addWidget(lock)
         self.form.addRow(row)
+        forms = {"plot": self._plot_form, "text": self._text_form, "key": self._key_form,
+                 "table": self._table_form, "image": self._image_form}
+        if f.kind in forms:
+            forms[f.kind](f)
+
+    def _font_spin(self, c, key, default):
+        fs = self._spin(float(c.get(key) or 0.0), 0.0, 72.0, 0.5, " pt",
+                        self._set(lambda v: c.__setitem__(key, v) if v else c.pop(key, None)))
+        fs.setSpecialValueText(_("as the figure ({pt:g} pt)").format(pt=default))
+        return fs
+
+    def _datasets_list(self, c, kinds=None):
+        """A checklist of the project's datasets (none ticked: the visible
+        ones, as the project shows them)."""
+        lst = QListWidget()
+        chosen = c.get("datasets") or []
+        for it in self.ctl.project.items:
+            if kinds is not None and it.data.kind not in kinds:
+                continue
+            row = QListWidgetItem(it.name)
+            row.setFlags(row.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            row.setCheckState(Qt.CheckState.Checked if it.name in chosen else Qt.CheckState.Unchecked)
+            lst.addItem(row)
+        lst.setMaximumHeight(min(22 * max(lst.count(), 1) + 6, 140))
+        lst.setToolTip(_("None ticked: the visible datasets, as the project shows them"))
+
+        def changed(_row):
+            names = [lst.item(i).text() for i in range(lst.count())
+                     if lst.item(i).checkState() == Qt.CheckState.Checked]
+            if names:
+                c["datasets"] = names
+            else:
+                c.pop("datasets", None)
+        lst.itemChanged.connect(self._set(changed))
+        return lst
+
+    def _layer_choices(self):
+        out = []
+        for it in self.ctl.project.items:
+            for lyr in it.layers:
+                if lyr.kind not in [k for k, _lab in out]:
+                    try:
+                        label = _(lyr.type.label)
+                    except (KeyError, AttributeError):
+                        label = lyr.kind
+                    out.append((lyr.kind, label))
+        return out
+
+    def _plot_form(self, f):
         c = f.content
-        if f.kind == "plot":
-            combo = QComboBox()
-            for key, src in FIGURE_SOURCES.items():
-                combo.addItem(_(src.title), key)
-            combo.setCurrentIndex(max(combo.findData(c.get("source")), 0))
-            combo.currentIndexChanged.connect(self._set(lambda i: c.__setitem__("source", combo.itemData(i))))
-            self.form.addRow(_("Plot"), combo)
-            src = FIGURE_SOURCES.get(c.get("source", ""))
-            if src is not None and src.keys_option:
-                keys = QComboBox()
-                keys.addItem(_("the plot alone (add a key frame)"), "none")
-                keys.addItem(_("legend and colour bars beside it"), "beside")
-                keys.setCurrentIndex(max(keys.findData(c.get("keys", "none")), 0))
-                keys.currentIndexChanged.connect(self._set(lambda i: c.__setitem__("keys", keys.itemData(i))))
-                self.form.addRow(_("Keys"), keys)
-            fs = self._spin(float(c.get("font_size") or 0.0), 0.0, 30.0, 0.5, " pt",
-                            self._set(lambda v: c.__setitem__("font_size", v or None)))
-            fs.setSpecialValueText(_("as the project ({pt:g} pt)").format(pt=self.ctl.project.view.font_size))
-            self.form.addRow(_("Font size"), fs)
-        elif f.kind == "text":
-            edit = QPlainTextEdit(str(c.get("md", "")))
-            edit.setMinimumHeight(110)
-            edit.setToolTip(_("**bold**, new lines, and fields such as {fig} or {n}"))
+        project = self.ctl.project
+        default_fs = self.fig.font_size or project.view.font_size
+        self.form.addRow(_("Plot"), self._combo([(k, _(s.title)) for k, s in FIGURE_SOURCES.items()],
+                                                c.get("source"), self._set(lambda v: c.__setitem__("source", v))))
+        src = FIGURE_SOURCES.get(c.get("source", ""))
+        if src is None:
+            return
+        if src.targets is not None:
+            choices = src.targets(project)
+            self.form.addRow(_("Shows"), self._combo(
+                [("", _("the first one"))] + [(v, lab) for lab, v in choices], c.get("target", ""),
+                self._set(lambda v: c.__setitem__("target", v) if v else c.pop("target", None))))
+        if src.keys_option:
+            self.form.addRow(_("Keys"), self._combo(
+                [("none", _("the plot alone (add a key frame)")), ("beside", _("legend and colour bars beside it"))],
+                c.get("keys", "none"), self._set(lambda v: c.__setitem__("keys", v))))
+        if c.get("source") == "stereonet":
+            r = self._spin(float(c.get("radius") or 0.0), 0.0, 500.0, 0.5, " mm",
+                           self._set(lambda v: c.__setitem__("radius", v) if v else c.pop("radius", None)))
+            r.setSpecialValueText(_("fills the frame ({r:.1f} mm)").format(r=fit_radius(f.box)))
+            r.setToolTip(_("A fixed primitive radius, so nets in different frames are the same size "
+                           "(Arrange → Same net size sets it for several)"))
+            self.form.addRow(_("Net radius"), r)
+        self.form.addRow(_("Font size"), self._font_spin(c, "font_size", default_fs))
+        if not src.data_options:
+            return
+        self._heading(_("What it shows"))
+        self.form.addRow(_("Datasets"), self._datasets_list(c))
+        layers = QListWidget()
+        shown = c.get("layers")
+        for kind, label in self._layer_choices():
+            row = QListWidgetItem(label)
+            row.setData(Qt.ItemDataRole.UserRole, kind)
+            row.setFlags(row.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            on = kind in shown if shown is not None else any(
+                lyr.visible for it in project.items for lyr in it.layers if lyr.kind == kind)
+            row.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
+            layers.addItem(row)
+        layers.setMaximumHeight(min(22 * max(layers.count(), 1) + 6, 160))
+        layers.setToolTip(_("The layers this frame draws (the project's own choice until you tick here)"))
+
+        def layers_changed(_row):
+            c["layers"] = [layers.item(i).data(Qt.ItemDataRole.UserRole) for i in range(layers.count())
+                           if layers.item(i).checkState() == Qt.CheckState.Checked]
+        layers.itemChanged.connect(self._set(layers_changed))
+        self.form.addRow(_("Layers"), layers)
+        if "layers" in c:
+            again = QPushButton(_("Layers as in the project"))
+            again.clicked.connect(self._set(lambda: c.pop("layers", None)))
+            self.form.addRow("", again)
+        if c.get("source") in ("stereonet", "3d"):
+            same = _("as the project")
+            self.form.addRow(_("Projection"), self._combo(
+                [("", same), ("equal-area", _("Equal-area (Schmidt)")), ("equal-angle", _("Equal-angle (Wulff)"))],
+                c.get("projection", ""), self._set(lambda v: c.__setitem__("projection", v) if v
+                                                   else c.pop("projection", None))))
+            self.form.addRow(_("Hemisphere"), self._combo(
+                [("", same), ("lower", _("Lower")), ("upper", _("Upper"))], c.get("hemisphere", ""),
+                self._set(lambda v: c.__setitem__("hemisphere", v) if v else c.pop("hemisphere", None))))
+            self.form.addRow(_("Rotation"), self._combo(
+                [("", same), ("none", _("none (north up, unrotated)"))], c.get("rotation", ""),
+                self._set(lambda v: c.__setitem__("rotation", v) if v else c.pop("rotation", None))))
+            grid = c.get("grid")
+            self.form.addRow(_("Net grid"), self._combo(
+                [("", same), ("on", _("shown")), ("off", _("hidden"))],
+                "" if grid is None else ("on" if grid else "off"),
+                self._set(lambda v: c.__setitem__("grid", v == "on") if v else c.pop("grid", None))))
+
+    def _text_form(self, f):
+        c = f.content
+        edit = QPlainTextEdit(str(c.get("md", "")))
+        edit.setMinimumHeight(110)
+        edit.setToolTip(_(TEXT_HELP))
+        timer = QTimer(edit)
+        timer.setSingleShot(True)
+        timer.setInterval(400)
+        timer.timeout.connect(self._set(lambda: c.__setitem__("md", edit.toPlainText())))
+        edit.textChanged.connect(timer.start)
+        self._text_edit = edit
+        self.form.addRow(_("Text"), edit)
+        fields = QToolButton()
+        fields.setText(_("Insert field…"))
+        fields.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        menu = QMenu(fields)
+        for token, help_ in FIELD_HELP:
+            a = QAction(f"{token}   {_(help_)}", menu)
+            a.triggered.connect(lambda _c=False, t=token: edit.insertPlainText(t))
+            menu.addAction(a)
+        fields.setMenu(menu)
+        self.form.addRow("", fields)
+        hint = QLabel(_("**bold**, *italic*, $math$ ($\\sigma_1$)"))
+        hint.setStyleSheet("color: palette(mid);")
+        self.form.addRow("", hint)
+        self.form.addRow(_("Size"), self._font_spin(c, "size", self.fig.font_size or 9.0))
+        self.form.addRow(_("Align"), self._combo(
+            [("left", _("Left")), ("center", _("Centre")), ("right", _("Right"))], c.get("align", "left"),
+            self._set(lambda v: c.__setitem__("align", v))))
+        plots = [(g.id, f"{g.id}   {self._describe(g)}") for g in self.fig.frames if g.kind == "plot"]
+        self.form.addRow(_("Refers to"), self._combo(
+            [("", _("the whole project"))] + plots, c.get("of", ""),
+            self._set(lambda v: c.__setitem__("of", v) if v else c.pop("of", None))))
+
+    def _key_form(self, f):
+        c = f.content
+        nets = [(g.id, g.id) for g in self.fig.frames if g.kind == "plot" and g.content.get("source") == "stereonet"]
+        self.form.addRow(_("Key of"), self._combo(
+            [("", _("the nearest stereonet"))] + nets, c.get("of", ""),
+            self._set(lambda v: c.__setitem__("of", v) if v else c.pop("of", None))))
+        self.form.addRow(_("Size"), self._font_spin(c, "size", self.fig.font_size or
+                                                    self.ctl.project.view.font_size - 1))
+        for name, label in (("legend", _("Legend")), ("bars", _("Colour bars"))):
+            cb = QCheckBox(label)
+            cb.setChecked(bool(c.get(name, True)))
+            cb.toggled.connect(self._set(lambda on, n=name: c.__setitem__(n, on)))
+            self.form.addRow(cb)
+
+    def _table_form(self, f):
+        c = f.content
+        self.form.addRow(_("Table"), self._combo([(k, _(t[0])) for k, t in TABLES.items()], c.get("table", "eigen"),
+                                                 self._set(lambda v: c.__setitem__("table", v))))
+        if c.get("table") == "tsv":
+            edit = QPlainTextEdit(str(c.get("tsv", "")))
+            edit.setMinimumHeight(100)
+            edit.setToolTip(_("The first line is the header; columns separated by tabs (paste from a "
+                              "spreadsheet) or by ';'"))
             timer = QTimer(edit)
             timer.setSingleShot(True)
             timer.setInterval(400)
-            timer.timeout.connect(self._set(lambda: c.__setitem__("md", edit.toPlainText())))
+            timer.timeout.connect(self._set(lambda: c.__setitem__("tsv", edit.toPlainText())))
             edit.textChanged.connect(timer.start)
-            self._text_edit = edit
-            self.form.addRow(_("Text"), edit)
-            fields = QToolButton()
-            fields.setText(_("Insert field…"))
-            fields.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-            menu = QMenu(fields)
-            for token, help_ in FIELD_HELP:
-                a = QAction(f"{token}   {_(help_)}", menu)
-                a.triggered.connect(lambda _c=False, t=token: edit.insertPlainText(t))
-                menu.addAction(a)
-            fields.setMenu(menu)
-            self.form.addRow("", fields)
-            self.form.addRow(_("Size"), self._spin(float(c.get("size", 9.0)), 4.0, 72.0, 0.5, " pt",
-                                                   self._set(lambda v: c.__setitem__("size", v))))
-            align = QComboBox()
-            for key, label in (("left", _("Left")), ("center", _("Centre")), ("right", _("Right"))):
-                align.addItem(label, key)
-            align.setCurrentIndex(max(align.findData(c.get("align", "left")), 0))
-            align.currentIndexChanged.connect(self._set(lambda i: c.__setitem__("align", align.itemData(i))))
-            self.form.addRow(_("Align"), align)
-        elif f.kind == "key":
-            of = QComboBox()
-            of.addItem(_("the nearest stereonet"), "")
-            for g in self.fig.frames:
-                if g.kind == "plot" and g.content.get("source") == "stereonet":
-                    of.addItem(g.id, g.id)
-            of.setCurrentIndex(max(of.findData(c.get("of", "")), 0))
-            of.currentIndexChanged.connect(self._set(
-                lambda i: c.__setitem__("of", of.itemData(i)) if of.itemData(i) else c.pop("of", None)))
-            self.form.addRow(_("Key of"), of)
-            self.form.addRow(_("Size"), self._spin(float(c.get("size") or self.ctl.project.view.font_size - 1), 4.0,
-                                                   30.0, 0.5, " pt", self._set(lambda v: c.__setitem__("size", v))))
-            for name, label in (("legend", _("Legend")), ("bars", _("Colour bars"))):
-                cb = QCheckBox(label)
-                cb.setChecked(bool(c.get(name, True)))
-                cb.toggled.connect(self._set(lambda on, n=name: c.__setitem__(n, on)))
-                self.form.addRow(cb)
+            self.form.addRow(_("Rows"), edit)
+        else:
+            self.form.addRow(_("Datasets"), self._datasets_list(c, kinds=("planes", "lines", "faults")))
+        for key, label in (("title", _("Title")), ("note", _("Note"))):
+            line = QLineEdit(str(c.get(key, "")))
+            line.editingFinished.connect(self._set(lambda k=key, w=line: c.__setitem__(k, w.text())))
+            self.form.addRow(label, line)
+        self.form.addRow(_("Size"), self._font_spin(c, "size", self.fig.font_size or 8.0))
+        zebra = QCheckBox(_("Striped rows"))
+        zebra.setChecked(bool(c.get("zebra", True)))
+        zebra.toggled.connect(self._set(lambda on: c.__setitem__("zebra", on)))
+        self.form.addRow(zebra)
+
+    def _image_form(self, f):
+        c = f.content
+        self.form.addRow(_("Fit"), self._combo(
+            [("contain", _("whole image, centred")), ("cover", _("fill the frame (cropped)")),
+             ("fill", _("stretched to the frame"))], c.get("fit", "contain"),
+            self._set(lambda v: c.__setitem__("fit", v))))
+        replace = QPushButton(_("Replace the image…"))
+
+        def pick():
+            path, _flt = QFileDialog.getOpenFileName(self, _("Replace the image"), "",
+                                                     _("Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif "
+                                                       "*.webp)"))
+            if path:
+                c["src"] = image_src(path)
+                c["name"] = Path(path).name
+                self.edited()
+        replace.clicked.connect(pick)
+        self.form.addRow("", replace)
 
     def _page_form(self):
         fig, page = self.fig, self.fig.page
-        self.form.addRow(QLabel("<b>" + _("Page") + "</b>"))
+        self._heading(_("Page"))
         title = QLineEdit(fig.title)
 
         def retitle():
@@ -947,7 +1476,7 @@ class FigurePanel(QWidget):
             size.addItem(_("Journal, {name} ({w:g} mm)").format(name=_(name), w=w), ("journal", w))
         for name in PAGE_SIZES:
             size.addItem(name, ("paper", name))
-        size.addItem(_("Custom"), ("custom", None))
+        size.addItem(_("Custom (any width and height)"), ("custom", None))
         if page.size in PAGE_SIZES:
             cur = size.findData(("paper", page.size))
         else:
@@ -970,17 +1499,13 @@ class FigurePanel(QWidget):
         size.currentIndexChanged.connect(self._set(set_size))
         self.form.addRow(_("Size"), size)
         if page.size in PAGE_SIZES:
-            orient = QComboBox()
-            orient.addItem(_("Portrait"), "portrait")
-            orient.addItem(_("Landscape"), "landscape")
-            orient.setCurrentIndex(max(orient.findData(page.orientation), 0))
-
-            def set_orient(i):
-                page.orientation = orient.itemData(i)
+            def set_orient(v):
+                page.orientation = v
                 self._refresh_figures()
                 self.view.zoom_fit()
-            orient.currentIndexChanged.connect(self._set(set_orient))
-            self.form.addRow(_("Orientation"), orient)
+            self.form.addRow(_("Orientation"), self._combo(
+                [("portrait", _("Portrait")), ("landscape", _("Landscape"))], page.orientation,
+                self._set(set_orient)))
         else:
             def set_w(v):
                 page.width = v
@@ -991,16 +1516,27 @@ class FigurePanel(QWidget):
                 self._refresh_figures()
             self.form.addRow(_("Page width"), self._spin(page.width, 20, 2000, 1, " mm", self._set(set_w)))
             self.form.addRow(_("Page height"), self._spin(page.height, 20, 2000, 1, " mm", self._set(set_h)))
+            fit = QPushButton(_("Fit the height to the frames"))
+
+            def fit_height():
+                fig.fit_height()
+                self._refresh_figures()
+                self.view.zoom_fit()
+            fit.clicked.connect(self._set(fit_height))
+            self.form.addRow("", fit)
 
         def set_margins(v):
             page.margins = [v] * 4
         self.form.addRow(_("Margins"), self._spin(page.margins[0], 0, 100, 0.5, " mm", self._set(set_margins)))
-        grid = QComboBox()
-        for g in (1.0, 2.0, 5.0, 10.0):
-            grid.addItem(f"{g:g} mm", g)
-        grid.setCurrentIndex(max(grid.findData(float(page.grid.get("size", 1.0))), 0))
-        grid.currentIndexChanged.connect(self._set(lambda i: page.grid.__setitem__("size", grid.itemData(i))))
-        self.form.addRow(_("Grid"), grid)
+        fs = self._spin(float(fig.font_size or 0.0), 0.0, 30.0, 0.5, " pt",
+                        self._set(lambda v: setattr(fig, "font_size", v or None)))
+        fs.setSpecialValueText(_("as the project ({pt:g} pt)").format(pt=self.ctl.project.view.font_size))
+        fs.setToolTip(_("One type size for the whole figure (journals ask for 7 to 9 pt); frames with "
+                        "their own size keep it"))
+        self.form.addRow(_("Type size"), fs)
+        self.form.addRow(_("Grid"), self._combo([(g, f"{g:g} mm") for g in (1.0, 2.0, 5.0, 10.0)],
+                                                float(page.grid.get("size", 1.0)),
+                                                self._set(lambda v: page.grid.__setitem__("size", v))))
         for name, label in (("show", _("Show the grid")), ("snap", _("Snap to the grid"))):
             cb = QCheckBox(label)
             cb.setChecked(bool(page.grid.get(name)))
@@ -1015,9 +1551,10 @@ class FigurePanel(QWidget):
 
     # ------------------------------------------------------------ export
     def export_dialog(self):
-        path, flt = QFileDialog.getSaveFileName(
+        path, _flt = QFileDialog.getSaveFileName(
             self, _("Export the figure"), f"{self.fig.title}.pdf",
-            _("PDF (*.pdf);;SVG (*.svg);;EPS (*.eps);;PNG, 300 dpi (*.png);;TIFF, 300 dpi (*.tif)"))
+            _("PDF (*.pdf);;SVG (*.svg);;EPS (*.eps);;PNG, 300 dpi (*.png);;TIFF, 300 dpi (*.tif);;"
+              "Figure (*.compo.json)"))
         if not path:
             return
         try:

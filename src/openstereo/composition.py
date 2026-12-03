@@ -25,8 +25,9 @@ from dataclasses import dataclass, field
 
 from .i18n import N_
 
-__all__ = ["PAGE_SIZES", "Figure", "Frame", "Page", "fill_fields", "format_number", "letter_frames",
-           "new_figure", "snap_box"]
+__all__ = ["BUILTIN_TEMPLATES", "JOURNAL_WIDTHS", "PAGE_SIZES", "Figure", "Frame", "Page", "builtin_template",
+           "fill_fields", "format_number", "from_template", "letter_frames", "multiples_grid", "new_figure",
+           "snap_box"]
 
 FORMAT = "compo"
 VERSION = 1
@@ -123,6 +124,8 @@ class Figure:
     page: Page = field(default_factory=Page)
     frames: list = field(default_factory=list)  # back to front
     props: dict = field(default_factory=dict)
+    font_size: float | None = None  # the figure's type size (pt): plots, keys, tables and text without their own
+    template: bool = False
     extra: dict = field(default_factory=dict)
 
     # ------------------------------------------------------------ frames
@@ -180,12 +183,144 @@ class Figure:
         else:
             self.frames.insert(0, f)
 
+    # ------------------------------------------------------------ groups
+    def group_of(self, fid: str) -> list[str]:
+        """The ids of the frame's group (itself alone when ungrouped)."""
+        g = self.frame(fid).extra.get("group")
+        return [f.id for f in self.frames if g is not None and f.extra.get("group") == g] or [fid]
+
+    def group(self, ids) -> str | None:
+        """Group the frames (two or more): they select, move, align and
+        distribute as one, and sit together in the stack. Returns the name."""
+        ids = list(dict.fromkeys(ids))
+        if len(ids) < 2:
+            return None
+        taken = {f.extra.get("group") for f in self.frames}
+        n = 1
+        while f"group-{n}" in taken:
+            n += 1
+        name = f"group-{n}"
+        for fid in ids:
+            self.frame(fid).extra["group"] = name
+        order = [f.id for f in self.frames]
+        front = max(order.index(i) for i in ids)
+        members = [f for f in self.frames if f.id in ids]
+        rest = [f for f in self.frames if f.id not in ids]
+        k = sum(1 for f in self.frames[:front + 1] if f.id not in ids)
+        self.frames = rest[:k] + members + rest[k:]
+        return name
+
+    def ungroup(self, ids) -> None:
+        for fid in list(ids):
+            for gid in self.group_of(fid):
+                self.frame(gid).extra.pop("group", None)
+
+    def bounds(self, ids) -> list[float]:
+        fr = [self.frame(i) for i in ids]
+        x0 = min(f.box[0] for f in fr)
+        y0 = min(f.box[1] for f in fr)
+        x1 = max(f.box[0] + f.box[2] for f in fr)
+        y1 = max(f.box[1] + f.box[3] for f in fr)
+        return [x0, y0, x1 - x0, y1 - y0]
+
+    def units(self, ids) -> list[list[str]]:
+        """The selection as units (a group is one unit), in selection order."""
+        out, seen = [], set()
+        for fid in ids:
+            if fid in seen:
+                continue
+            g = self.group_of(fid)
+            seen.update(g)
+            out.append(g)
+        return out
+
+    # ------------------------------------------------------------ arranging
+    def move_unit(self, unit, dx: float, dy: float) -> None:
+        for fid in unit:
+            f = self.frame(fid)
+            f.box = [f.box[0] + dx, f.box[1] + dy, f.box[2], f.box[3]]
+
+    def align(self, ids, how: str) -> None:
+        """Align the units: "left", "hcenter", "right", "top", "vcenter" or
+        "bottom". A locked frame among them is the reference (it stays put);
+        else the bounds of the selection are."""
+        units = self.units(ids)
+        locked = [u for u in units if any(self.frame(i).locked for i in u)]
+        ref = self.bounds([i for u in (locked or units) for i in u])
+        for u in units:
+            if u in locked:
+                continue
+            b = self.bounds(u)
+            dx = dy = 0.0
+            if how == "left":
+                dx = ref[0] - b[0]
+            elif how == "hcenter":
+                dx = ref[0] + ref[2] / 2 - (b[0] + b[2] / 2)
+            elif how == "right":
+                dx = ref[0] + ref[2] - (b[0] + b[2])
+            elif how == "top":
+                dy = ref[1] - b[1]
+            elif how == "vcenter":
+                dy = ref[1] + ref[3] / 2 - (b[1] + b[3] / 2)
+            elif how == "bottom":
+                dy = ref[1] + ref[3] - (b[1] + b[3])
+            else:
+                raise ValueError(f"unknown alignment {how!r}")
+            self.move_unit(u, dx, dy)
+
+    def distribute(self, ids, axis: str = "h") -> None:
+        """Equal gaps between three or more units along ``axis`` ("h" or "v");
+        the outermost two stay."""
+        units = self.units(ids)
+        if len(units) < 3:
+            return
+        k = 0 if axis == "h" else 1
+        units.sort(key=lambda u: self.bounds(u)[k])
+        bs = [self.bounds(u) for u in units]
+        span = bs[-1][k] + bs[-1][k + 2] - bs[0][k]
+        gap = (span - sum(b[k + 2] for b in bs)) / (len(units) - 1)
+        pos = bs[0][k] + bs[0][k + 2] + gap
+        for u, b in zip(units[1:-1], bs[1:-1]):
+            d = pos - b[k]
+            if not any(self.frame(i).locked for i in u):
+                self.move_unit(u, d if k == 0 else 0.0, d if k == 1 else 0.0)
+            pos += b[k + 2] + gap
+
+    def match_size(self, ids, what: str = "both") -> None:
+        """The width and/or height of the first frame (the key) on the others."""
+        ids = list(ids)
+        if len(ids) < 2:
+            return
+        key = self.frame(ids[0])
+        for fid in ids[1:]:
+            f = self.frame(fid)
+            if f.locked:
+                continue
+            w = key.box[2] if what in ("width", "both") else f.box[2]
+            h = key.box[3] if what in ("height", "both") else f.box[3]
+            f.box = [f.box[0], f.box[1], w, h]
+
+    def fit_height(self) -> bool:
+        """The page's height to its frames: the lowest frame plus the bottom
+        margin. Custom sizes only; returns whether it changed."""
+        frames = [f for f in self.frames if not f.hidden]
+        if not frames or self.page.size in PAGE_SIZES:
+            return False
+        h = round(max(f.box[1] + f.box[3] for f in frames) + self.page.margins[2], 1)
+        changed = h != self.page.height
+        self.page.height = h
+        return changed
+
     # ------------------------------------------------------------ persistence
     def to_dict(self) -> dict:
         d = {"format": FORMAT, "version": VERSION, "title": self.title, "page": self.page.to_dict(),
              "frames": [f.to_dict() for f in self.frames]}
         if self.props:
             d["props"] = dict(self.props)
+        if self.font_size:
+            d["fontSize"] = self.font_size
+        if self.template:
+            d["template"] = True
         return {**self.extra, **d}
 
     @classmethod
@@ -194,15 +329,100 @@ class Figure:
             raise ValueError("not a figure (compo) document")
         if int(d.get("version", 1)) > VERSION:
             raise ValueError(f"figure written by a newer program (compo format {d['version']})")
-        known = {"format", "version", "title", "page", "frames", "props"}
+        known = {"format", "version", "title", "page", "frames", "props", "fontSize", "template"}
         return cls(title=str(d.get("title", "Figure")), page=Page.from_dict(d.get("page", {})),
                    frames=[Frame.from_dict(f) for f in d.get("frames", [])], props=dict(d.get("props", {})),
+                   font_size=float(d["fontSize"]) if d.get("fontSize") else None,
+                   template=bool(d.get("template", False)),
                    extra={k: v for k, v in d.items() if k not in known})
 
 
 def new_figure(title: str = "Figure 1", journal: str = "2 columns", height: float = 130.0) -> Figure:
     """A figure the width of a journal column layout (see JOURNAL_WIDTHS)."""
     return Figure(title=title, page=Page(size="custom", width=JOURNAL_WIDTHS[journal], height=height))
+
+
+# ====================================================================== small multiples and templates
+def multiples_grid(box, n: int, cols: int, gap: float = 2.0, caption: float = 0.0) -> list[list[float]]:
+    """``n`` boxes in a grid of ``cols`` columns over ``box``, each with
+    ``caption`` mm above it for its caption. Raises ValueError when a cell
+    would be smaller than 5 mm."""
+    if n < 1 or cols < 1:
+        raise ValueError("need at least one cell and one column")
+    cols = min(cols, n)
+    rows = -(-n // cols)
+    x, y, w, h = box
+    cw = (w - gap * (cols - 1)) / cols
+    ch = (h - gap * (rows - 1)) / rows
+    if cw < 5 or ch - caption < 5:
+        raise ValueError(f"{n} cells in {cols} columns are too small for a {w:g} x {h:g} mm box")
+    out = []
+    for k in range(n):
+        r, c = divmod(k, cols)
+        out.append([x + c * (cw + gap), y + r * (ch + gap) + caption, cw, ch - caption])
+    return out
+
+
+def _tpl_net_key_rose(fig: Figure) -> None:
+    fig.page.height = 100.0
+    fig.add("plot", [5, 5, 80, 80], {"source": "stereonet", "keys": "none"})
+    fig.add("key", [87, 5, 40, 62], {"of": "plot-1"})
+    fig.add("plot", [129, 5, 56, 56], {"source": "rose", "keys": "none"})
+    fig.add("text", [5, 87, 180, 10], {"md": N_("**Figure {fig}.** Poles of {n} measurements ({datasets}), "
+                                                "{projection} net, {hemisphere}.")})
+
+
+def _tpl_one_column(fig: Figure) -> None:
+    fig.page.width, fig.page.height = JOURNAL_WIDTHS["1 column"], 125.0
+    fig.add("plot", [5, 5, 80, 80], {"source": "stereonet", "keys": "none"})
+    fig.add("key", [5, 87, 80, 22], {"of": "plot-1"})
+    fig.add("text", [5, 111, 80, 9], {"md": N_("**Figure {fig}.** {datasets}, n = {n}.")})
+
+
+def _tpl_three_nets(fig: Figure) -> None:
+    fig.page.height = 82.0
+    r = 25.0
+    for k in range(3):
+        fig.add("plot", [5 + k * 61, 5, 58, 60], {"source": "stereonet", "keys": "none", "radius": r})
+    fig.add("text", [5, 68, 180, 9], {"md": N_("**Figure {fig}.** Choose each net's datasets in the inspector "
+                                               "(Datasets): one net per set or per station.")})
+
+
+def _tpl_net_fabric(fig: Figure) -> None:
+    fig.page.height = 100.0
+    fig.add("plot", [5, 5, 80, 80], {"source": "stereonet", "keys": "none"})
+    fig.add("plot", [87, 18, 98, 56], {"source": "fabric"})
+    fig.add("text", [5, 87, 180, 10], {"md": N_("**Figure {fig}.** {datasets}: poles and eigenvectors (left), "
+                                                "fabric shape (right).")})
+
+
+BUILTIN_TEMPLATES = {
+    "net_key_rose": (N_("Net, key and rose (2 columns)"), _tpl_net_key_rose),
+    "one_column": (N_("Net and key (1 column)"), _tpl_one_column),
+    "three_nets": (N_("Three nets in a row (2 columns)"), _tpl_three_nets),
+    "net_fabric": (N_("Net and fabric diagrams (2 columns)"), _tpl_net_fabric),
+}
+
+
+def builtin_template(key: str, title: str, tr=lambda s: s) -> Figure:
+    """A new figure laid out by a built-in template; ``tr`` translates its
+    texts (the interface's ``_``)."""
+    fig = new_figure(title)
+    BUILTIN_TEMPLATES[key][1](fig)
+    for f in fig.frames:
+        if "md" in f.content:
+            f.content["md"] = tr(f.content["md"])
+    letter_frames(fig)
+    return fig
+
+
+def from_template(template: Figure, title: str) -> Figure:
+    """A new figure from a template: its page, frames, type size and
+    properties, a title of its own, not a template."""
+    fig = Figure.from_dict(copy.deepcopy(template.to_dict()))
+    fig.title = title
+    fig.template = False
+    return fig
 
 
 # ====================================================================== fields
@@ -289,7 +509,9 @@ def fill_fields(text: str, fig: Figure, frame: Frame | None = None, host: dict |
         if name == "prop":
             return str(fig.props.get(arg, "—"))
         return m.group(0)
-    return FIELD_RE.sub(one, text)
+    # math ($...$) keeps its braces: $\sigma_{n}$ is not the field {n}
+    parts = re.split(r"(\$[^$]*\$)", text)
+    return "".join(p if (k % 2 and p.count("$") == 2) else FIELD_RE.sub(one, p) for k, p in enumerate(parts))
 
 
 # ====================================================================== snapping

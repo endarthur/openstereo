@@ -126,6 +126,23 @@ SVG = {
     # panel letters: (a)
     "letters": f'<path d="M7 4 Q3 12 7 20 M17 4 Q21 12 17 20" {_S}/><circle cx="11.6" cy="13.5" r="2.6" {_S}/>'
                f'<line x1="14.2" y1="10.5" x2="14.2" y2="16.5" {_S}/>',
+    # more plots: a small chart with a plus
+    "add_plot": f'<path d="M4 20 L4 4 M4 20 L20 20" {_S}/><path d="M7 16 L11 11 L14 13 L18 7" {_S}/>'
+                f'<line x1="17" y1="2.5" x2="17" y2="7.5" {_S}/><line x1="14.5" y1="5" x2="19.5" y2="5" {_S}/>',
+    # a table: rules and columns
+    "add_table": f'<line x1="3" y1="5" x2="21" y2="5" {_S}/><line x1="3" y1="9" x2="21" y2="9" {_S}/>'
+                 f'<line x1="3" y1="19" x2="21" y2="19" {_S}/><line x1="5" y1="13" x2="9" y2="13" {_S}/>'
+                 f'<line x1="12" y1="13" x2="19" y2="13" {_S}/><line x1="5" y1="16" x2="9" y2="16" {_S}/>'
+                 f'<line x1="12" y1="16" x2="19" y2="16" {_S}/>',
+    # an image: a frame with a mountain and the sun
+    "add_image": f'<rect x="3" y="4.5" width="18" height="15" rx="1.5" {_S}/><path d="M3.5 17 L9 11 L13 15 '
+                 f'L15.5 12.5 L20.5 17" {_S}/><circle cx="16" cy="8.5" r="1.6" {_F}/>',
+    # arrange: frames aligned on a line
+    "arrange": f'<line x1="4" y1="3" x2="4" y2="21" {_S}/><rect x="6.5" y="5" width="12" height="5" {_S}/>'
+               f'<rect x="6.5" y="13" width="7" height="6" {_S}/>',
+    # small multiples: a grid of nets
+    "multiples": f'<circle cx="7" cy="7" r="4" {_S}/><circle cx="17" cy="7" r="4" {_S}/>'
+                 f'<circle cx="7" cy="17" r="4" {_S}/><circle cx="17" cy="17" r="4" {_S}/>',
     # fit the page in the window: four corners
     "zoom_fit": f'<path d="M4 9 L4 4 L9 4 M15 4 L20 4 L20 9 M20 15 L20 20 L15 20 M9 20 L4 20 L4 15" {_S}/>',
     "toggle_visibility": f'<path d="M2 12 Q12 3 22 12 Q12 21 2 12 Z" {_S}/><path d="M12 8.8 A3.2 3.2 0 0 1 12 15.2 Z" '

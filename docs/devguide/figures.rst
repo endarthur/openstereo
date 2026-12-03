@@ -1,15 +1,17 @@
 Figures (``composition``)
 =========================
 
-The **Figures** tab composes pages for publication: the stereonet, the rose
-and fabric diagrams or the 3-D view, keys, panel letters and captions, laid
-out in millimetres on a page the width of a journal column (or a paper size)
-and exported as one PDF, SVG, EPS, PNG or TIFF.
+The **Figures** tab composes pages for publication: stereonets, rose and
+fabric diagrams, the 3-D view, paleostress and the plugins' plots, keys,
+tables, images, panel letters and captions, laid out in millimetres on a
+page the width of a journal column (or a paper size, or any size) and
+exported as one PDF, SVG, EPS, PNG or TIFF.
 
 It is a port of the model and editor of ``@gcu/compo``, the figure composer
 of the GCU tools (Arthur Endlein, MIT), and reads and writes the same JSON
 documents, so a figure can move between OpenStereo and the GCU tools; frames
-of kinds OpenStereo does not draw are kept as read.
+of kinds OpenStereo does not draw, and keys it does not know, are kept as
+read.
 
 .. list-table::
    :header-rows: 1
@@ -19,20 +21,27 @@ of kinds OpenStereo does not draw are kept as read.
      - Role
    * - ``composition.py``
      - The model, without Qt or matplotlib: ``Figure`` (title, page,
-       frames, props), ``Page`` (size, orientation, margins, grid, guides),
-       ``Frame`` (id, kind, box ``[x, y, w, h]`` in mm from the top-left
-       corner, content, style, locked, hidden). Fields of text frames
-       (``fill_fields``), snapping (``snap_box``), panel letters
-       (``letter_frames``).
+       frames, props, type size), ``Page`` (size, orientation, margins,
+       grid, guides), ``Frame`` (id, kind, box ``[x, y, w, h]`` in mm from
+       the top-left corner, content, style, locked, hidden). Fields of text
+       frames (``fill_fields``), snapping (``snap_box``), panel letters
+       (``letter_frames``), groups, align / distribute / match size,
+       ``fit_height``, the small-multiples grid (``multiples_grid``) and
+       templates (``BUILTIN_TEMPLATES``, ``from_template``).
    * - ``plotting/composition.py``
      - Drawing: ``draw_frame`` draws one frame on a matplotlib figure-like
        object; ``frame_figure`` (one frame, the editor's preview) and
        ``page_figure`` (the page, each frame a ``SubFigure`` at its box)
-       share it, so the screen and the files agree. ``export_figure`` writes
-       the page by the file's extension.
+       share it, so the screen and the files agree. ``project_for`` (the
+       project as one frame sees it), ``host_fields``, tables, images, and
+       the files: ``export_figure``, ``figure_from_pdf``,
+       ``read_figure_file``.
    * - ``gui/composition.py``
      - ``FigurePanel``, the tab: the page (a ``QGraphicsView`` in mm), the
        frame list and the inspector.
+   * - ``registry.py``
+     - ``FigureSource`` and ``FIGURE_SOURCES``: the plots figures can show
+       (``api.figure_source`` for plugins).
 
 Figures are saved in the project file under ``"figures"`` (older versions
 ignore the key) and are part of the undo snapshots
@@ -42,21 +51,43 @@ Frame kinds
 -----------
 
 ``plot``
-   ``content.source`` is a **figure source** key (``"stereonet"``, ``"rose"``,
-   ``"fabric"``, ``"3d"``). ``keys`` (stereonet, rose): ``"none"`` draws the
-   plot alone, filling the frame; ``"beside"`` keeps the panel's own legend
-   and colour bars. ``font_size`` overrides the project's. Plots always draw
-   the project as it is now: change the data, the layers or the view and the
-   figure follows.
+   ``content.source`` is a figure source key: ``"stereonet"``, ``"rose"``,
+   ``"fabric"``, ``"3d"``, ``"paleostress"``, and the plugins' (``"focal"``,
+   ``"paleomag"``). Every plot frame may choose **what it shows**
+   (``project_for``): ``datasets`` (names, in order; default the visible
+   ones), ``layers`` (kinds; default as in the project), ``projection``,
+   ``hemisphere``, ``rotation: "none"``, ``grid``. Sources with
+   ``targets`` take ``target`` (a dataset, an analysis). ``keys`` (stereonet,
+   rose): ``"none"`` draws the plot alone; ``"beside"`` keeps the panel's
+   legend and colour bars. ``radius`` (stereonet, mm) fixes the primitive's
+   size, so nets of several frames match (Arrange → Same net size).
+   ``font_size`` overrides the figure's. Plots draw the project as it is
+   now: change the data or the layers and the figure follows.
 ``key``
    The legend and colour bars of a stereonet frame (``content.of``, else the
-   nearest one), drawn on their own so they can go anywhere on the page.
-   ``legend`` and ``bars`` turn either off; ``size`` in pt.
+   nearest one), drawn on their own. ``legend`` and ``bars`` turn either
+   off; ``size`` in pt.
+``table``
+   ``table``: ``"eigen"`` (eigenvectors, eigenvalues, K, C per dataset),
+   ``"fisher"`` (mean, R/n, κ, α95) or ``"tsv"`` (``content.tsv``: a header
+   line and rows, tab- or ``;``-separated). ``datasets`` as for plots;
+   ``title`` and ``note`` take fields. Book style: rules, right-aligned
+   numbers, striping (``zebra``), the type shrunk to fit the width down to
+   4.5 pt, the rows that do not fit counted.
+``image``
+   ``src``: a ``data:`` URL (kept in the project; ``image_src(path)``
+   makes one) or a path. ``fit``: ``contain``, ``cover`` (cropped to the
+   frame) or ``fill``.
 ``text``
-   ``md``: ``**bold**``, new lines and fields, wrapped to the box. ``size``
-   (pt), ``align`` (left, center, right), ``color``. Runs of words of one
-   weight are one text object, so a caption stays editable in Inkscape or
-   Illustrator. Panel letters are text frames with ``letter: true``.
+   ``md``: ``**bold**``, ``*italic*``, ``$math$`` (matplotlib mathtext, never
+   split), new lines and fields, wrapped to the box. ``size`` (pt; default
+   the figure's type size), ``align``, ``color``, ``of`` (the plot its
+   fields are about). Runs of words of one style are one text object, so a
+   caption stays editable in Inkscape or Illustrator. Panel letters are text
+   frames with ``letter: true``.
+
+The figure's **type size** (``Figure.font_size``) applies to every plot,
+key, table and text without its own size.
 
 Fields
 ------
@@ -64,44 +95,67 @@ Fields
 ``{name}``, ``{name:arg}``, ``{name:arg:format}`` and ``{name::format}``
 (Python number formats; ``_`` groups thousands with a thin space), each
 optionally ending in ``@id`` to be about another frame. Unknown names stay as
-written. Built in: ``{fig}`` (captions numbered in reading order),
-``{date}``, ``{time}``, ``{title}``, ``{page}``, ``{pages}``,
-``{prop:key}``. OpenStereo adds (``host_fields``): ``{n}`` (measurements in
-the visible datasets, ``{n:name}`` for one), ``{datasets}``,
-``{projection}``, ``{hemisphere}``.
+written; braces inside ``$math$`` are never fields. Built in: ``{fig}``
+(captions numbered in reading order), ``{date}``, ``{time}``, ``{title}``,
+``{page}``, ``{pages}``, ``{prop:key}``. OpenStereo adds (``host_fields``):
+``{n}``, ``{datasets}``, ``{projection}``, ``{hemisphere}``, and per dataset
+(``{kappa:name}``, else the first dataset in scope) ``{mean}``, ``{kappa}``,
+``{a95}``, ``{v1}``–``{v3}``, ``{s1}``–``{s3}``, ``{K}``, ``{C}``. A field
+is about the plot it names (``@id``) or the plot its text frame refers to
+(``of``), and then sees that plot's datasets and view; otherwise it is about
+the whole project (the visible datasets).
+
+Files
+-----
+
+``export_figure`` writes by the extension. A **PDF carries its figure**:
+``figure.compo.json`` is attached by an incremental update of the file
+matplotlib wrote (``embed_in_pdf``), so the PDF opens again as an editable
+figure (``figure_from_pdf``; the editor's *Open a figure*). ``.compo.json``
+writes the figure alone, to exchange with the GCU tools. Templates are
+``.compo.json`` files marked ``"template": true``, kept in the user's data
+folder (``figure-templates``); four built-in layouts come with the program.
 
 Adding a figure source
 ----------------------
 
-A plugin whose panel should be available in figures registers a source: a
-function that draws the project on a figure-like target (a matplotlib
-``Figure`` or ``SubFigure``) covering exactly the frame:
+A plugin whose panel should be available in figures registers a source with
+``api.figure_source``: a function that draws the project on a figure-like
+target (a matplotlib ``Figure`` or ``SubFigure``) covering exactly the
+frame:
 
 .. code-block:: python
 
-   from openstereo.plotting.composition import FigureSource, register_figure_source
+   def _figure_targets(project):
+       return [(it.name, it.name) for it in my_targets(project)]
 
-   def draw_focal(target, project, options):
-       FocalRenderer(target).draw(project, ...)
+   def _figure(target, project, options):
+       item = ...  # options.get("target"), else the first one
+       MyRenderer(target).draw(project, item)
 
-   register_figure_source(FigureSource("focal", N_("Focal mechanisms"), draw_focal))
+   def register(api):
+       api.figure_source("mine", N_("My plot"), _figure, data_options=False, targets=_figure_targets)
 
-A renderer that lays itself out for a panel (legend outside the axes, notes
-beside it) should leave room inside the target or offer ``keys="none"``:
-whatever falls outside the frame's box is clipped on screen and runs over
-the neighbouring frames in the exported page.
+With ``data_options=True`` (the default) the frame offers its datasets,
+layers and view: pass the project through
+``plotting.composition.project_for(project, options)`` before drawing. A
+renderer laid out for a panel (legend outside the axes, notes beside it)
+should leave room inside the target or offer ``keys_option``: what falls
+outside the frame's box is clipped on screen and runs over the neighbouring
+frames on the page.
 
 The editor
 ----------
 
 Frames show a picture rendered at the screen's resolution and cached by the
-frame's content, size, the zoom and the plotted state of the project, so
-moving a frame never redraws the plots; resizing redraws that frame, and an
-edit of the data redraws the frames that show it. Snapping (page edges,
-margins and centre, guides, other frames' edges and centres, then the grid)
-is ``composition.snap_box``, tested without Qt. Each edit ends in
-``controller.notify()``: one undo step per event-loop pass, consecutive edits
-of one figure merged as other edits are.
+frame's content, size, the zoom and what it shows, so moving a frame never
+redraws the plots. Snapping (page edges, margins and centre, guides, other
+frames' edges and centres, then the grid) is ``composition.snap_box``,
+tested without Qt. Groups select, move, align and distribute as one
+(Ctrl+click picks a member); a locked frame is the reference of align and
+distribute. *Small multiples* repeats a plot frame once per dataset in a
+grid over its box, with captions and the same net radius, grouped. Each
+edit ends in ``controller.notify()``: one undo step per event-loop pass.
 
 A project without figures shows a scratch figure that is added to the
 project by its first edit, so opening the tab does not mark the project

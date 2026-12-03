@@ -17,6 +17,42 @@ msgstr ""
 msgid "2 columns"
 msgstr ""
 
+#: composition.py gui/composition.py
+#, python-brace-format
+msgid "**Figure {fig}.** Poles of {n} measurements ({datasets}), {projection} net, {hemisphere}."
+msgstr ""
+
+#: composition.py
+#, python-brace-format
+msgid "**Figure {fig}.** {datasets}, n = {n}."
+msgstr ""
+
+#: composition.py
+#, python-brace-format
+msgid "**Figure {fig}.** Choose each net's datasets in the inspector (Datasets): one net per set or per station."
+msgstr ""
+
+#: composition.py
+#, python-brace-format
+msgid "**Figure {fig}.** {datasets}: poles and eigenvectors (left), fabric shape (right)."
+msgstr ""
+
+#: composition.py
+msgid "Net, key and rose (2 columns)"
+msgstr ""
+
+#: composition.py
+msgid "Net and key (1 column)"
+msgstr ""
+
+#: composition.py
+msgid "Three nets in a row (2 columns)"
+msgstr ""
+
+#: composition.py
+msgid "Net and fabric diagrams (2 columns)"
+msgstr ""
+
 #: core/density.py
 msgid "Diggle & Fisher (1985) cross-validation"
 msgstr ""
@@ -147,6 +183,37 @@ msgid "the net's hemisphere"
 msgstr ""
 
 #: gui/composition.py
+#, python-brace-format
+msgid "Fisher mean of the first dataset ({mean:name} for another)"
+msgstr ""
+
+#: gui/composition.py
+msgid "Fisher κ"
+msgstr ""
+
+#: gui/composition.py
+msgid "Fisher cone of confidence α95 (degrees)"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "first eigenvector ({v2}, {v3} the others)"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "first eigenvalue, normalised ({s2}, {s3} the others)"
+msgstr ""
+
+#: gui/composition.py
+msgid "Woodcock K"
+msgstr ""
+
+#: gui/composition.py
+msgid "Woodcock C"
+msgstr ""
+
+#: gui/composition.py
 msgid "the figure's title"
 msgstr ""
 
@@ -157,7 +224,31 @@ msgstr ""
 
 #: gui/composition.py
 #, python-brace-format
-msgid "**Figure {fig}.** Poles of {n} measurements ({datasets}), {projection} net, {hemisphere}."
+msgid "**bold**, *italic*, $math$ (e.g. $\\sigma_1$, $\\kappa$), new lines, and fields such as {fig} or {n}. A field ending in @id is about that frame ({n@plot-2}); a text frame that refers to a plot (Refers to) gets its fields from that plot."
+msgstr ""
+
+#: gui/composition.py
+msgid "Align left edges"
+msgstr ""
+
+#: gui/composition.py
+msgid "Align centres (horizontal)"
+msgstr ""
+
+#: gui/composition.py
+msgid "Align right edges"
+msgstr ""
+
+#: gui/composition.py
+msgid "Align top edges"
+msgstr ""
+
+#: gui/composition.py
+msgid "Align middles (vertical)"
+msgstr ""
+
+#: gui/composition.py
+msgid "Align bottom edges"
 msgstr ""
 
 #: gui/composition.py
@@ -166,6 +257,18 @@ msgstr ""
 
 #: gui/composition.py
 msgid "Duplicate"
+msgstr ""
+
+#: gui/composition.py
+msgid "Small multiples…"
+msgstr ""
+
+#: gui/composition.py
+msgid "Group"
+msgstr ""
+
+#: gui/composition.py
+msgid "Ungroup"
 msgstr ""
 
 #: gui/composition.py
@@ -189,6 +292,30 @@ msgid "Delete"
 msgstr ""
 
 #: gui/composition.py
+msgid "Small multiples"
+msgstr ""
+
+#: gui/composition.py
+msgid "One plot per dataset"
+msgstr ""
+
+#: gui/composition.py
+msgid "Columns"
+msgstr ""
+
+#: gui/composition.py
+msgid "A caption above each, with its dataset's name"
+msgstr ""
+
+#: gui/composition.py
+msgid "The same net radius in every copy"
+msgstr ""
+
+#: gui/composition.py
+msgid "Frames (front first)"
+msgstr ""
+
+#: gui/composition.py
 msgid "The figure shown"
 msgstr ""
 
@@ -197,7 +324,15 @@ msgid "New figure"
 msgstr ""
 
 #: gui/composition.py
-msgid "New figure: a page two journal columns wide"
+msgid "New figure: blank, or from a template"
+msgstr ""
+
+#: gui/composition.py
+msgid "Open a figure"
+msgstr ""
+
+#: gui/composition.py
+msgid "Open a figure: a .compo.json file, or a PDF exported by OpenStereo (it carries its figure)"
 msgstr ""
 
 #: gui/composition.py
@@ -232,12 +367,12 @@ msgstr ""
 msgid "Add the fabric diagrams (Vollmer, Woodcock)"
 msgstr ""
 
-#: gui/composition.py gui/main_window.py plotting/composition.py
-msgid "3D"
+#: gui/composition.py
+msgid "More plots"
 msgstr ""
 
 #: gui/composition.py
-msgid "Add the 3D view"
+msgid "Add another plot: 3D, paleostress, and the plugins' plots"
 msgstr ""
 
 #: gui/composition.py
@@ -246,6 +381,22 @@ msgstr ""
 
 #: gui/composition.py
 msgid "Add a key: the legend and colour bars of the nearest stereonet"
+msgstr ""
+
+#: gui/composition.py
+msgid "Table"
+msgstr ""
+
+#: gui/composition.py
+msgid "Add a table: eigenvectors, Fisher statistics, or your own"
+msgstr ""
+
+#: gui/composition.py
+msgid "Image"
+msgstr ""
+
+#: gui/composition.py
+msgid "Add an image (a photograph, a map)"
 msgstr ""
 
 #: gui/composition.py
@@ -273,6 +424,42 @@ msgid "Letter the plots (a), (b), … in reading order"
 msgstr ""
 
 #: gui/composition.py
+msgid "Distribute horizontally"
+msgstr ""
+
+#: gui/composition.py
+msgid "Distribute vertically"
+msgstr ""
+
+#: gui/composition.py
+msgid "Same width (as the first selected)"
+msgstr ""
+
+#: gui/composition.py
+msgid "Same height (as the first selected)"
+msgstr ""
+
+#: gui/composition.py
+msgid "Same size (as the first selected)"
+msgstr ""
+
+#: gui/composition.py
+msgid "Same net size (the largest all hold)"
+msgstr ""
+
+#: gui/composition.py
+msgid "Arrange"
+msgstr ""
+
+#: gui/composition.py
+msgid "Align, distribute, match sizes, group (a locked frame is the reference)"
+msgstr ""
+
+#: gui/composition.py
+msgid "Repeat the selected plot once per dataset, in a grid"
+msgstr ""
+
+#: gui/composition.py
 msgid "Fit"
 msgstr ""
 
@@ -285,11 +472,15 @@ msgid "Export"
 msgstr ""
 
 #: gui/composition.py
-msgid "Export the figure: PDF, SVG, EPS (vectors) or PNG, TIFF"
+msgid "Export the figure: PDF (it carries the figure), SVG, EPS, PNG, TIFF, or the figure alone (.compo.json)"
 msgstr ""
 
 #: gui/composition.py
-msgid "Frames (front first)"
+msgid "Blank page, 2 columns wide"
+msgstr ""
+
+#: gui/composition.py
+msgid "Save this figure as a template…"
 msgstr ""
 
 #: gui/composition.py
@@ -300,6 +491,60 @@ msgstr ""
 #: gui/composition.py
 #, python-brace-format
 msgid "Delete the figure {title!r} and its frames?"
+msgstr ""
+
+#: gui/composition.py
+msgid "Save as a template"
+msgstr ""
+
+#: gui/composition.py
+msgid "Template name"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "Template saved: {path}"
+msgstr ""
+
+#: gui/composition.py
+msgid "Figures (*.compo.json *.pdf);;All files (*)"
+msgstr ""
+
+#: gui/composition.py
+msgid "Add an image"
+msgstr ""
+
+#: gui/composition.py
+msgid "Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif *.webp)"
+msgstr ""
+
+#: gui/composition.py
+msgid "Select two frames or more to align them."
+msgstr ""
+
+#: gui/composition.py
+msgid "Select three frames or more to distribute them."
+msgstr ""
+
+#: gui/composition.py
+msgid "Select two frames or more: the first one gives the size."
+msgstr ""
+
+#: gui/composition.py
+msgid "No stereonet among the frames."
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "Net radius {r:g} mm in {n} frames"
+msgstr ""
+
+#: gui/composition.py
+msgid "Select two frames or more to group them."
+msgstr ""
+
+#: gui/composition.py
+msgid "Select one plot frame to repeat it."
 msgstr ""
 
 #: gui/composition.py
@@ -317,12 +562,31 @@ msgid "the nearest stereonet"
 msgstr ""
 
 #: gui/composition.py
+#, python-brace-format
+msgid "table: {what}"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "image {name}"
+msgstr ""
+
+#: gui/composition.py
 msgid "Untick to hide the frame (hidden frames are not printed)"
 msgstr ""
 
 #: gui/composition.py
 #, python-brace-format
+msgid "in {group}"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
 msgid "{n} frames selected"
+msgstr ""
+
+#: gui/composition.py
+msgid "Arrange (toolbar) aligns, distributes and matches their sizes; Ctrl+G groups them."
 msgstr ""
 
 #: gui/composition.py
@@ -350,8 +614,29 @@ msgstr ""
 msgid "Border"
 msgstr ""
 
+#: gui/composition.py
+#, python-brace-format
+msgid "as the figure ({pt:g} pt)"
+msgstr ""
+
+#: gui/composition.py
+msgid "None ticked: the visible datasets, as the project shows them"
+msgstr ""
+
 #: gui/composition.py project.py
 msgid "Plot"
+msgstr ""
+
+#: gui/composition.py
+msgid "Shows"
+msgstr ""
+
+#: gui/composition.py
+msgid "the first one"
+msgstr ""
+
+#: gui/composition.py
+msgid "Keys"
 msgstr ""
 
 #: gui/composition.py
@@ -363,12 +648,16 @@ msgid "legend and colour bars beside it"
 msgstr ""
 
 #: gui/composition.py
-msgid "Keys"
+#, python-brace-format
+msgid "fills the frame ({r:.1f} mm)"
 msgstr ""
 
 #: gui/composition.py
-#, python-brace-format
-msgid "as the project ({pt:g} pt)"
+msgid "A fixed primitive radius, so nets in different frames are the same size (Arrange → Same net size sets it for several)"
+msgstr ""
+
+#: gui/composition.py
+msgid "Net radius"
 msgstr ""
 
 #: gui/composition.py project.py
@@ -376,16 +665,87 @@ msgid "Font size"
 msgstr ""
 
 #: gui/composition.py
-#, python-brace-format
-msgid "**bold**, new lines, and fields such as {fig} or {n}"
+msgid "What it shows"
+msgstr ""
+
+#: gui/composition.py
+msgid "Datasets"
+msgstr ""
+
+#: gui/composition.py
+msgid "The layers this frame draws (the project's own choice until you tick here)"
+msgstr ""
+
+#: gui/composition.py gui/main_window.py
+msgid "Layers"
+msgstr ""
+
+#: gui/composition.py
+msgid "Layers as in the project"
+msgstr ""
+
+#: gui/composition.py
+msgid "as the project"
+msgstr ""
+
+#: gui/composition.py gui/main_window.py project.py
+msgid "Projection"
+msgstr ""
+
+#: gui/composition.py project.py
+msgid "Equal-area (Schmidt)"
+msgstr ""
+
+#: gui/composition.py project.py
+msgid "Equal-angle (Wulff)"
+msgstr ""
+
+#: gui/composition.py project.py
+msgid "Hemisphere"
+msgstr ""
+
+#: gui/composition.py project.py
+msgid "Lower"
+msgstr ""
+
+#: gui/composition.py project.py
+msgid "Upper"
+msgstr ""
+
+#: gui/composition.py
+msgid "Rotation"
+msgstr ""
+
+#: gui/composition.py
+msgid "none (north up, unrotated)"
+msgstr ""
+
+#: gui/composition.py project.py
+msgid "Net grid"
+msgstr ""
+
+#: gui/composition.py
+msgid "shown"
+msgstr ""
+
+#: gui/composition.py
+msgid "hidden"
 msgstr ""
 
 #: gui/composition.py
 msgid "Insert field…"
 msgstr ""
 
+#: gui/composition.py
+msgid "**bold**, *italic*, $math$ ($\\sigma_1$)"
+msgstr ""
+
 #: gui/composition.py project.py
 msgid "Size"
+msgstr ""
+
+#: gui/composition.py
+msgid "Align"
 msgstr ""
 
 #: gui/composition.py
@@ -401,7 +761,11 @@ msgid "Right"
 msgstr ""
 
 #: gui/composition.py
-msgid "Align"
+msgid "Refers to"
+msgstr ""
+
+#: gui/composition.py
+msgid "the whole project"
 msgstr ""
 
 #: gui/composition.py
@@ -417,11 +781,47 @@ msgid "Colour bars"
 msgstr ""
 
 #: gui/composition.py
-msgid "Page"
+msgid "The first line is the header; columns separated by tabs (paste from a spreadsheet) or by ';'"
+msgstr ""
+
+#: gui/composition.py
+msgid "Rows"
 msgstr ""
 
 #: gui/composition.py
 msgid "Title"
+msgstr ""
+
+#: gui/composition.py report.py
+msgid "Note"
+msgstr ""
+
+#: gui/composition.py
+msgid "Striped rows"
+msgstr ""
+
+#: gui/composition.py
+msgid "whole image, centred"
+msgstr ""
+
+#: gui/composition.py
+msgid "fill the frame (cropped)"
+msgstr ""
+
+#: gui/composition.py
+msgid "stretched to the frame"
+msgstr ""
+
+#: gui/composition.py
+msgid "Replace the image…"
+msgstr ""
+
+#: gui/composition.py
+msgid "Replace the image"
+msgstr ""
+
+#: gui/composition.py
+msgid "Page"
 msgstr ""
 
 #: gui/composition.py
@@ -430,7 +830,11 @@ msgid "Journal, {name} ({w:g} mm)"
 msgstr ""
 
 #: gui/composition.py
-msgid "Custom"
+msgid "Custom (any width and height)"
+msgstr ""
+
+#: gui/composition.py
+msgid "Orientation"
 msgstr ""
 
 #: gui/composition.py
@@ -442,10 +846,6 @@ msgid "Landscape"
 msgstr ""
 
 #: gui/composition.py
-msgid "Orientation"
-msgstr ""
-
-#: gui/composition.py
 msgid "Page width"
 msgstr ""
 
@@ -454,7 +854,24 @@ msgid "Page height"
 msgstr ""
 
 #: gui/composition.py
+msgid "Fit the height to the frames"
+msgstr ""
+
+#: gui/composition.py
 msgid "Margins"
+msgstr ""
+
+#: gui/composition.py
+#, python-brace-format
+msgid "as the project ({pt:g} pt)"
+msgstr ""
+
+#: gui/composition.py
+msgid "One type size for the whole figure (journals ask for 7 to 9 pt); frames with their own size keep it"
+msgstr ""
+
+#: gui/composition.py
+msgid "Type size"
 msgstr ""
 
 #: gui/composition.py
@@ -478,7 +895,7 @@ msgid "Export the figure"
 msgstr ""
 
 #: gui/composition.py
-msgid "PDF (*.pdf);;SVG (*.svg);;EPS (*.eps);;PNG, 300 dpi (*.png);;TIFF, 300 dpi (*.tif)"
+msgid "PDF (*.pdf);;SVG (*.svg);;EPS (*.eps);;PNG, 300 dpi (*.png);;TIFF, 300 dpi (*.tif);;Figure (*.compo.json)"
 msgstr ""
 
 #: gui/composition.py
@@ -782,7 +1199,7 @@ msgstr ""
 msgid "Pairs closer than this to parallel are skipped: their intersection is undefined or unstable"
 msgstr ""
 
-#: gui/dialogs.py
+#: gui/dialogs.py plotting/composition.py
 msgid "Dataset"
 msgstr ""
 
@@ -1072,7 +1489,11 @@ msgstr ""
 msgid "OpenStereo project (*.osproj)"
 msgstr ""
 
-#: gui/main_window.py
+#: gui/main_window.py plotting/composition.py
+msgid "3D"
+msgstr ""
+
+#: gui/main_window.py plotting/composition.py
 msgid "Paleostress"
 msgstr ""
 
@@ -1085,15 +1506,7 @@ msgid "Statistics"
 msgstr ""
 
 #: gui/main_window.py
-msgid "Layers"
-msgstr ""
-
-#: gui/main_window.py
 msgid "Properties"
-msgstr ""
-
-#: gui/main_window.py project.py
-msgid "Projection"
 msgstr ""
 
 #: gui/main_window.py
@@ -1892,11 +2305,11 @@ msgstr ""
 msgid "Method:"
 msgstr ""
 
-#: gui/plot_widgets.py
+#: gui/plot_widgets.py plotting/composition.py
 msgid "right dihedra"
 msgstr ""
 
-#: gui/plot_widgets.py
+#: gui/plot_widgets.py plotting/composition.py
 msgid "inversion"
 msgstr ""
 
@@ -2168,6 +2581,31 @@ msgstr ""
 
 #: plotting/composition.py
 msgid "upper hemisphere"
+msgstr ""
+
+#: plotting/composition.py
+msgid "Mean"
+msgstr ""
+
+#: plotting/composition.py
+msgid "Eigenvectors and fabric (per dataset)"
+msgstr ""
+
+#: plotting/composition.py
+msgid "Fisher statistics (per dataset)"
+msgstr ""
+
+#: plotting/composition.py
+msgid "Your own (tab- or ';'-separated text)"
+msgstr ""
+
+#: plotting/composition.py
+#, python-brace-format
+msgid "… {n} more rows"
+msgstr ""
+
+#: plotting/composition.py
+msgid "no image"
 msgstr ""
 
 #: plotting/composition.py
@@ -3660,30 +4098,6 @@ msgid "(longer arc)"
 msgstr ""
 
 #: project.py
-msgid "Equal-area (Schmidt)"
-msgstr ""
-
-#: project.py
-msgid "Equal-angle (Wulff)"
-msgstr ""
-
-#: project.py
-msgid "Hemisphere"
-msgstr ""
-
-#: project.py
-msgid "Lower"
-msgstr ""
-
-#: project.py
-msgid "Upper"
-msgstr ""
-
-#: project.py
-msgid "Net grid"
-msgstr ""
-
-#: project.py
 msgid "Grid spacing (deg)"
 msgstr ""
 
@@ -4005,10 +4419,6 @@ msgstr ""
 #: report.py
 #, python-brace-format
 msgid "{n} of {total}: rows {rows}"
-msgstr ""
-
-#: report.py
-msgid "Note"
 msgstr ""
 
 #: report.py

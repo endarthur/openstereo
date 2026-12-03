@@ -3,76 +3,137 @@
 One drawing path for the screen and the files: every frame kind draws into
 a matplotlib figure-like object (a ``Figure`` for one frame alone, as the
 editor shows it, or a ``SubFigure`` placed at the frame's box on the page
-for export). The page keeps vectors and text as text in PDF, SVG and EPS.
+for export). The page keeps vectors and text as text in PDF, SVG and EPS,
+and a PDF carries its figure as an attachment, so it opens again as an
+editable figure (:func:`figure_from_pdf`).
 
 Plots come from **figure sources**: a key ("stereonet", "rose", ...) and a
 function ``draw(target, project, options)`` that draws the project on the
-figure-like ``target``. The base plots are registered here;
-:func:`register_figure_source` adds more (a plugin's panel).
+figure-like ``target``. ``options`` is the frame's content: besides the
+source's own options, every plot frame may choose its datasets, their
+layers and the view (projection, hemisphere, rotation, grid), so frames of
+one page can show different data (:func:`project_for`).
 """
 # Written for OpenStereo by Arthur Endlein and contributors, 2026.
 # The OpenStereo authors may use, change and redistribute this code under any
 # licence they choose (for example GPL-3.0-or-later, like OpenStereo itself).
 from __future__ import annotations
 
+import base64
 import copy
+import io
+import json
 import re
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from pathlib import Path
 from typing import Callable
 
+import numpy as np
 from matplotlib.figure import Figure as MplFigure
+from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
 
+from .. import registry as R
 from ..composition import Figure, Frame, fill_fields
 from ..i18n import N_, _
 from .stereonet import StereonetRenderer
 
-__all__ = ["FIGURE_SOURCES", "FigureSource", "draw_frame", "export_figure", "frame_figure", "host_fields",
-           "page_figure", "register_figure_source"]
+__all__ = ["FIGURE_SOURCES", "TABLES", "FigureSource", "draw_frame", "embed_in_pdf", "export_figure",
+           "figure_from_pdf", "fit_radius", "frame_figure", "host_fields", "page_figure", "project_for",
+           "register_figure_source", "table_rows"]
 
 MM = 1 / 25.4  # inches per mm
 PT_PER_MM = 72 / 25.4
+NET_W, NET_H = 2.24, 2.30  # the stereonet's axes, in primitive radii (room for the letter N above)
 
 
-# ====================================================================== figure sources
-@dataclass
-class FigureSource:
-    key: str
-    title: str
-    draw: Callable  # draw(target, project, options: dict)
-    keys_option: bool = False  # offers "keys beside the plot" / "the plot alone"
+# ====================================================================== the project as a frame sees it
+def project_for(project, options: dict):
+    """The project as a frame draws it, without changing the project:
 
-
-FIGURE_SOURCES: dict[str, FigureSource] = {}
-
-
-def register_figure_source(src: FigureSource) -> FigureSource:
-    FIGURE_SOURCES[src.key] = src
-    return src
-
-
-def _project_for(project, options: dict):
-    """The project as a frame draws it: its own font size and legend."""
+    * ``datasets``: names of the datasets shown, in that order (default: the
+      visible ones);
+    * ``layers``: kinds of the layers shown on them (default: as in the
+      project);
+    * ``projection``, ``hemisphere``: the net's (default: the project's);
+      ``rotation``: ``"none"`` draws the net unrotated; ``grid``: True/False;
+    * ``font_size``; ``keys`` ("none" hides the legend).
+    """
     p = copy.copy(project)
+    names = options.get("datasets")
+    kinds = options.get("layers")
+    if names or kinds is not None:
+        items = []
+        for it in project.items:
+            if names:
+                if it.name not in names:
+                    continue
+            elif not it.visible:
+                continue
+            c = copy.copy(it)
+            c.visible = True
+            if kinds is not None:
+                layers = []
+                for lyr in it.layers:
+                    lc = copy.copy(lyr)
+                    lc.visible = lyr.kind in kinds
+                    layers.append(lc)
+                c.layers = layers
+            items.append(c)
+        if names:
+            items.sort(key=lambda c: names.index(c.name))
+        p.items = items
     changes = {}
     if options.get("font_size"):
         changes["font_size"] = float(options["font_size"])
     if "keys" in options:
         changes["legend"] = options["keys"] == "beside"
+    for k in ("projection", "hemisphere"):
+        if options.get(k):
+            changes[k] = options[k]
+    if options.get("rotation") == "none":
+        changes["rotation"] = np.eye(3).tolist()
+    if options.get("grid") is not None:
+        changes["grid"] = bool(options["grid"])
     p.view = replace(project.view, **changes) if changes else project.view
     return p
 
 
+# ====================================================================== figure sources
+# (the registry is in registry.py, beside the panels; plugins add theirs with api.figure_source)
+FigureSource = R.FigureSource
+FIGURE_SOURCES = R.FIGURE_SOURCES
+
+
+def register_figure_source(src: FigureSource) -> FigureSource:
+    """Register a figure source of the base program (plugins: ``api.figure_source``)."""
+    if FIGURE_SOURCES.get(src.key) is src:
+        return src
+    return R.register_figure_source(src)
+
+
+def _target_mm(target) -> tuple[float, float]:
+    """Width and height of a figure-like target in mm."""
+    root = target.figure if getattr(target, "figure", None) is not None else target
+    return target.bbox.width / root.dpi * 25.4, target.bbox.height / root.dpi * 25.4
+
+
+def fit_radius(box) -> float:
+    """The largest net radius (mm) a frame of this box holds."""
+    return min(box[2] / NET_W, box[3] / NET_H)
+
+
 class FrameStereonetRenderer(StereonetRenderer):
     """The stereonet renderer for a frame: with ``keys="none"`` the net fills
-    the frame and neither the legend nor the colour bars are drawn (a "key"
-    frame draws them where the page wants them); the colour bars it would
-    have drawn are kept in ``mappables``."""
+    the frame (or has the radius ``radius`` mm, centred) and neither the
+    legend nor the colour bars are drawn (a "key" frame draws them where the
+    page wants them); the colour bars it would have drawn are kept in
+    ``mappables``."""
 
-    def __init__(self, figure, keys: str = "beside"):
+    def __init__(self, figure, keys: str = "beside", radius: float = 0.0):
         super().__init__(figure)
         self.keys = keys
+        self.radius = float(radius or 0.0)
         self.mappables: list = []
 
     def setup_axes(self, vs):
@@ -80,10 +141,15 @@ class FrameStereonetRenderer(StereonetRenderer):
             super().setup_axes(vs)
             return
         self.fig.clear()
-        self.ax = self.fig.add_axes([0.01, 0.01, 0.98, 0.98])
+        rect = [0.01, 0.01, 0.98, 0.98]
+        if self.radius > 0:
+            w, h = _target_mm(self.fig)
+            fw, fh = NET_W * self.radius / w, NET_H * self.radius / h
+            rect = [(1 - fw) / 2, (1 - fh) / 2, fw, fh]
+        self.ax = self.fig.add_axes(rect)
         self.ax.set_aspect("equal", adjustable="box", anchor="C")
-        self.ax.set_xlim(-1.12, 1.12)
-        self.ax.set_ylim(-1.10, 1.20)  # room for the cardinal letter N above the primitive
+        self.ax.set_xlim(-NET_W / 2, NET_W / 2)
+        self.ax.set_ylim(-1.10, NET_H - 1.10)  # room for the cardinal letter N above the primitive
         self.ax.set_axis_off()
         self.cax = None
 
@@ -94,8 +160,8 @@ class FrameStereonetRenderer(StereonetRenderer):
 
 
 def _draw_stereonet(target, project, options):
-    r = FrameStereonetRenderer(target, keys=options.get("keys", "none"))
-    r.draw(_project_for(project, options))
+    r = FrameStereonetRenderer(target, keys=options.get("keys", "none"), radius=options.get("radius", 0.0))
+    r.draw(project_for(project, options))
     return r
 
 
@@ -104,7 +170,7 @@ def _draw_rose(target, project, options):
     no dip quadrant beside it."""
     from .rose import RoseRenderer
     r = RoseRenderer(target)
-    r.draw(_project_for(project, options))
+    r.draw(project_for(project, options))
     if options.get("keys", "none") == "none":
         if r.ax.get_legend() is not None:
             r.ax.get_legend().remove()
@@ -116,17 +182,11 @@ def _draw_rose(target, project, options):
         r.ax.set_position([0.15, 0.1, 0.7, 0.8])
 
 
-def _target_mm(target) -> tuple[float, float]:
-    """Width and height of a figure-like target in mm."""
-    root = target.figure if getattr(target, "figure", None) is not None else target
-    return target.bbox.width / root.dpi * 25.4, target.bbox.height / root.dpi * 25.4
-
-
 def _draw_fabric(target, project, options):
     """The two diagrams side by side, with room above them for their titles
     whatever the frame's height (the panel's layout assumes a tall window)."""
     from .fabric import FabricRenderer
-    FabricRenderer(target).draw(_project_for(project, options))
+    FabricRenderer(target).draw(project_for(project, options))
     _w, h = _target_mm(target)
     top = 1.0 - min(11.0 / max(h, 1.0), 0.3)  # 11 mm for a title and the apex label
     bottom = min(12.0 / max(h, 1.0), 0.3)  # the tick labels and the axis label below
@@ -137,99 +197,210 @@ def _draw_fabric(target, project, options):
 
 def _draw_3d(target, project, options):
     from .view3d import Sphere3DRenderer
-    Sphere3DRenderer(target).draw(_project_for(project, options))
+    Sphere3DRenderer(target).draw(project_for(project, options))
+
+
+def _paleostress_targets(project) -> list:
+    from .paleostress_plot import paleostress_targets
+    out = []
+    for item, lyr in paleostress_targets(project):
+        kind = _("right dihedra") if lyr.kind == "dihedra" else _("inversion")
+        out.append((f"{item.name} — {kind}", f"{item.name}|{lyr.kind}"))
+    return out
+
+
+def _draw_paleostress(target, project, options):
+    """The paleostress panel's figure (Mohr circle, stress axes, Φ) of one
+    inversion or right-dihedra layer: ``target`` = "dataset|kind" (default:
+    the first one)."""
+    from .paleostress_plot import PaleostressRenderer, paleostress_targets
+    name, _sep, kind = str(options.get("target", "")).partition("|")
+    if name and not options.get("datasets"):  # the frame shows its target even when the project hides it
+        options = {**options, "datasets": [name]}
+    p = project_for(project, options)
+    targets = paleostress_targets(p)
+    chosen = None
+    if name:
+        chosen = next(((it, lyr) for it, lyr in targets if it.name == name and lyr.kind == kind), None)
+    if chosen is None and targets:
+        chosen = targets[0]
+    PaleostressRenderer(target).draw(p, chosen)
 
 
 register_figure_source(FigureSource("stereonet", N_("Stereonet"), _draw_stereonet, keys_option=True))
 register_figure_source(FigureSource("rose", N_("Rose diagram"), _draw_rose, keys_option=True))
 register_figure_source(FigureSource("fabric", N_("Fabric diagrams"), _draw_fabric))
 register_figure_source(FigureSource("3d", N_("3D"), _draw_3d))
+register_figure_source(FigureSource("paleostress", N_("Paleostress"), _draw_paleostress,
+                                    targets=_paleostress_targets))
 
 
 # ====================================================================== host fields
-def host_fields(project) -> dict:
-    """The program's fields for text frames: {n} (measurements of the visible
-    datasets, or {n:name} of one), {datasets}, {projection}, {hemisphere}."""
-    def visible():
-        return [it for it in project.items if it.visible]
+def _subject_plot(fig: Figure | None, frame: Frame | None) -> Frame | None:
+    """The plot a field is about: the frame itself (``@id``), else the plot
+    its text frame refers to (``content.of``); None: the whole project."""
+    if frame is None or fig is None:
+        return None
+    if frame.kind == "plot":
+        return frame
+    of = frame.content.get("of")
+    if of:
+        try:
+            f = fig.frame(of)
+            return f if f.kind == "plot" else None
+        except KeyError:
+            return None
+    return None
 
-    def n(arg, _frame):
-        its = [it for it in project.items if it.name == arg] if arg else visible()
+
+def host_fields(project, fig: Figure | None = None) -> dict:
+    """The program's fields for text frames, about the plot the field names
+    (``@id``) or its text frame refers to (``of``), else the whole project:
+    {n} (measurements, or {n:name} of one dataset), {datasets},
+    {projection}, {hemisphere}, and per dataset ({stat:name}, or about the
+    plot's first dataset) {mean}, {kappa}, {a95}, {v1}, {s1} … {s3}, {K}, {C}."""
+    def scope(frame):
+        plot = _subject_plot(fig, frame)
+        return project_for(project, plot.content) if plot is not None else project_for(project, {})
+
+    def items(frame, arg):
+        p = scope(frame)
+        if arg:
+            return [it for it in p.items if it.name == arg]
+        return [it for it in p.items if it.visible]
+
+    def n(arg, frame):
+        its = items(frame, arg) if arg else items(frame, "")
+        if arg and not its:
+            its = [it for it in project.items if it.name == arg]
         return sum(len(it.data) for it in its) if its else None
 
     proj = {"equal-area": _("equal-area"), "equal-angle": _("equal-angle")}
     hemi = {"lower": _("lower hemisphere"), "upper": _("upper hemisphere")}
-    return {
+
+    def stat(fn):
+        def field(arg, frame):
+            its = items(frame, arg) or ([it for it in project.items if it.name == arg] if arg else [])
+            for it in its:
+                try:
+                    return fn(it)
+                except (ValueError, AttributeError, IndexError):
+                    continue
+            return None
+        return field
+
+    def vec(it):
+        d = it.data
+        return d.planes if d.kind == "faults" else d
+
+    from ..report import att
+    fields = {
         "n": n,
-        "datasets": lambda arg, f: ", ".join(it.name for it in visible()),
-        "projection": lambda arg, f: proj.get(project.view.projection, project.view.projection),
-        "hemisphere": lambda arg, f: hemi.get(project.view.hemisphere, project.view.hemisphere),
+        "datasets": lambda arg, f: ", ".join(it.name for it in items(f, "")),
+        "projection": lambda arg, f: proj.get(scope(f).view.projection, scope(f).view.projection),
+        "hemisphere": lambda arg, f: hemi.get(scope(f).view.hemisphere, scope(f).view.hemisphere),
+        "mean": stat(lambda it: att(vec(it).fisher(0.95).mean)),
+        "kappa": stat(lambda it: float(vec(it).fisher(0.95).kappa)),
+        "a95": stat(lambda it: float(vec(it).fisher(0.95).alpha)),
+        "K": stat(lambda it: float(vec(it).eigen.K)),
+        "C": stat(lambda it: float(vec(it).eigen.C)),
     }
+    for i in range(3):
+        fields[f"v{i + 1}"] = stat(lambda it, i=i: att(vec(it).eigen.eigenvectors[i]))
+        fields[f"s{i + 1}"] = stat(lambda it, i=i: float(vec(it).eigen.eigenvalues[i]))
+    return fields
 
 
 # ====================================================================== text
-_BOLD = re.compile(r"(\*\*)")
+_MARK = re.compile(r"(\$[^$]+\$|\*\*|\*)")
 
 
-def _runs(line: str) -> list[tuple[str, bool]]:
-    """``**bold**`` markup of one line -> [(text, bold), ...]."""
-    out, bold = [], False
-    for part in _BOLD.split(line):
+def parse_markup(line: str) -> list[tuple[str, bool, bool, bool]]:
+    """One line of text frame markup -> words [(text, bold, italic, spaced)]:
+    ``**bold**``, ``*italic*``, ``$math$`` (matplotlib mathtext, never split
+    and never wrapped inside). ``spaced``: a space before the word. A lone
+    ``$`` stays a dollar sign."""
+    if line.count("$") % 2:
+        line = line.replace("$", r"\$")
+    words: list[list] = []
+    bold = italic = False
+    pending_space = False
+    glue = False  # the next chunk continues the current word (no space between)
+    for part in _MARK.split(line):
         if part == "**":
             bold = not bold
-        elif part:
-            out.append((part, bold))
-    return out
+            glue = bool(words) and not pending_space
+            continue
+        if part == "*":
+            italic = not italic
+            glue = bool(words) and not pending_space
+            continue
+        if not part:
+            continue
+        if part.startswith("$") and part.endswith("$") and len(part) > 1 and not part.startswith(r"\$"):
+            pieces = [part]
+        else:
+            pieces = part.split(" ")
+        for k, piece in enumerate(pieces):
+            if k > 0:
+                pending_space = True
+                glue = False
+            if not piece:
+                continue
+            if words and not pending_space and (glue or k == 0) and words[-1][1:3] == [bold, italic]:
+                words[-1][0] += piece
+            else:
+                words.append([piece, bold, italic, pending_space and bool(words)])
+            pending_space = False
+            glue = True
+        if part.endswith(" ") and not part.startswith("$"):
+            pending_space = True
+    return [tuple(w) for w in words]
 
 
 def _draw_text(target, frame: Frame, fig: Figure, env: dict):
-    """A text frame: ``md`` with **bold**, newlines and fields, wrapped to the
-    box; ``size`` (pt), ``align`` (left/center/right), ``color``."""
+    """A text frame: ``md`` with **bold**, *italic*, $math$, new lines and
+    fields, wrapped to the box; ``size`` (pt; default the figure's type
+    size), ``align`` (left/center/right), ``color``, ``pad`` (mm)."""
     c = frame.content
-    size = float(c.get("size", 9.0))
+    size = float(c.get("size") or env.get("font_size") or 9.0)
     align = c.get("align", "left")
     color = c.get("color", "black")
     text = fill_fields(str(c.get("md", "")), fig, frame, env.get("fields"))
     w_pt = frame.box[2] * PT_PER_MM
     h_pt = frame.box[3] * PT_PER_MM
     pad = float(c.get("pad", 0.0)) * PT_PER_MM
-    mpl_fig = target.figure if hasattr(target, "figure") and target.figure is not None else target
+    mpl_fig = target.figure if getattr(target, "figure", None) is not None else target
     renderer = mpl_fig.canvas.get_renderer()
     dpi = mpl_fig.dpi
     probe = target.text(0, 0, "", fontsize=size)
 
-    def width(s: str, bold: bool) -> float:
+    def width(s: str, bold: bool, italic: bool) -> float:
         probe.set_text(s)
         probe.set_fontweight("bold" if bold else "normal")
+        probe.set_fontstyle("italic" if italic else "normal")
         return probe.get_window_extent(renderer).width * 72.0 / dpi
 
-    space = width("a a", False) - width("aa", False)
-    lines: list[list[list]] = []  # per line: [text, bold, x] runs (words of one weight joined)
+    space = width("a a", False, False) - width("aa", False, False)
+    lines: list[list[list]] = []  # per line: [text, bold, italic, x] runs (words of one style joined)
     for raw in text.split("\n"):
-        tokens: list[tuple[str, bool, bool]] = []  # (word, bold, a space before it)
-        pending_space = False
-        for chunk, bold in _runs(raw):
-            for k, word in enumerate(chunk.split(" ")):
-                if k > 0:
-                    pending_space = True
-                if word:
-                    tokens.append((word, bold, pending_space))
-                    pending_space = False
         line: list[list] = []
-        used = 0.0
-        for word, bold, spaced in tokens:
-            wd = width(word, bold)
+        used = 0.0  # where the line ends: measured on the runs as drawn, so the widths don't drift
+        for word, bold, italic, spaced in parse_markup(raw):
+            wd = width(word, bold, italic)
             gap = space if (line and spaced) else 0.0
             if line and spaced and used + gap + wd > w_pt - 2 * pad:
                 lines.append(line)
                 line, used, gap = [], 0.0, 0.0
-            if line and line[-1][1] == bold:  # same weight: the run goes on (one text object)
-                line[-1][0] += (" " if gap else "") + word
+            if line and line[-1][1] == bold and line[-1][2] == italic:  # one style: one text object
+                run = line[-1]
+                run[0] += (" " if gap else "") + word
             else:
-                line.append([(" " if gap and line else "") + word, bold, used])
-            used += gap + wd
+                run = [(" " if gap and line else "") + word, bold, italic, used]
+                line.append(run)
+            used = run[3] + width(run[0], bold, italic)
         lines.append(line)
-    totals = [line[-1][2] + width(line[-1][0], line[-1][1]) if line else 0.0 for line in lines]
+    totals = [ln[-1][3] + width(ln[-1][0], ln[-1][1], ln[-1][2]) if ln else 0.0 for ln in lines]
     probe.remove()
     lead = size * 1.25
     for k, (line, total) in enumerate(zip(lines, totals)):
@@ -237,15 +408,16 @@ def _draw_text(target, frame: Frame, fig: Figure, env: dict):
             continue
         shift = {"left": pad, "center": (w_pt - total) / 2, "right": w_pt - pad - total}.get(align, pad)
         y = 1.0 - (pad + size + k * lead) / h_pt
-        for run, bold, x in line:
+        for run, bold, italic, x in line:
             target.text((shift + x) / w_pt, y, run, fontsize=size, fontweight="bold" if bold else "normal",
-                        color=color, ha="left", va="baseline", transform=target.transSubfigure)
+                        fontstyle="italic" if italic else "normal", color=color, ha="left", va="baseline",
+                        transform=target.transSubfigure)
 
 
 # ====================================================================== keys (legend and colour bars)
 def _ref_plot(fig: Figure, frame: Frame) -> Frame | None:
-    """The plot frame a key or caption is about: ``content.of``, else the
-    nearest stereonet plot."""
+    """The plot frame a key is about: ``content.of``, else the nearest
+    stereonet plot."""
     of = frame.content.get("of")
     if of:
         try:
@@ -265,13 +437,12 @@ def _draw_key(target, frame: Frame, fig: Figure, env: dict):
     plot = _ref_plot(fig, frame)
     opts = dict(plot.content) if plot is not None else {}
     opts["keys"] = "beside"
-    if frame.content.get("size"):
-        opts["font_size"] = frame.content["size"]
+    fs = float(frame.content.get("size") or env.get("font_size") or project.view.font_size - 1)
+    opts["font_size"] = fs
     scratch = MplFigure(figsize=(4, 4))
     r = FrameStereonetRenderer(scratch, keys="beside")
-    r.draw(_project_for(project, opts))
+    r.draw(project_for(project, opts))
     legend = r.ax.get_legend()
-    fs = float(frame.content.get("size") or project.view.font_size - 1)
     w_mm, h_mm = frame.box[2], frame.box[3]
     top = 1.0
     if legend is not None and frame.content.get("legend", True):
@@ -279,7 +450,7 @@ def _draw_key(target, frame: Frame, fig: Figure, env: dict):
         labels = [t.get_text() for t in legend.get_texts()]
         leg = target.legend(handles, labels, loc="upper left", bbox_to_anchor=(0, 1), fontsize=fs,
                             frameon=False, borderaxespad=0.0, handletextpad=0.4, labelspacing=0.3)
-        mpl_fig = target.figure if target.figure is not None else target
+        mpl_fig = target.figure if getattr(target, "figure", None) is not None else target
         bb = leg.get_window_extent(mpl_fig.canvas.get_renderer())
         top = 1.0 - bb.height / max(target.bbox.height, 1.0) - 3.0 / h_mm
     bars = r.mappables if frame.content.get("bars", True) else []
@@ -294,10 +465,199 @@ def _draw_key(target, frame: Frame, fig: Figure, env: dict):
             cb.set_label(f"{item.name}, {units}", fontsize=fs - 1, labelpad=2)
 
 
+# ====================================================================== tables
+def _vector_items(project, options):
+    p = project_for(project, options)
+    out = []
+    for it in p.items:
+        if not it.visible:
+            continue
+        d = it.data
+        if d.kind in ("planes", "lines", "faults") and len(d) >= 3:
+            out.append((it, d.planes if d.kind == "faults" else d))
+    return out
+
+
+def _table_eigen(project, options):
+    from ..report import att
+    cols = [_("Dataset"), "n", "V1", "V2", "V3", "S1", "S2", "S3", "K", "C"]
+    rows = []
+    for it, v in _vector_items(project, options):
+        e = v.eigen
+        rows.append([it.name, str(len(v))] + [att(e.eigenvectors[i]) for i in range(3)]
+                    + [f"{e.eigenvalues[i]:.3f}" for i in range(3)] + [f"{e.K:.2f}", f"{e.C:.2f}"])
+    return cols, rows
+
+
+def _table_fisher(project, options):
+    from ..report import att
+    conf = float(options.get("confidence", 0.95))
+    cols = [_("Dataset"), "n", _("Mean"), "R/n", "κ", f"α{100 * conf:g}"]
+    rows = []
+    for it, v in _vector_items(project, options):
+        f = v.fisher(conf)
+        rows.append([it.name, str(len(v)), att(f.mean), f"{f.mean_resultant:.3f}", f"{f.kappa:.1f}",
+                     f"{f.alpha:.1f}°"])
+    return cols, rows
+
+
+def _table_tsv(project, options):
+    lines = [ln for ln in str(options.get("tsv", "")).splitlines() if ln.strip()]
+    if not lines:
+        return [], []
+    split = [ln.split("\t") if "\t" in ln else re.split(r"\s*;\s*|\s{2,}", ln.strip()) for ln in lines]
+    return split[0], split[1:]
+
+
+TABLES: dict[str, tuple[str, Callable]] = {
+    "eigen": (N_("Eigenvectors and fabric (per dataset)"), _table_eigen),
+    "fisher": (N_("Fisher statistics (per dataset)"), _table_fisher),
+    "tsv": (N_("Your own (tab- or ';'-separated text)"), _table_tsv),
+}
+
+
+def table_rows(project, options: dict) -> tuple[list, list]:
+    """The columns and rows of a table frame."""
+    kind = options.get("table", "eigen")
+    if kind not in TABLES:
+        raise ValueError(f"unknown table {kind!r}")
+    return TABLES[kind][1](project, options)
+
+
+_NUMERIC = re.compile(r"^[-+−]?[\d.,]+\s*(°|%)?$|^\d{3}(\.\d)?/\d{2}(\.\d)?$")
+
+
+def _draw_table(target, frame: Frame, fig: Figure, env: dict):
+    """A table in book style: rules above and below and under the header,
+    numbers right-aligned, light striping, the type shrunk to fit the width
+    (down to 4.5 pt); rows that don't fit are counted. ``title`` above and
+    ``note`` below take fields."""
+    c = frame.content
+    cols, rows = table_rows(env["project"], c)
+    title = fill_fields(str(c.get("title", "")), fig, frame, env.get("fields"))
+    note = fill_fields(str(c.get("note", "")), fig, frame, env.get("fields"))
+    size = float(c.get("size") or env.get("font_size") or 8.0)
+    w_pt, h_pt = frame.box[2] * PT_PER_MM, frame.box[3] * PT_PER_MM
+    mpl_fig = target.figure if getattr(target, "figure", None) is not None else target
+    renderer = mpl_fig.canvas.get_renderer()
+    probe = target.text(0, 0, "", fontsize=size)
+
+    def width(s, sz, bold=False):
+        probe.set_text(s)
+        probe.set_fontsize(sz)
+        probe.set_fontweight("bold" if bold else "normal")
+        return probe.get_window_extent(renderer).width * 72.0 / mpl_fig.dpi
+
+    pad = 4.0
+    while True:
+        widths = [max([width(h, size, True)] + [width(r[j] if j < len(r) else "", size) for r in rows]) + pad
+                  for j, h in enumerate(cols)]
+        if sum(widths) <= w_pt or size <= 4.5:
+            break
+        size = max(size - 0.5, 4.5)
+    probe.remove()
+    scale = w_pt / sum(widths) if sum(widths) > w_pt else 1.0
+    widths = [w * scale for w in widths]
+    lead = size * 1.45
+    y = h_pt
+    tr = target.transSubfigure
+
+    def put(x, y_, s, bold=False, ha="left", italic=False, sz=None):
+        target.text(x / w_pt, y_ / h_pt, s, fontsize=sz or size, fontweight="bold" if bold else "normal",
+                    fontstyle="italic" if italic else "normal", ha=ha, va="baseline", transform=tr)
+
+    def rule(y_, lw):
+        target.add_artist(Line2D([0, sum(widths) / w_pt], [y_ / h_pt] * 2, lw=lw, color="black", transform=tr))
+
+    if title:
+        y -= size * 1.2
+        put(0, y, title, bold=True)
+        y -= size * 0.5
+    rule(y, 0.8)
+    y -= lead * 0.85
+    xs = np.concatenate([[0.0], np.cumsum(widths)])
+    numeric = [bool(rows) and all(_NUMERIC.match(r[j]) for r in rows if j < len(r) and r[j]) for j in range(len(cols))]
+    for j, h in enumerate(cols):
+        put(xs[j + 1] - pad / 2 if numeric[j] else xs[j] + pad / 2, y, h, bold=True, ha="right" if numeric[j] else "left")
+    y -= lead * 0.4
+    rule(y, 0.4)
+    room = y - (size * 1.6 if note else 0.0) - lead * 0.3
+    fit = max(int(room // lead), 0)
+    shown = rows if len(rows) <= fit else rows[:max(fit - 1, 0)]
+    for k, r in enumerate(shown):
+        if c.get("zebra", True) and k % 2 == 1:
+            target.add_artist(Rectangle((0, (y - lead) / h_pt), sum(widths) / w_pt, lead / h_pt, transform=tr,
+                                        fc="#f0f0f0", ec="none", zorder=-1))
+        y -= lead
+        for j in range(len(cols)):
+            s = r[j] if j < len(r) else ""
+            put(xs[j + 1] - pad / 2 if numeric[j] else xs[j] + pad / 2, y + lead * 0.3, s,
+                ha="right" if numeric[j] else "left")
+    if len(shown) < len(rows):
+        y -= lead
+        put(pad / 2, y + lead * 0.3, _("… {n} more rows").format(n=len(rows) - len(shown)), italic=True)
+    y -= lead * 0.15
+    rule(y, 0.8)
+    if note:
+        y -= size * 1.2
+        put(0, y, note, sz=size - 1)
+
+
+# ====================================================================== images
+def image_array(src: str) -> np.ndarray:
+    """The pixels of an image frame's ``src``: a ``data:`` URL (kept in the
+    project) or a file path."""
+    from PIL import Image
+    if src.startswith("data:"):
+        raw = base64.b64decode(src.split(",", 1)[1])
+        im = Image.open(io.BytesIO(raw))
+    else:
+        im = Image.open(src)
+    return np.asarray(im.convert("RGBA"))
+
+
+def image_src(path: str | Path) -> str:
+    """A ``data:`` URL of an image file, for an image frame's ``src``."""
+    path = Path(path)
+    mime = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
+            ".bmp": "image/bmp", ".tif": "image/tiff", ".tiff": "image/tiff", ".webp": "image/webp"}
+    return f"data:{mime.get(path.suffix.lower(), 'application/octet-stream')};base64," + \
+        base64.b64encode(path.read_bytes()).decode("ascii")
+
+
+def _draw_image(target, frame: Frame, fig: Figure, env: dict):
+    """An image: ``src``; ``fit`` "contain" (whole, centred), "cover" (fills
+    the frame, cropped) or "fill" (stretched)."""
+    src = frame.content.get("src")
+    if not src:
+        target.text(0.5, 0.5, _("no image"), ha="center", va="center", color="#737373", fontsize=7)
+        return
+    img = image_array(src)
+    fit = frame.content.get("fit", "contain")
+    ax = target.add_axes([0, 0, 1, 1])
+    ax.set_axis_off()
+    if fit == "cover":
+        fh, fw = frame.box[3], frame.box[2]
+        ih, iw = img.shape[:2]
+        if iw / ih > fw / fh:  # too wide: crop the sides
+            keep = int(round(ih * fw / fh))
+            x0 = (iw - keep) // 2
+            img = img[:, x0:x0 + keep]
+        else:
+            keep = int(round(iw * fh / fw))
+            y0 = (ih - keep) // 2
+            img = img[y0:y0 + keep]
+        ax.imshow(img, aspect="auto", interpolation="antialiased")
+    else:
+        ax.imshow(img, aspect="auto" if fit == "fill" else "equal", interpolation="antialiased")
+        ax.set_anchor("C")
+
+
 # ====================================================================== frames and pages
 def draw_frame(target, frame: Frame, fig: Figure, env: dict) -> None:
     """Draw one frame on a figure-like ``target`` covering exactly its box.
-    ``env``: {"project": Project, "fields": host fields}."""
+    ``env``: {"project": Project, "fields": host fields, "font_size": the
+    figure's type size or None}."""
     kind = frame.kind
     if kind == "plot":
         src = FIGURE_SOURCES.get(frame.content.get("source", ""))
@@ -305,11 +665,18 @@ def draw_frame(target, frame: Frame, fig: Figure, env: dict) -> None:
             target.text(0.5, 0.5, _("unknown plot {key!r}").format(key=frame.content.get("source")),
                         ha="center", va="center", color="#b2182b")
         else:
-            src.draw(target, env["project"], frame.content)
+            opts = dict(frame.content)
+            if not opts.get("font_size") and env.get("font_size"):
+                opts["font_size"] = env["font_size"]
+            src.draw(target, env["project"], opts)
     elif kind == "text":
         _draw_text(target, frame, fig, env)
     elif kind == "key":
         _draw_key(target, frame, fig, env)
+    elif kind == "table":
+        _draw_table(target, frame, fig, env)
+    elif kind == "image":
+        _draw_image(target, frame, fig, env)
     else:  # a kind of another compo host: kept, shown as such
         target.text(0.5, 0.5, _("{kind} (not drawn by OpenStereo)").format(kind=kind), ha="center",
                     va="center", color="#737373", fontsize=7)
@@ -325,7 +692,7 @@ def frame_figure(frame: Frame, fig: Figure, env: dict, dpi: float = 100.0) -> Mp
     out.patch.set_alpha(0.0)
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     FigureCanvasAgg(out)
-    draw_frame(out, frame, fig, env)
+    draw_frame(out, frame, fig, {**env, "font_size": env.get("font_size", fig.font_size)})
     return out
 
 
@@ -345,6 +712,7 @@ def _place(page: MplFigure, box, pw: float, ph: float):
 
 def page_figure(fig: Figure, env: dict, dpi: float = 100.0) -> MplFigure:
     """The whole page: every visible frame at its box, back to front."""
+    env = {**env, "font_size": env.get("font_size", fig.font_size)}
     pw, ph = fig.page.mm
     page = MplFigure(figsize=(pw * MM, ph * MM), dpi=dpi)
     page.patch.set_facecolor("white")
@@ -359,22 +727,119 @@ def page_figure(fig: Figure, env: dict, dpi: float = 100.0) -> MplFigure:
         x1, y1 = min(x + w, pw), min(y + h, ph)
         if x1 - x0 < 0.5 or y1 - y0 < 0.5:
             continue
-        sub = _place(page, [x, y, w, h] if (x0, y0, x1, y1) == (x, y, x + w, y + h) else [x0, y0, x1 - x0, y1 - y0],
-                     pw, ph)
+        clipped = (x0, y0, x1, y1) != (x, y, x + w, y + h)
+        sub = _place(page, [x0, y0, x1 - x0, y1 - y0] if clipped else [x, y, w, h], pw, ph)
         draw_frame(sub, f, fig, env)
     return page
 
 
-def export_figure(fig: Figure, env: dict, path: str | Path, dpi: float = 300.0) -> Path:
-    """Write the page to PDF, SVG, EPS (vectors, text as text) or PNG/TIFF
-    (``dpi``), by the file's extension."""
+# ====================================================================== files
+ATTACHMENT = "figure.compo.json"
+
+
+def embed_in_pdf(path: str | Path, name: str, data: bytes, description: str = "") -> None:
+    """Attach a file to a PDF by an incremental update (the original bytes
+    are kept): an embedded file, its file specification and a catalogue
+    naming it in /EmbeddedFiles. For the classic cross-reference tables that
+    matplotlib writes."""
     path = Path(path)
-    page = page_figure(fig, env, dpi=dpi if path.suffix.lower() in (".png", ".tif", ".tiff") else 72.0)
-    meta = {"Title": fig.title} if path.suffix.lower() in (".pdf", ".svg") else None
-    if path.suffix.lower() == ".svg":
+    pdf = path.read_bytes()
+    m = list(re.finditer(rb"startxref\s+(\d+)\s+%%EOF", pdf))
+    if not m:
+        raise ValueError("not a PDF this function can update")
+    prev = int(m[-1].group(1))
+    trailer = pdf[pdf.rfind(b"trailer"):m[-1].start()]
+    size = int(re.search(rb"/Size\s+(\d+)", trailer).group(1))
+    root = int(re.search(rb"/Root\s+(\d+)\s+0\s+R", trailer).group(1))
+    info = re.search(rb"/Info\s+(\d+)\s+0\s+R", trailer)
+    cat = re.search(rb"(?:^|\n)%d 0 obj\s*(<<.*?>>)\s*endobj" % root, pdf, re.S)
+    if cat is None:
+        raise ValueError("the PDF's catalogue was not found")
+    catalog = cat.group(1).strip()
+    if b"/Names" in catalog:
+        raise ValueError("the PDF already has a name dictionary")
+
+    def lit(s: str) -> bytes:
+        return b"(" + s.encode("latin-1", "replace").replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(
+            b")", b"\\)") + b")"
+
+    ef, spec = size, size + 1
+    objs = {
+        ef: b"<< /Type /EmbeddedFile /Subtype /application#2Fjson /Length %d /Params << /Size %d >> >>\nstream\n"
+            % (len(data), len(data)) + data + b"\nendstream",
+        spec: b"<< /Type /Filespec /F " + lit(name) + b" /UF " + lit(name) + b" /Desc " + lit(description)
+              + b" /EF << /F %d 0 R >> >>" % ef,
+        root: catalog[:-2].rstrip() + b" /Names << /EmbeddedFiles << /Names [" + lit(name)
+              + b" %d 0 R] >> >> >>" % spec,
+    }
+    out = bytearray(pdf)
+    if not out.endswith(b"\n"):
+        out += b"\n"
+    offsets = {}
+    for num in sorted(objs):
+        offsets[num] = len(out)
+        out += b"%d 0 obj\n" % num + objs[num] + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 1\n0000000000 65535 f \n"
+    out += b"%d 1\n%010d 00000 n \n" % (root, offsets[root])
+    out += b"%d 2\n%010d 00000 n \n%010d 00000 n \n" % (ef, offsets[ef], offsets[spec])
+    out += b"trailer\n<< /Size %d /Root %d 0 R " % (size + 2, root)
+    if info:
+        out += b"/Info %s 0 R " % info.group(1)
+    out += b"/Prev %d >>\nstartxref\n%d\n%%%%EOF\n" % (prev, xref)
+    path.write_bytes(bytes(out))
+
+
+def figure_from_pdf(path: str | Path) -> Figure | None:
+    """The figure an exported PDF carries (None when it carries none)."""
+    pdf = Path(path).read_bytes()
+    for m in re.finditer(rb"/F\s*\(" + re.escape(ATTACHMENT.encode()) + rb"\).*?/EF\s*<<\s*/F\s+(\d+)\s+0\s+R",
+                         pdf, re.S):
+        num = int(m.group(1))
+        objs = list(re.finditer(rb"(?:^|\n)%d 0 obj\s*<<(.*?)>>\s*stream\r?\n" % num, pdf, re.S))
+        if not objs:
+            continue
+        o = objs[-1]  # the latest version of the object
+        n = int(re.search(rb"/Length\s+(\d+)", o.group(1)).group(1))
+        raw = pdf[o.end():o.end() + n]
+        if b"/FlateDecode" in o.group(1):
+            import zlib
+            raw = zlib.decompress(raw)
+        return Figure.from_dict(json.loads(raw.decode("utf-8")))
+    return None
+
+
+def export_figure(fig: Figure, env: dict, path: str | Path, dpi: float = 300.0, embed: bool = True) -> Path:
+    """Write the page to PDF, SVG, EPS (vectors, text as text) or PNG/TIFF
+    (``dpi``), by the file's extension. A PDF carries the figure itself
+    (``figure.compo.json`` attached; ``embed=False`` leaves it out), so it
+    opens again as an editable figure; ``.compo.json`` writes the figure
+    alone, to exchange with the GCU tools."""
+    path = Path(path)
+    suffix = path.suffix.lower()
+    if path.name.lower().endswith(".compo.json"):
+        path.write_text(json.dumps(fig.to_dict(), indent=1, ensure_ascii=False), encoding="utf-8")
+        return path
+    page = page_figure(fig, env, dpi=dpi if suffix in (".png", ".tif", ".tiff") else 72.0)
+    meta = {"Title": fig.title, "Creator": "OpenStereo"} if suffix in (".pdf", ".svg") else None
+    if suffix == ".svg":
         import matplotlib
         with matplotlib.rc_context({"svg.fonttype": "none"}):  # text stays text in Inkscape/Illustrator
             page.savefig(path, metadata=meta)
     else:
         page.savefig(path, dpi=dpi, metadata=meta)
+    if suffix == ".pdf" and embed:
+        embed_in_pdf(path, ATTACHMENT, json.dumps(fig.to_dict(), ensure_ascii=False).encode("utf-8"),
+                     "OpenStereo figure (compo document): open it again in OpenStereo's Figures tab")
     return path
+
+
+def read_figure_file(path: str | Path) -> Figure:
+    """A figure from a ``.compo.json`` file or a PDF exported by OpenStereo."""
+    path = Path(path)
+    if path.suffix.lower() == ".pdf":
+        fig = figure_from_pdf(path)
+        if fig is None:
+            raise ValueError(f"{path.name} carries no OpenStereo figure")
+        return fig
+    return Figure.from_dict(json.loads(path.read_text(encoding="utf-8")))

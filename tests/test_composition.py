@@ -336,3 +336,269 @@ def test_figures_tab(project, tmp_path):
     finally:
         w.ctl.modified = False
         w.close()
+
+
+# ====================================================================== per-frame data and view
+@pytest.fixture
+def three_sets():
+    from openstereo.core.datasets import PlaneSet
+    p = Project()
+    t = read_table(DATA / "tocher.txt")
+    d = build_dataset(t, guess_spec(t))
+    for name, (lo, hi) in (("NE", (0, 120)), ("S", (120, 240)), ("W", (240, 360))):
+        m = (d.dipdir >= lo) & (d.dipdir < hi)
+        p.add(name, PlaneSet(d.dipdir[m], d.dip[m]))
+    p.items[2].visible = False
+    return p
+
+
+def test_project_for(three_sets):
+    from openstereo.plotting.composition import project_for
+    p = three_sets
+    before = json.dumps(p.to_dict(), sort_keys=True)
+    q = project_for(p, {"datasets": ["W", "NE"], "layers": ["contours"], "projection": "equal-angle",
+                        "hemisphere": "upper", "rotation": "none", "grid": True, "font_size": 7})
+    assert [it.name for it in q.items] == ["W", "NE"]  # the frame's order; W shown though hidden
+    assert all(it.visible for it in q.items)
+    assert [lyr.kind for lyr in q.items[0].layers if lyr.visible] == ["contours"]
+    assert (q.view.projection, q.view.hemisphere, q.view.grid, q.view.font_size) == ("equal-angle", "upper",
+                                                                                       True, 7.0)
+    assert json.dumps(p.to_dict(), sort_keys=True) == before  # the project itself is untouched
+    assert [it.name for it in project_for(p, {"layers": ["poles"]}).items] == ["NE", "S"]  # visible ones
+    assert project_for(p, {}).items == p.items
+
+
+def test_net_radius_in_mm(project):
+    from openstereo.plotting.composition import fit_radius, frame_figure
+    fig = new_figure()
+    f = fig.add("plot", [0, 0, 90, 70], {"source": "stereonet", "keys": "none", "radius": 25})
+    mf = frame_figure(f, fig, env_of(project), dpi=100)
+    mf.canvas.draw()
+    ax = mf.axes[0]
+    (x0, _y), (x1, _y1) = ax.transData.transform([(-1, 0), (1, 0)])
+    assert (x1 - x0) / 2 / (100 / 25.4) == pytest.approx(25.0, rel=1e-3)  # the primitive's radius in mm
+    assert fit_radius([0, 0, 90, 70]) == pytest.approx(70 / 2.30)
+
+
+def test_markup_and_math_fields(project):
+    from openstereo.plotting.composition import parse_markup
+    assert parse_markup("**Figure 1.** *n* = $\\sigma_1$-axis") == [
+        ("Figure", True, False, False), ("1.", True, False, True), ("n", False, True, True),
+        ("=", False, False, True), ("$\\sigma_1$-axis", False, False, True)]
+    assert parse_markup("US$ 5") == [("US\\$", False, False, False), ("5", False, False, True)]
+    assert parse_markup("a**b**c") == [("a", False, False, False), ("b", True, False, False),
+                                       ("c", False, False, False)]
+    fig = new_figure()
+    t = fig.add("text", [0, 0, 50, 10], {"md": "$\\sigma_{n}$ and {n}"})
+    assert fill_fields(t.content["md"], fig, t, {"n": lambda a, f: 200}) == "$\\sigma_{n}$ and 200"
+
+
+def test_statistics_fields_and_scope(three_sets):
+    from openstereo.plotting.composition import host_fields
+    from openstereo.report import att
+    p = three_sets
+    fig = new_figure()
+    net = fig.add("plot", [0, 0, 60, 60], {"source": "stereonet", "datasets": ["W"]})
+    cap = fig.add("text", [0, 62, 60, 10], {"md": "", "of": net.id})
+    fields = host_fields(p, fig)
+
+    def fill(md, frame=cap):
+        return fill_fields(md, fig, frame, fields)
+    w = p.items[2].data
+    assert fill("{n} {datasets}") == f"{len(w)} W"  # about the plot the caption refers to
+    assert fill("{n} {datasets}", fig.add("text", [0, 0, 1, 1], {})) == \
+        f"{len(p.items[0].data) + len(p.items[1].data)} NE, S"  # the whole project: the visible ones
+    f = p.items[0].data.fisher(0.95)
+    assert fill("{mean:NE} {kappa:NE:.2f} {a95:NE:.1f}") == f"{att(f.mean)} {f.kappa:.2f} {f.alpha:.1f}"
+    e = w.eigen
+    assert fill("{v1} {s1::.3f} {K::.2f}") == f"{att(e.eigenvectors[0])} {e.eigenvalues[0]:.3f} {e.K:.2f}"
+
+
+# ====================================================================== tables and images
+def test_tables(three_sets):
+    from openstereo.plotting.composition import frame_figure, table_rows
+    p = three_sets
+    cols, rows = table_rows(p, {"table": "eigen"})
+    assert cols[0] == "Dataset" and [r[0] for r in rows] == ["NE", "S"]  # visible only
+    assert rows[0][5] == f"{p.items[0].data.eigen.eigenvalues[0]:.3f}"
+    cols, rows = table_rows(p, {"table": "fisher", "datasets": ["W"]})
+    assert [r[0] for r in rows] == ["W"] and cols[-1] == "α95"
+    cols, rows = table_rows(p, {"table": "tsv", "tsv": "Site\tn\nA\t12\nB\t7"})
+    assert cols == ["Site", "n"] and rows == [["A", "12"], ["B", "7"]]
+    assert table_rows(p, {"table": "tsv", "tsv": "Site; n\nA; 3"}) == (["Site", "n"], [["A", "3"]])
+    with pytest.raises(ValueError):
+        table_rows(p, {"table": "nope"})
+    fig = new_figure()
+    small = fig.add("table", [0, 0, 60, 12], {"table": "tsv", "tsv": "a\tb\n" + "\n".join(f"{k}\t{k}" for k in
+                                                                                        range(30))})
+    texts = [t.get_text() for t in frame_figure(small, fig, env_of(p), dpi=100).texts]
+    assert any("more rows" in s for s in texts)  # what does not fit is counted
+
+
+def test_image_frames(tmp_path, project):
+    from matplotlib.image import imsave
+    from openstereo.plotting.composition import frame_figure, image_array, image_src
+    arr = np.zeros((40, 80, 3))
+    arr[:, :40] = 1.0
+    imsave(tmp_path / "half.png", arr)
+    src = image_src(tmp_path / "half.png")
+    assert src.startswith("data:image/png;base64,")
+    assert image_array(src).shape == (40, 80, 4)
+    fig = new_figure()
+    f = fig.add("image", [0, 0, 40, 40], {"src": src, "fit": "cover"})
+    shown = frame_figure(f, fig, env_of(project), dpi=50).axes[0].images[0].get_array()
+    assert shown.shape[0] == shown.shape[1] == 40  # cropped to the frame's square
+    f.content["fit"] = "contain"
+    assert frame_figure(f, fig, env_of(project), dpi=50).axes[0].images[0].get_array().shape[:2] == (40, 80)
+
+
+# ====================================================================== files
+def test_pdf_carries_the_figure(tmp_path, project):
+    import shutil
+    import subprocess
+    from openstereo.plotting.composition import export_figure, figure_from_pdf, read_figure_file
+    fig = new_figure(title="Carried")
+    fig.add("plot", [5, 5, 60, 60], {"source": "stereonet", "datasets": ["tocher"]})
+    fig.font_size = 8.0
+    pdf = export_figure(fig, env_of(project), tmp_path / "f.pdf")
+    data = pdf.read_bytes()
+    assert data.startswith(b"%PDF") and data.rstrip().endswith(b"%%EOF") and data.count(b"startxref") == 2
+    assert figure_from_pdf(pdf).to_dict() == fig.to_dict()
+    assert read_figure_file(pdf).to_dict() == fig.to_dict()
+    plain = export_figure(fig, env_of(project), tmp_path / "plain.pdf", embed=False)
+    assert figure_from_pdf(plain) is None
+    with pytest.raises(ValueError):
+        read_figure_file(plain)
+    js = export_figure(fig, env_of(project), tmp_path / "f.compo.json")
+    assert read_figure_file(js).to_dict() == fig.to_dict()
+    if shutil.which("pdfdetach"):  # poppler reads the attachment too
+        out = subprocess.run(["pdfdetach", "-list", str(pdf)], capture_output=True, text=True)
+        assert "figure.compo.json" in out.stdout
+
+
+# ====================================================================== arranging and templates
+def test_groups_align_distribute_match():
+    from openstereo.composition import multiples_grid
+    fig = new_figure()
+    a = fig.add("text", [10, 10, 20, 10])
+    b = fig.add("text", [40, 30, 30, 10])
+    c = fig.add("text", [100, 5, 10, 20])
+    fig.add("text", [0, 90, 5, 5])
+    assert fig.group([a.id, b.id]) == "group-1"
+    assert fig.group_of(a.id) == [a.id, b.id] and fig.group_of(c.id) == [c.id]
+    assert fig.units([a.id, b.id, c.id]) == [[a.id, b.id], [c.id]]
+    fig.align([a.id, b.id, c.id], "top")  # the group moves as one
+    assert (a.box[1], b.box[1], c.box[1]) == (5, 25, 5)
+    c.locked = True
+    fig.align([a.id, c.id], "left")  # the locked frame is the reference
+    assert a.box[0] == 100 and c.box[0] == 100 and b.box[0] == 130
+    fig.ungroup([a.id])
+    assert fig.group_of(b.id) == [b.id]
+    c.locked = False
+    for k, f in enumerate((a, b, c)):
+        f.box = [[0, 0, 10, 10], [17, 0, 20, 10], [90, 0, 10, 10]][k]
+    fig.distribute([c.id, a.id, b.id], "h")  # outer ones stay, equal gaps
+    assert b.box[0] == pytest.approx(10 + (90 - 10 - 20 - 10 + 10 - 10) / 2 + 0, abs=30)
+    gaps = [b.box[0] - (a.box[0] + a.box[2]), c.box[0] - (b.box[0] + b.box[2])]
+    assert gaps[0] == pytest.approx(gaps[1])
+    fig.match_size([b.id, a.id], "height")
+    assert a.box[3] == b.box[3] and a.box[2] == 10
+    fig.page.margins = [5, 5, 4, 5]
+    assert fig.fit_height() and fig.page.height == 99.0  # the lowest frame (95) + the bottom margin
+    boxes = multiples_grid([0, 0, 100, 50], 3, 2, gap=2, caption=5)
+    assert boxes[0] == [0, 5, 49, 19] and boxes[2] == [0, 31, 49, 19]
+    with pytest.raises(ValueError):
+        multiples_grid([0, 0, 10, 10], 9, 3)
+
+
+def test_templates():
+    from openstereo.composition import BUILTIN_TEMPLATES, builtin_template, from_template
+    for key in BUILTIN_TEMPLATES:
+        fig = builtin_template(key, "T", tr=str.upper)
+        assert fig.frames and any(f.content.get("letter") for f in fig.frames)
+        cx, cy, cw, ch = fig.page.content_box()
+        for f in fig.frames:  # inside the page
+            assert f.box[0] + f.box[2] <= fig.page.mm[0] + 1e-6 and f.box[1] + f.box[3] <= fig.page.mm[1] + 1e-6
+        assert any(f.content.get("md", "").isupper() for f in fig.frames if not f.content.get("letter"))
+    tpl = builtin_template("three_nets", "My layout")
+    tpl.template = True
+    fig = from_template(tpl, "Figure 3")
+    assert fig.title == "Figure 3" and not fig.template and len(fig.frames) == len(tpl.frames)
+
+
+def test_figure_sources_registry():
+    from openstereo import registry as R
+    from openstereo.plotting.composition import FIGURE_SOURCES
+    assert {"stereonet", "rose", "fabric", "3d", "paleostress", "focal", "paleomag"} <= set(FIGURE_SOURCES)
+    assert R.FIGURE_SOURCES["focal"].plugin != R.BASE
+    from openstereo.plugin_loader import PluginAPI
+    api = PluginAPI("test-plugin", DATA)
+    api.figure_source("test-src", "Test", lambda t, p, o: None)
+    with pytest.raises(R.RegistryError):
+        api.figure_source("test-src", "Again", lambda t, p, o: None)
+    R.unregister_plugin("test-plugin")
+    assert "test-src" not in R.FIGURE_SOURCES
+
+
+def test_plugin_and_paleostress_frames(tmp_path):
+    from openstereo.plotting.composition import FIGURE_SOURCES, export_figure
+    p = Project()
+    t = read_table(DATA / "angelier_1979.txt")
+    it = p.add("angelier", build_dataset(t, guess_spec(t)))
+    for lyr in it.layers:
+        if lyr.kind == "paleostress":
+            lyr.visible = True
+    it.visible = False  # a frame shows its target anyway
+    assert FIGURE_SOURCES["paleostress"].targets(p) == []  # (the project's own list skips hidden ones)
+    fig = new_figure(height=110)
+    f = fig.add("plot", [5, 5, 180, 100], {"source": "paleostress", "target": "angelier|paleostress"})
+    from openstereo.plotting.composition import frame_figure
+    mf = frame_figure(f, fig, env_of(p), dpi=60)
+    assert "angelier" in (mf._suptitle.get_text() if mf._suptitle else "")
+    export_figure(fig, env_of(p), tmp_path / "ps.svg")
+
+
+def test_figures_tab_round_two(three_sets, tmp_path):
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication, QMessageBox
+    app = QApplication.instance() or QApplication([])
+    QMessageBox.warning = staticmethod(lambda *a, **k: None)
+    from openstereo.gui.main_window import MainWindow
+    w = MainWindow()
+    try:
+        w.resize(1300, 850)
+        w.show()
+        for it in three_sets.items:
+            w.ctl.add_item(it.name, it.data)
+        app.processEvents()
+        w.show_panel("figures")
+        P = w.figures
+        P.templates_dir = tmp_path / "templates"
+        P.new_from_builtin("three_nets")
+        assert len(w.ctl.project.figures) == 1 and len(P.fig.frames) == 7
+        net = P.add_plot("stereonet")
+        made = P.small_multiples(net.id, ["NE", "S", "W"], cols=3)
+        assert len(made) == 6 and P.fig.group_of(made[0]) == made
+        radii = {P.fig.frame(i).content["radius"] for i in made if P.fig.frame(i).kind == "plot"}
+        assert len(radii) == 1
+        P.select([f.id for f in P.fig.frames if f.kind == "plot"][:3])
+        P.same_net_size()
+        P.group_selected()
+        P.ungroup_selected()
+        P.align("top")
+        P.add_table()
+        P.add_text()
+        P.render_frames()
+        assert all(P.items[f.id].image is not None for f in P.fig.frames if not f.hidden)
+        P.save_template("Mine")
+        assert [t.title for _p, t in P.user_templates()] == ["Mine"]
+        P.new_from_template(P.user_templates()[0][1])
+        assert len(w.ctl.project.figures) == 2
+        from openstereo.plotting.composition import export_figure
+        pdf = export_figure(P.fig, P.env(), tmp_path / "x.pdf")
+        P.open_figure(pdf)
+        assert len(w.ctl.project.figures) == 3 and P.fig.to_dict()["frames"] == \
+            w.ctl.project.figures[1].to_dict()["frames"]
+    finally:
+        w.ctl.modified = False
+        w.close()

@@ -121,6 +121,10 @@ class PluginAPI:
     def panel(self, key: str, title: str, factory, order: int = 500):
         return R.register_panel(R.PanelType(key, title, factory, order, self.name))
 
+    def figure_source(self, key: str, title: str, draw, **kw) -> R.FigureSource:
+        """A plot that figures can show (see :class:`openstereo.registry.FigureSource`)."""
+        return R.register_figure_source(R.FigureSource(key, title, draw, plugin=self.name, **kw))
+
     def menu_action(self, menu: str, text: str, callback, shortcut: str | None = None, order: int = 500):
         return R.register_menu_action(R.MenuAction(menu, text, callback, shortcut, order, self.name))
 

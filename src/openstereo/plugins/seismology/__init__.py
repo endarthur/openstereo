@@ -109,6 +109,24 @@ def _panel(controller):
     return FocalPanel(controller)
 
 
+def _figure_targets(project):
+    from .plot import focal_targets
+    return [(it.name, it.name) for it in focal_targets(project)]
+
+
+def _figure(target, project, options):
+    """The panel's figure for the Figures tab: one dataset's beach balls (or
+    its Kaverina, Hudson or Kagan diagram), the first page."""
+    from .plot import FocalRenderer, focal_targets
+    items = focal_targets(project)
+    item = next((it for it in items if it.name == options.get("target")), items[0] if items else None)
+    cols = int(options.get("columns", 6))
+    FocalRenderer(target).draw(project, item, view=options.get("view", "balls"),
+                               color_by=options.get("color_by", "class"), color="#444444",
+                               tensor=options.get("tensor", "full"), columns=cols, page=0,
+                               per_page=cols * max(1, int(round(cols * 0.6))), sort=options.get("sort", "time"))
+
+
 def _sniff_ndk(path: Path, head: str) -> bool:
     return Path(path).suffix.lower() == ".ndk"
 
@@ -145,6 +163,7 @@ def register(api):
                       _gui("fit_polarities"))
     api.report_section(_report_rows, classes=[FocalMechanismSet], first=True)
     api.panel("focal", N_("Focal mechanisms"), _panel, order=60)
+    api.figure_source("focal", N_("Focal mechanisms"), _figure, data_options=False, targets=_figure_targets)
     api.menu_action(N_("File"), N_("Import &focal mechanisms (GCMT NDK, ISC CSV)…"), _gui("import_ndk"), order=10)
     api.menu_action(N_("File"), N_("Fit focal mechanism to first-motion &polarities…"), _gui("fit_polarities_dialog"),
                     order=11)

@@ -156,6 +156,28 @@ class PanelType:
 
 
 @dataclass
+class FigureSource:
+    """A plot that figures (the Figures tab) can show.
+    ``draw(target, project, options)`` draws ``project`` on ``target``, a
+    matplotlib ``Figure`` or ``SubFigure`` covering exactly the frame (stay
+    inside it: what falls outside is clipped on screen and runs over the
+    neighbouring frames on the page); ``options`` is the frame's content.
+    ``keys_option``: offers drawing the plot alone or with its legend beside
+    it (``options["keys"]`` "none"/"beside"). ``data_options``: the frame may
+    choose its datasets, layers and view (pass ``project`` through
+    ``plotting.composition.project_for(project, options)``). ``targets``:
+    ``targets(project) -> [(label, value)]``, the choices of
+    ``options["target"]`` (a dataset, an analysis)."""
+    key: str
+    title: str
+    draw: Callable
+    keys_option: bool = False
+    data_options: bool = True
+    targets: Callable | None = None
+    plugin: str = BASE
+
+
+@dataclass
 class MenuAction:
     """Main-menu entry: ``callback(window)``. ``menu``: "File", "Data",
     "Analysis" or "View"; in the File menu entries go to the import section."""
@@ -197,6 +219,7 @@ FILE_READERS: list[FileReader] = []
 TABLE_HANDLERS: list[TableHandler] = []
 REPORT_SECTIONS: list[ReportSection] = []
 PANELS: dict[str, PanelType] = {}
+FIGURE_SOURCES: dict[str, "FigureSource"] = {}
 MENU_ACTIONS: list[MenuAction] = []
 CONTEXT_ACTIONS: dict[str, ContextAction] = {}
 SAMPLE_FOLDERS: list[SampleFolder] = []
@@ -280,6 +303,12 @@ def register_panel(p: PanelType) -> PanelType:
     return p
 
 
+def register_figure_source(s: "FigureSource") -> "FigureSource":
+    _unique(FIGURE_SOURCES, s.key, "figure source", s.plugin)
+    FIGURE_SOURCES[s.key] = s
+    return s
+
+
 def register_menu_action(a: MenuAction) -> MenuAction:
     if a.menu not in ("File", "Data", "Analysis", "View"):
         raise RegistryError(f"menu must be File, Data, Analysis or View, not {a.menu!r}")
@@ -351,7 +380,7 @@ def unregister_plugin(plugin: str) -> None:
     own_kinds = {t.kind for t in DATASET_TYPES.values() if t.plugin == plugin and t.default_layers is not None}
     for k in own_kinds:  # S20: defined by register_dataset_type, so it must go with the type
         DEFAULT_LAYERS.pop(k, None)
-    for reg in (DATASET_TYPES, LAYER_TYPES, IMPORT_TYPES, PANELS, CONTEXT_ACTIONS):
+    for reg in (DATASET_TYPES, LAYER_TYPES, IMPORT_TYPES, PANELS, CONTEXT_ACTIONS, FIGURE_SOURCES):
         for k in [k for k, v in reg.items() if v.plugin == plugin]:
             del reg[k]
     for lst in (FILE_READERS, TABLE_HANDLERS, REPORT_SECTIONS, MENU_ACTIONS, SAMPLE_FOLDERS):
