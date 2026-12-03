@@ -231,6 +231,19 @@ one computation. PGF output is typeset by LaTeX in the document's own fonts
 (it needs XeLaTeX for matplotlib to measure the text); the PDF output is
 self-contained. The Figures tab's Export offers the same files.
 
+Watching a project
+------------------
+
+``openstereo watch project.os3 -o figs/ --no-caption --fields stats.tex``
+(:mod:`openstereo.watch`) keeps running beside the program and redraws the
+figures, and writes the macros, each time the project is saved. With
+``latexmk -pvc paper.tex`` running too, the paper's PDF follows every Ctrl+S
+in OpenStereo. It looks at the file's size and time once a second (no extra
+packages), waits until a save has finished writing, and reports a rebuild
+that fails without stopping: the next save tries again. It takes the options
+of ``figures`` (``-f``, ``--format``, ``--dpi``, ``--no-caption``) and
+``--interval``.
+
 Adding a figure source
 ----------------------
 

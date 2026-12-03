@@ -5,6 +5,7 @@ and LaTeX papers.
 
     openstereo figures PROJECT [--list] [-f TITLE ...] [-o OUT] [--format pdf] [--dpi 300]
     openstereo fields  PROJECT [-o stats.tex] [--prefix os] [-f TITLE ...]
+    openstereo watch   PROJECT [-o figs/] [--fields stats.tex] [figures' options]
 
 ``figures`` draws the figures of a project (the Figures tab) to files:
 ``-o`` is a folder (one file per figure, named from its title: "Figure 2"
@@ -16,6 +17,9 @@ figures.
 ``fields`` writes the statistics of the project's datasets and the captions
 of its figures as LaTeX macros (:mod:`openstereo.latex`); ``-o -`` (the
 default) prints them.
+
+``watch`` keeps running and does what ``figures`` (and, with ``--fields``,
+``fields``) does each time the project is saved (:mod:`openstereo.watch`).
 
 Nothing here imports Qt. Exit status 0 on success, 2 for a usage error, 1
 when a figure or the project cannot be read.
@@ -32,7 +36,7 @@ from pathlib import Path
 
 __all__ = ["COMMANDS", "main"]
 
-COMMANDS = ("figures", "fields")
+COMMANDS = ("figures", "fields", "watch")
 FORMATS = ("pdf", "svg", "eps", "png", "tif", "pgf", "compo.json")
 
 
@@ -122,6 +126,38 @@ def _fields(args) -> int:
     return 0
 
 
+def _watch(args) -> int:
+    """Redraw the figures (and the macros) each time the project is saved."""
+    import time
+
+    from .watch import watch
+    _project(args.project)  # fails now (exit 1) if the project cannot be read at all
+
+    def rebuild():
+        project = _project(args.project)
+        figs = _pick(project, args.figure)
+        out = Path(args.output) if args.output else Path(".")
+        out.mkdir(parents=True, exist_ok=True)
+        from .plotting.composition import export_figure, host_fields
+        written = []
+        for fig in figs:
+            path = out / f"{slug(fig.title)}.{args.format}"
+            export_figure(fig, {"project": project, "fields": host_fields(project, fig)}, path, dpi=args.dpi,
+                          without_caption=args.no_caption)
+            written.append(path)
+        if args.fields:
+            from .latex import latex_macros
+            Path(args.fields).write_text(latex_macros(project, prefix=args.prefix), encoding="utf-8")
+            written.append(Path(args.fields))
+        if not args.quiet:
+            print(f"{time.strftime('%H:%M:%S')}  " + ", ".join(str(p) for p in written), flush=True)
+
+    if not args.quiet:
+        print(f"watching {args.project} (Ctrl+C stops)", flush=True)
+    watch(args.project, rebuild, interval=args.interval, log=lambda s: print(s, file=sys.stderr, flush=True))
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="openstereo", description="OpenStereo without a window: figures and "
                                 "LaTeX macros from a project (run without arguments for the program).")
@@ -151,13 +187,25 @@ def parser() -> argparse.ArgumentParser:
     m.add_argument("--prefix", default="os", help="letters starting every command (default: os)")
     m.add_argument("-q", "--quiet", action="store_true")
     m.set_defaults(run=_fields)
+    w = sub.add_parser("watch", help="redraw the figures (and the macros) each time the project is saved")
+    w.add_argument("project")
+    w.add_argument("-o", "--output", help="the folder of the figures (default: here)")
+    w.add_argument("-f", "--figure", action="append", help="a figure's title or number (repeatable; default: all)")
+    w.add_argument("--format", choices=FORMATS, default="pdf")
+    w.add_argument("--dpi", type=float, default=300.0)
+    w.add_argument("--no-caption", action="store_true")
+    w.add_argument("--fields", metavar="TEX", help="also write the LaTeX macros to this file")
+    w.add_argument("--prefix", default="os")
+    w.add_argument("--interval", type=float, default=1.0, help="seconds between looks at the file (default: 1)")
+    w.add_argument("-q", "--quiet", action="store_true")
+    w.set_defaults(run=_watch)
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     args = parser().parse_args(argv)
-    if args.command == "fields" and not re.fullmatch(r"[A-Za-z]+", args.prefix):
+    if args.command in ("fields", "watch") and not re.fullmatch(r"[A-Za-z]+", args.prefix):
         print("--prefix: letters only (it starts LaTeX command names)", file=sys.stderr)
         return 2
     try:

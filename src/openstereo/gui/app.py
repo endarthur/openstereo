@@ -7,7 +7,8 @@ import sys
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv if argv is None else argv
-    if len(argv) > 1 and argv[1] in ("figures", "fields"):  # without a window (cli.py), Qt not imported
+    from ..cli import COMMANDS  # (cli.py imports no Qt)
+    if len(argv) > 1 and argv[1] in COMMANDS:  # without a window
         from ..cli import main as cli_main
         return cli_main(argv[1:])
     os.environ.setdefault("QT_API", "pyside6")
