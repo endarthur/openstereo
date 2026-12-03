@@ -827,6 +827,10 @@ msgid "Page"
 msgstr "Página"
 
 #: gui/composition.py
+msgid "No frame selected: these are the page's settings. Click a frame (or pick it in the list above) to see its own."
+msgstr "Nenhum quadro selecionado: estas são as configurações da página. Clique num quadro (ou escolha-o na lista acima) para ver as dele."
+
+#: gui/composition.py
 #, python-brace-format
 msgid "Journal, {name} ({w:g} mm)"
 msgstr "Revista, {name} ({w:g} mm)"
@@ -897,8 +901,8 @@ msgid "Export the figure"
 msgstr "Exportar a figura"
 
 #: gui/composition.py
-msgid "PDF (*.pdf);;SVG (*.svg);;EPS (*.eps);;PNG, 300 dpi (*.png);;TIFF, 300 dpi (*.tif);;Figure (*.compo.json)"
-msgstr "PDF (*.pdf);;SVG (*.svg);;EPS (*.eps);;PNG, 300 dpi (*.png);;TIFF, 300 dpi (*.tif);;Figura (*.compo.json)"
+msgid "PDF (*.pdf);;SVG (*.svg);;EPS (*.eps);;PNG, 300 dpi (*.png);;TIFF, 300 dpi (*.tif);;Figure (*.compo.json);;PDF without the caption, for LaTeX (*.pdf);;PGF without the caption, for LaTeX (*.pgf);;LaTeX macros: statistics and captions (*.tex)"
+msgstr "PDF (*.pdf);;SVG (*.svg);;EPS (*.eps);;PNG, 300 dpi (*.png);;TIFF, 300 dpi (*.tif);;Figura (*.compo.json);;PDF sem a legenda, para LaTeX (*.pdf);;PGF sem a legenda, para LaTeX (*.pgf);;Macros LaTeX: estatísticas e legendas (*.tex)"
 
 #: gui/composition.py
 #, python-brace-format
@@ -4794,3 +4798,6 @@ msgstr "atitudes como rumo/caimento salvo indicação; ângulos em graus; MUD = 
 
 #~ msgid "PDF (*.pdf);;SVG (*.svg);;EPS (*.eps);;PNG, 300 dpi (*.png);;TIFF, 300 dpi (*.tif)"
 #~ msgstr "PDF (*.pdf);;SVG (*.svg);;EPS (*.eps);;PNG, 300 dpi (*.png);;TIFF, 300 dpi (*.tif)"
+
+#~ msgid "PDF (*.pdf);;SVG (*.svg);;EPS (*.eps);;PNG, 300 dpi (*.png);;TIFF, 300 dpi (*.tif);;Figure (*.compo.json)"
+#~ msgstr "PDF (*.pdf);;SVG (*.svg);;EPS (*.eps);;PNG, 300 dpi (*.png);;TIFF, 300 dpi (*.tif);;Figura (*.compo.json)"

@@ -116,6 +116,47 @@ writes the figure alone, to exchange with the GCU tools. Templates are
 ``.compo.json`` files marked ``"template": true``, kept in the user's data
 folder (``figure-templates``); four built-in layouts come with the program.
 
+Without a window, and LaTeX
+---------------------------
+
+``openstereo figures`` and ``openstereo fields`` (:mod:`openstereo.cli`;
+also ``python -m openstereo figures ...``) work on a saved project without
+importing Qt, for scripts, Makefiles and papers::
+
+   openstereo figures project.os3 --list
+   openstereo figures project.os3 -o figs/ --no-caption          # figs/figure-1.pdf, ...
+   openstereo figures project.os3 -f "Sets" -o figs/sets.pgf --no-caption
+   openstereo fields  project.os3 -o stats.tex
+
+``--format`` chooses pdf, svg, eps, png, tif, pgf or compo.json when
+writing to a folder; ``-f`` picks figures by title or number;
+``--no-caption`` leaves out the caption frame (and the strip it took), for
+documents that typeset the caption themselves.
+
+``fields`` writes LaTeX macros (:mod:`openstereo.latex`): every dataset's
+statistics, ``\osstat{tocher}{kappa}`` (any dataset name) or
+``\osTocherKappa`` (names of letters and digits: ``Set 1`` ->
+``\osSetOneKappa``), and every figure's caption,
+``\oscaption{Figure 1}`` (its caption frame with the fields filled, bold and
+italic as ``\textbf``/``\emph``, math kept, without the "Figure {fig}." that
+LaTeX adds). A name that does not exist prints a bold ``??`` instead of
+stopping the build. In a paper:
+
+.. code-block:: latex
+
+   \input{stats.tex}
+   ... the girdle's axis plunges \osstat{tocher}{v3}, $\kappa = \osTocherKappa$ ...
+   \begin{figure}
+     \includegraphics{figs/figure-1.pdf}      % or \input{figs/sets.pgf}
+     \caption{\oscaption{Figure 1}}
+   \end{figure}
+
+and in its Makefile, ``figs/%.pdf stats.tex: project.os3`` rebuilt by the two
+commands, so the numbers in the text, the captions and the figures come from
+one computation. PGF output is typeset by LaTeX in the document's own fonts
+(it needs XeLaTeX for matplotlib to measure the text); the PDF output is
+self-contained. The Figures tab's Export offers the same files.
+
 Adding a figure source
 ----------------------
 

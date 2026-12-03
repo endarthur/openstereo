@@ -825,6 +825,10 @@ msgid "Page"
 msgstr ""
 
 #: gui/composition.py
+msgid "No frame selected: these are the page's settings. Click a frame (or pick it in the list above) to see its own."
+msgstr ""
+
+#: gui/composition.py
 #, python-brace-format
 msgid "Journal, {name} ({w:g} mm)"
 msgstr ""
@@ -895,7 +899,7 @@ msgid "Export the figure"
 msgstr ""
 
 #: gui/composition.py
-msgid "PDF (*.pdf);;SVG (*.svg);;EPS (*.eps);;PNG, 300 dpi (*.png);;TIFF, 300 dpi (*.tif);;Figure (*.compo.json)"
+msgid "PDF (*.pdf);;SVG (*.svg);;EPS (*.eps);;PNG, 300 dpi (*.png);;TIFF, 300 dpi (*.tif);;Figure (*.compo.json);;PDF without the caption, for LaTeX (*.pdf);;PGF without the caption, for LaTeX (*.pgf);;LaTeX macros: statistics and captions (*.tex)"
 msgstr ""
 
 #: gui/composition.py

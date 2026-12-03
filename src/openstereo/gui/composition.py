@@ -1462,6 +1462,11 @@ class FigurePanel(QWidget):
     def _page_form(self):
         fig, page = self.fig, self.fig.page
         self._heading(_("Page"))
+        hint = QLabel(_("No frame selected: these are the page's settings. Click a frame (or pick it in the "
+                        "list above) to see its own."))
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color: palette(mid);")
+        self.form.addRow(hint)
         title = QLineEdit(fig.title)
 
         def retitle():
@@ -1551,14 +1556,19 @@ class FigurePanel(QWidget):
 
     # ------------------------------------------------------------ export
     def export_dialog(self):
-        path, _flt = QFileDialog.getSaveFileName(
+        path, flt = QFileDialog.getSaveFileName(
             self, _("Export the figure"), f"{self.fig.title}.pdf",
             _("PDF (*.pdf);;SVG (*.svg);;EPS (*.eps);;PNG, 300 dpi (*.png);;TIFF, 300 dpi (*.tif);;"
-              "Figure (*.compo.json)"))
+              "Figure (*.compo.json);;PDF without the caption, for LaTeX (*.pdf);;"
+              "PGF without the caption, for LaTeX (*.pgf);;LaTeX macros: statistics and captions (*.tex)"))
         if not path:
             return
         try:
-            export_figure(self.fig, self.env(), path, dpi=300.0)
+            if path.lower().endswith(".tex"):
+                from ..latex import latex_macros
+                Path(path).write_text(latex_macros(self.ctl.project), encoding="utf-8")
+            else:
+                export_figure(self.fig, self.env(), path, dpi=300.0, without_caption="LaTeX" in flt)
         except Exception as exc:
             QMessageBox.critical(self, _("Export the figure"), str(exc))
             return

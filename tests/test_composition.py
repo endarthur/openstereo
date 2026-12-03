@@ -188,7 +188,7 @@ def test_text_wraps_and_marks_bold(project):
     assert len(ys) >= 3  # wrapped into lines
     bold = [x.get_text() for x in mf.texts if x.get_fontweight() == "bold"]
     assert bold == ["Figure 1."]  # a run of one weight is one text object (one piece in Inkscape)
-    assert any(x.get_text().startswith(" word word") for x in mf.texts)
+    assert any(x.get_text().startswith("word word") for x in mf.texts)  # no leading space (PDF drops it)
     xs = [x.get_position()[0] for x in mf.texts if x.get_position()[1] == max(ys)]
     assert xs == sorted(xs)
 

@@ -395,8 +395,8 @@ def _draw_text(target, frame: Frame, fig: Figure, env: dict):
             if line and line[-1][1] == bold and line[-1][2] == italic:  # one style: one text object
                 run = line[-1]
                 run[0] += (" " if gap else "") + word
-            else:
-                run = [(" " if gap and line else "") + word, bold, italic, used]
+            else:  # a new run starts after the gap (no leading space: some backends drop it)
+                run = [word, bold, italic, used + gap]
                 line.append(run)
             used = run[3] + width(run[0], bold, italic)
         lines.append(line)
@@ -710,14 +710,17 @@ def _place(page: MplFigure, box, pw: float, ph: float):
     return sub
 
 
-def page_figure(fig: Figure, env: dict, dpi: float = 100.0) -> MplFigure:
-    """The whole page: every visible frame at its box, back to front."""
+def page_figure(fig: Figure, env: dict, dpi: float = 100.0, canvas=None) -> MplFigure:
+    """The whole page: every visible frame at its box, back to front.
+    ``canvas``: the canvas class whose renderer measures the text (default
+    Agg; the PGF export measures with LaTeX, which typesets it)."""
     env = {**env, "font_size": env.get("font_size", fig.font_size)}
     pw, ph = fig.page.mm
     page = MplFigure(figsize=(pw * MM, ph * MM), dpi=dpi)
     page.patch.set_facecolor("white")
-    from matplotlib.backends.backend_agg import FigureCanvasAgg
-    FigureCanvasAgg(page)
+    if canvas is None:
+        from matplotlib.backends.backend_agg import FigureCanvasAgg as canvas
+    canvas(page)
     for f in fig.frames:
         if f.hidden:
             continue
@@ -809,16 +812,61 @@ def figure_from_pdf(path: str | Path) -> Figure | None:
     return None
 
 
-def export_figure(fig: Figure, env: dict, path: str | Path, dpi: float = 300.0, embed: bool = True) -> Path:
-    """Write the page to PDF, SVG, EPS (vectors, text as text) or PNG/TIFF
-    (``dpi``), by the file's extension. A PDF carries the figure itself
-    (``figure.compo.json`` attached; ``embed=False`` leaves it out), so it
-    opens again as an editable figure; ``.compo.json`` writes the figure
-    alone, to exchange with the GCU tools."""
+def tex_safe(s: str) -> str:
+    """Text for LaTeX: & # _ ~ escaped outside $math$ (matplotlib's PGF
+    backend escapes % and ^ itself); already escaped ones stay."""
+    out = []
+    for k, part in enumerate(re.split(r"(?<!\\)(\$[^$]*(?<!\\)\$)", s)):
+        if k % 2:
+            out.append(part)
+        else:
+            out.append(re.sub(r"(?<!\\)([&#_])", r"\\\1", part).replace("~", r"\textasciitilde{}"))
+    return "".join(out)
+
+
+def _without_caption(fig: Figure) -> Figure:
+    """A copy of the figure with its caption frame hidden (for documents
+    that typeset the caption themselves: LaTeX's \\caption)."""
+    from ..latex import caption_frame
+    out = Figure.from_dict(copy.deepcopy(fig.to_dict()))
+    cap = caption_frame(out)
+    if cap is not None:
+        cap.hidden = True
+        out.fit_height()  # no empty strip where the caption was (custom page sizes)
+    return out
+
+
+def export_figure(fig: Figure, env: dict, path: str | Path, dpi: float = 300.0, embed: bool = True,
+                  without_caption: bool = False) -> Path:
+    """Write the page to PDF, SVG, EPS (vectors, text as text), PGF (for
+    LaTeX) or PNG/TIFF (``dpi``), by the file's extension. A PDF carries the
+    figure itself (``figure.compo.json`` attached; ``embed=False`` leaves it
+    out), so it opens again as an editable figure; ``.compo.json`` writes the
+    figure alone, to exchange with the GCU tools. ``without_caption`` hides
+    the caption frame (the document typesets the caption)."""
     path = Path(path)
     suffix = path.suffix.lower()
     if path.name.lower().endswith(".compo.json"):
         path.write_text(json.dumps(fig.to_dict(), indent=1, ensure_ascii=False), encoding="utf-8")
+        return path
+    if without_caption:
+        fig = _without_caption(fig)
+    if suffix == ".pgf":
+        # for \input in a LaTeX document: LaTeX typesets the text in the document's own fonts, and
+        # measures it too while the page is laid out, so the words of a line keep their spacing
+        # (pictures, such as image frames, are written beside it as PNG files)
+        import matplotlib
+        from matplotlib.backends.backend_pgf import FigureCanvasPgf
+        from matplotlib.text import Text
+        # matplotlib passes text to LaTeX as it is: while laying out, & # ~ are ordinary characters for
+        # the measuring LaTeX (matplotlib loads the underscore package there for _); before writing,
+        # every text is escaped, so the .pgf works in any document
+        preamble = r"\AtBeginDocument{\catcode`\&=12 \catcode`\#=12 \catcode`\~=12 }"
+        with matplotlib.rc_context({"pgf.rcfonts": False, "text.usetex": False, "pgf.preamble": preamble}):
+            page = page_figure(fig, env, dpi=72.0, canvas=FigureCanvasPgf)
+            for t in page.findobj(Text):
+                t.set_text(tex_safe(t.get_text()))
+            page.savefig(path, backend="pgf")
         return path
     page = page_figure(fig, env, dpi=dpi if suffix in (".png", ".tif", ".tiff") else 72.0)
     meta = {"Title": fig.title, "Creator": "OpenStereo"} if suffix in (".pdf", ".svg") else None
