@@ -394,7 +394,7 @@ def _tpl_net_key_rose(fig: Figure) -> None:
     fig.add("plot", [5, 5, 80, 80], {"source": "stereonet", "keys": "none"})
     fig.add("key", [87, 5, 40, 62], {"of": "plot-1"})
     fig.add("plot", [129, 5, 56, 56], {"source": "rose", "keys": "none"})
-    fig.add("text", [5, 87, 180, 10], {"md": N_("**Figure {fig}.** Poles of {n} measurements ({datasets}), "
+    fig.add("text", [5, 86, 180, 9], {"md": N_("**Figure {fig}.** Poles of {n} measurements ({datasets}), "
                                                 "{projection} net, {hemisphere}.")})
 
 
@@ -418,7 +418,7 @@ def _tpl_net_fabric(fig: Figure) -> None:
     fig.page.height = 100.0
     fig.add("plot", [5, 5, 80, 80], {"source": "stereonet", "keys": "none"})
     fig.add("plot", [87, 18, 98, 56], {"source": "fabric"})
-    fig.add("text", [5, 87, 180, 10], {"md": N_("**Figure {fig}.** {datasets}: poles and eigenvectors (left), "
+    fig.add("text", [5, 86, 180, 9], {"md": N_("**Figure {fig}.** {datasets}: poles and eigenvectors (left), "
                                                 "fabric shape (right).")})
 
 

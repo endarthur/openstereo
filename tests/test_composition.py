@@ -518,8 +518,9 @@ def test_templates():
         fig = builtin_template(key, "T", tr=str.upper)
         assert fig.frames and any(f.content.get("letter") for f in fig.frames)
         cx, cy, cw, ch = fig.page.content_box()
-        for f in fig.frames:  # inside the page
-            assert f.box[0] + f.box[2] <= fig.page.mm[0] + 1e-6 and f.box[1] + f.box[3] <= fig.page.mm[1] + 1e-6
+        for f in fig.frames:  # inside the margins (the figure check would complain otherwise)
+            assert cx - 1e-6 <= f.box[0] and f.box[0] + f.box[2] <= cx + cw + 1e-6, (key, f.id, f.box)
+            assert cy - 1e-6 <= f.box[1] and f.box[1] + f.box[3] <= cy + ch + 1e-6, (key, f.id, f.box)
         assert any(f.content.get("md", "").isupper() for f in fig.frames if not f.content.get("letter"))
     tpl = builtin_template("three_nets", "My layout")
     tpl.template = True
